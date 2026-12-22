@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.code-workspace
+.claude/
+.DS_Store
