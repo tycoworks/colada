@@ -1,20 +1,25 @@
 // A workflow: a table's status column, with each status listing where a row can go next, and when.
-// The SDK builds an xstate machine from it and runs one for each row on Restate, keyed by the row's
-// primary key. Each status the machine enters is written to the row. Clients insert a row, and set its
-// status, through operations the SDK builds too, once the app serves them. The machine and its turns
-// are for the SDK's own calls.
-import * as restate from "@restatedev/restate-sdk";
-import { createMachineObject, fromHandler } from "@restatedev/xstate";
+// The SDK builds an xstate machine from it, which the core runs for each row. Each status the machine
+// enters is written to the row. Clients insert a row, and set its status, through operations the SDK
+// builds too, once the app serves them.
 import { and, eq, getTableColumns, getTableName, inArray } from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { type AnyStateMachine, setup } from "xstate";
+import { setup } from "xstate";
 import { z } from "zod";
-import { record, views } from "../connectors/database.ts";
-import type { Row, Value } from "./sources.ts";
-import { fail } from "../connectors/context.ts";
-import { queue } from "./queue.ts";
+import {
+	fail,
+	machine,
+	record,
+	task,
+	turn,
+	views,
+	type Machine,
+	type OperationContext,
+	type Row,
+	type Value,
+} from "../core/index.ts";
 
 // The machine's state once a row's move fails for good. It isn't a status: the row gets the workflow's
 // failed status.
@@ -38,20 +43,25 @@ interface After<S> {
 type State<S> =
 	Move<S>[] | ({ after?: After<S> } & Record<string, S | After<S> | undefined>);
 
-// A row's machine, as a client calls it: create starts it with the row's values, and send sends it an
-// event. The machine is built from config, so xstate can't type its events.
-interface Machine {
-	create: (
-		ctx: restate.ObjectContext,
-		values: Record<string, unknown>,
-	) => Promise<void>;
-	send: (ctx: restate.ObjectContext, event: { type: string }) => Promise<void>;
-}
-
 // What a row decided in a turn moves to, and the view's row it read, which the machine keeps
 interface Decided<S> {
 	to: S;
 	read: Record<string, unknown>;
+}
+
+// What a client can do, and its input
+interface Handler {
+	input: z.ZodObject;
+	// Each handler's run takes its own input type, which only any lets one type hold
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	run: (ctx: OperationContext, input: any) => Promise<void>;
+}
+
+// A workflow, as workflow() gives it: the machine its rows run, and what clients can do to them
+export interface Workflow {
+	machine: Machine;
+	insert: Handler;
+	update: Handler;
 }
 
 // True where the value is false
@@ -65,7 +75,7 @@ export function workflow<S extends string>(
 	status: PgColumn & { _: { data: S } },
 	states: Partial<Record<S, State<S>>>,
 	options: { failed: S },
-) {
+): Workflow {
 	const table = status.table;
 	const name = getTableName(table);
 	const columns = getTableColumns(table);
@@ -123,26 +133,6 @@ export function workflow<S extends string>(
 			.where(and(eq(primary, id), inArray(status, from)));
 	};
 
-	// Writes a new row, in the status it has before its workflow starts. A row with its key already is
-	// left as it is, so this is safe to repeat. A row that breaks one of the table's constraints, which
-	// Postgres reports in SQLSTATE class 23, is turned away for good.
-	async function insert(values: Record<string, unknown>): Promise<void> {
-		try {
-			await record
-				.insert(table)
-				.values({ ...values, [keyOf(status)]: outside[0] })
-				.onConflictDoNothing();
-		} catch (error) {
-			const cause = ((error as { cause?: unknown }).cause ?? error) as {
-				code?: string;
-				message?: string;
-			};
-			if (cause.code?.startsWith("23"))
-				fail(cause.message ?? `${name} row turned away`);
-			throw error;
-		}
-	}
-
 	const statusOf = async (id: string): Promise<S | undefined> => {
 		const row = (
 			await record.select({ status }).from(table).where(eq(primary, id))
@@ -174,7 +164,8 @@ export function workflow<S extends string>(
 
 	// Each status decided by its moves is decided in a turn, on the view its moves read, for the row's
 	// value of the view's per. A turn enters the status, reads the view, and writes the move it takes.
-	const turns: ReturnType<typeof queue>[] = [];
+	const turns: { object: Machine["internals"][number] }[] = [];
+	const turnNames = new Set<string>();
 	// Each actor has its own types, which only any lets one record hold
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const actors: Record<string, any> = {};
@@ -189,51 +180,41 @@ export function workflow<S extends string>(
 				`${name}'s moves from ${state} must read one view, not ${names.size}`,
 			);
 		const row = rows[0];
-		if (turns.some((turn) => turn.name === row.name))
+		if (turnNames.has(row.name))
 			throw new Error(`only one status can read ${row.name}`);
+		turnNames.add(row.name);
 
-		const turn = queue(row.name, {
-			check: {
-				run: async (
-					{ id, values }: { id: string; values: Record<string, unknown> },
-					{ step },
-				): Promise<Decided<S>> => {
-					const entered = await step(`write ${state}`, async () => {
-						await write(id, state, from(state));
-						return (await statusOf(id)) ?? null;
-					});
-					if (entered === null) fail(`${name} has no row ${id}`);
-					// An id used before has its outcome already
-					if (entered !== state) fail(`${name} ${id} is already ${entered}`);
-					const found = await step(
-						`read ${row.name}`,
-						async () => (await read(row, values)) ?? null,
-					);
-					if (found === null) fail(`${row.name} has no row for ${name} ${id}`);
-					const move = moves.find(
-						(move) => !move.when || holds(move.when, found),
-					);
-					if (!move) fail(`no move from ${state} holds for ${name} ${id}`);
-					await step("write the outcome", () => write(id, move.to, [state]));
-					return { to: move.to, read: found };
-				},
-				// A turn that fails or is cancelled fails its row before the next turn runs
-				failed: ({ id }: { id: string }, { step }) =>
-					step(`write ${options.failed}`, () =>
-						write(id, options.failed, unfinished),
-					),
+		const decide = turn(row.name, row.per, {
+			run: async (values, { step }): Promise<Decided<S>> => {
+				const id = String(values[keyOf(primary)]);
+				const entered = await step(`write ${state}`, async () => {
+					await write(id, state, from(state));
+					return (await statusOf(id)) ?? null;
+				});
+				if (entered === null) fail(`${name} has no row ${id}`);
+				// An id used before has its outcome already
+				if (entered !== state) fail(`${name} ${id} is already ${entered}`);
+				const found = await step(
+					`read ${row.name}`,
+					async () => (await read(row, values)) ?? null,
+				);
+				if (found === null) fail(`${row.name} has no row for ${name} ${id}`);
+				const move = moves.find(
+					(move) => !move.when || holds(move.when, found),
+				);
+				if (!move) fail(`no move from ${state} holds for ${name} ${id}`);
+				await step("write the outcome", () => write(id, move.to, [state]));
+				return { to: move.to, read: found };
 			},
+			// A turn that fails or is cancelled fails its row before the next turn runs
+			failed: (values, { step }) =>
+				step(`write ${options.failed}`, () =>
+					write(String(values[keyOf(primary)]), options.failed, unfinished),
+				),
 		});
-		turns.push(turn);
+		turns.push(decide);
+		actors[`decide ${state}`] = decide.actor;
 
-		actors[`decide ${state}`] = fromHandler<
-			Decided<S>,
-			Record<string, unknown>
-		>(async ({ input, ctx }) => {
-			const values = { ...input, [keyOf(primary)]: ctx.key };
-			const key = row.per ? String(values[keyOf(row.per)]) : row.name;
-			return ctx.objectClient(turn, key).check({ id: ctx.key, values });
-		});
 		// The machine keeps the row the turn read, for the statuses after it
 		machineStates[state] = {
 			invoke: {
@@ -260,15 +241,13 @@ export function workflow<S extends string>(
 	// Every other status is written as the machine enters it, unless only a decision moves there
 	for (const state of inWorkflow) {
 		if (decided(state) || from(state).length === 0) continue;
-		actors[`write ${state}`] = fromHandler(async ({ ctx }) => {
-			await ctx.run(`write ${state}`, () => write(ctx.key, state, from(state)));
-		});
-	}
-	actors[INVALID] = fromHandler(async ({ ctx }) => {
-		await ctx.run(`write ${options.failed}`, () =>
-			write(ctx.key, options.failed, unfinished),
+		actors[`write ${state}`] = task(`write ${state}`, (id) =>
+			write(id, state, from(state)),
 		);
-	});
+	}
+	actors[INVALID] = task(`write ${options.failed}`, (id) =>
+		write(id, options.failed, unfinished),
+	);
 
 	// The event that moves a row to each status, for a client that sets the status
 	const eventFor = new Map<S, string>();
@@ -299,7 +278,7 @@ export function workflow<S extends string>(
 	machineStates[INVALID] = { invoke: { src: INVALID } };
 
 	// xstate types a machine by config written in the code, and this one is built at run time
-	const machine = setup({
+	const logic = setup({
 		schemas: {
 			events: Object.fromEntries(
 				[...eventFor.values()].map((event) => [event, z.object({})]),
@@ -319,10 +298,11 @@ export function workflow<S extends string>(
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any);
 
-	const machines = createMachineObject(name, machine as AnyStateMachine, {
-		journalRetention: { days: 30 },
-		ingressPrivate: true,
-	}) as unknown as restate.VirtualObjectDefinition<string, Machine>;
+	// A new row is written in the status it has before its workflow starts
+	const rows = machine(table, logic, {
+		inserted: { [keyOf(status)]: outside[0] },
+		turns,
+	});
 
 	// What a client may do: insert a row, which starts its workflow, and set a row's status, which sends
 	// the event that moves it there. Neither is exposed until the app serves it, under a name it gives.
@@ -358,16 +338,13 @@ export function workflow<S extends string>(
 	});
 
 	return {
-		name,
-		// The machine for each row, and the objects its turns run on, which only the SDK's own calls reach
-		internals: [machines, ...turns],
+		machine: rows,
 
-		// Writes a row, then starts its workflow. The row's key is the start's idempotency key, so the same
-		// insert sent again starts nothing more. What happens next comes as the row's status.
+		// Writes a row, then starts its workflow. What happens next comes as the row's status.
 		insert: {
 			input: Insert,
 			run: async (
-				ctx: restate.Context,
+				ctx: OperationContext,
 				{ object }: z.infer<typeof Insert>,
 			): Promise<void> => {
 				const values = Object.fromEntries(
@@ -376,11 +353,7 @@ export function workflow<S extends string>(
 						value,
 					]),
 				);
-				const { [keyOf(primary)]: id, ...start } = values;
-				await ctx.run(`insert ${name}`, () => insert(values));
-				await ctx
-					.objectClient(machines, String(id))
-					.create(start, restate.rpc.opts({ idempotencyKey: String(id) }));
+				await rows.insert(ctx, values);
 			},
 		},
 
@@ -389,18 +362,17 @@ export function workflow<S extends string>(
 		update: {
 			input: Update,
 			run: async (
-				ctx: restate.Context,
+				ctx: OperationContext,
 				{ pk_columns, _set }: z.infer<typeof Update>,
 			): Promise<void> => {
 				const to = _set[toSnakeCase(keyOf(status))];
 				const event =
 					eventFor.get(to) ?? fail(`no event moves a ${name} row to ${to}`);
-				await ctx
-					.objectClient(
-						machines,
-						String(pk_columns[toSnakeCase(keyOf(primary))]),
-					)
-					.send({ type: event });
+				await rows.send(
+					ctx,
+					String(pk_columns[toSnakeCase(keyOf(primary))]),
+					event,
+				);
 			},
 		},
 	};

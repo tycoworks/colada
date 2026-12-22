@@ -3,8 +3,7 @@
 import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { Document, type Scalar, type YAMLMap } from "yaml";
-import type { App } from "../core/app.ts";
-import { type Shape, shapeOf } from "../core/sources.ts";
+import { type App, type Shape, shapeOf } from "../core/index.ts";
 
 // A Postgres enum, as a column of that enum carries it
 interface Enum {

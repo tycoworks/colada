@@ -1,11 +1,11 @@
 // The command line, which loads an app from its file, then runs it or builds it
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Command } from "commander";
 import { createJiti } from "jiti";
 import { schema } from "./build/reads.ts";
 import { serve } from "./connectors/serve.ts";
-import type { App } from "./core/app.ts";
+import type { App } from "./core/index.ts";
 
 // The app a file exports by default. jiti loads it, so the file can be TypeScript, enums included.
 async function load(file: string): Promise<App> {
@@ -14,7 +14,12 @@ async function load(file: string): Promise<App> {
 	});
 }
 
-const program = new Command("colada");
+// The package's version, from its package.json, one folder up from both src/ and dist/
+const { version } = JSON.parse(
+	readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+) as { version: string };
+
+const program = new Command("colada").version(version);
 
 program
 	.command("serve")

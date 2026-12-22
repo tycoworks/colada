@@ -27,4 +27,46 @@ export default defineConfig(
 			],
 		},
 	},
+	// The layers. App code imports only the package's root, src/index.ts. The SDK builds on the core,
+	// through its entry, and never touches Restate. The core never reaches up.
+	{
+		files: ["src/sdk/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: ["**/connectors/**", "**/build/**", "**/cli.ts"],
+							message: "The SDK builds on the core only.",
+						},
+						{
+							group: ["../core/*", "!../core/index.ts"],
+							message: "The SDK reaches the core through src/core/index.ts.",
+						},
+						{
+							group: ["@restatedev/*"],
+							message: "Restate stays under the core.",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["src/core/**", "src/connectors/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: ["**/sdk/**", "**/build/**", "**/cli.ts"],
+							message: "The core never imports the layers above it.",
+						},
+					],
+				},
+			],
+		},
+	},
 );
