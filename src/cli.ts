@@ -6,7 +6,8 @@ import { createJiti } from "jiti";
 import { pull } from "./build/pull.ts";
 import { schema } from "./build/reads.ts";
 import { serve } from "./connectors/serve.ts";
-import type { App, Config } from "./core/index.ts";
+import type { Config } from "./config.ts";
+import type { App } from "./core/index.ts";
 
 // What a file exports by default, such as an app or its config. jiti loads it, so the file can be
 // TypeScript, enums included.
@@ -53,7 +54,8 @@ program
 	.argument("<dir>", "the folder to write record.ts, views.ts, and enums.ts to")
 	.option("--config <file>", "the app's config", "colada.config.ts")
 	.action(async (dir: string, options: { config: string }) => {
-		const files = await pull(await load<Config>(options.config));
+		const { record, replica } = await load<Config>(options.config);
+		const files = await pull(record, replica);
 		mkdirSync(dir, { recursive: true });
 		for (const [name, code] of Object.entries(files))
 			writeFileSync(join(dir, name), code);

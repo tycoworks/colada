@@ -4,16 +4,6 @@ export { fail } from "../connectors/context.ts";
 export { record, views } from "../connectors/database.ts";
 export { task, turn } from "./actors.ts";
 export {
-	defineConfig,
-	env,
-	type Column,
-	type Config,
-	type Pulled,
-	type RecordDatabase,
-	type Replica,
-	type View,
-} from "./adapters.ts";
-export {
 	app,
 	read,
 	type App,

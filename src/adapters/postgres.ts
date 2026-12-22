@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { RecordDatabase } from "../core/index.ts";
+import type { Database } from "../build/pull.ts";
 import { select } from "./select.ts";
 
 // drizzle-kit reads the URL from the environment, so it stays off the command line
@@ -62,7 +62,7 @@ async function enums(url: string): Promise<Record<string, string[]>> {
 }
 
 // The database at this URL
-export function postgres(url: string): RecordDatabase {
+export function postgres(url: string): Database {
 	return {
 		pull: async () => ({
 			code: drizzleKit(url),

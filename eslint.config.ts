@@ -73,7 +73,7 @@ export default defineConfig(
 						{
 							group: ["**/adapters/**"],
 							message:
-								"The core defines what it needs from each system, and the config names the adapters.",
+								"The config names the adapters, so the core never imports one.",
 						},
 					],
 				},
@@ -91,10 +91,11 @@ export default defineConfig(
 							group: [
 								"**/sdk/**",
 								"**/build/**",
+								"!../build/pull.ts",
 								"**/cli.ts",
 								"**/connectors/**",
 							],
-							message: "An adapter builds on the core only.",
+							message: "An adapter builds on the core, and on what pull reads.",
 						},
 						{
 							group: ["../core/*", "!../core/index.ts"],

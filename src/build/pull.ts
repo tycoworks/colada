@@ -1,6 +1,35 @@
 // The files `colada pull` writes, from the databases the app's config names: the record's tables and
 // enums, the replica's views, and each enum's values as an object
-import type { Column, Config, Pulled, View } from "../core/index.ts";
+import type * as pgCore from "drizzle-orm/pg-core";
+
+// A view's column: its name, the drizzle-orm/pg-core builder for its type, which TypeScript checks
+// Drizzle has, the options that builder takes, and whether it can be null
+export interface Column {
+	name: string;
+	builder: keyof typeof pgCore;
+	options?: Record<string, string | boolean>;
+	notNull: boolean;
+}
+
+export interface View {
+	name: string;
+	columns: Column[];
+}
+
+// What pull gets from a database. code is Drizzle code a tool already wrote, such as drizzle-kit for
+// Postgres. views are views colada writes as Drizzle code itself. copies are the tables it copies from
+// another database, each by the name it has there.
+export interface Pulled {
+	code: string;
+	views: View[];
+	enums: Record<string, string[]>;
+	copies: Record<string, string>;
+}
+
+// A database pull reads, through its adapter
+export interface Database {
+	pull: () => Promise<Pulled>;
+}
 
 // Words TypeScript keeps for itself, which can't be exports
 const reserved = new Set(
@@ -93,12 +122,15 @@ function enums(found: Pulled["enums"]): string {
 }
 
 // Each file's name and contents
-export async function pull(config: Config): Promise<Record<string, string>> {
-	const record = await config.record.pull();
-	const replica = await config.replica.pull();
+export async function pull(
+	record: Database,
+	replica: Database,
+): Promise<Record<string, string>> {
+	const fromRecord = await record.pull();
+	const fromReplica = await replica.pull();
 	return {
-		"record.ts": `${header("the record")}${record.code}`,
-		"views.ts": `${header("the replica")}${copied(replica.copies)}${views(replica.views)}`,
-		"enums.ts": enums(record.enums),
+		"record.ts": `${header("the record")}${fromRecord.code}`,
+		"views.ts": `${header("the replica")}${copied(fromReplica.copies)}${views(fromReplica.views)}`,
+		"enums.ts": enums(fromRecord.enums),
 	};
 }

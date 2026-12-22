@@ -1,5 +1,5 @@
 // Materialize, as an app's replica
-import type { Column, Replica, View } from "../core/index.ts";
+import type { Column, Database, View } from "../build/pull.ts";
 import { select } from "./select.ts";
 
 // Materialize's names for the column types a view can have, as Drizzle's builders. drizzle-kit has its
@@ -76,7 +76,7 @@ async function copies(url: string): Promise<Record<string, string>> {
 }
 
 // The instance at this URL
-export function materialize(url: string): Replica {
+export function materialize(url: string): Database {
 	return {
 		pull: async () => ({
 			code: "",
