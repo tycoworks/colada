@@ -1,8 +1,9 @@
 // The command line, which loads an app from its file, then runs it or builds it
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { Command } from "commander";
 import { createJiti } from "jiti";
+import { pull } from "./build/pull.ts";
 import { schema } from "./build/reads.ts";
 import { serve } from "./connectors/serve.ts";
 import type { App } from "./core/index.ts";
@@ -41,5 +42,23 @@ program
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "schema.yaml"), schema(app));
 	});
+
+// Writes Drizzle code for the tables and enums in Postgres and the views in Materialize
+program
+	.command("pull")
+	.description("Write Drizzle code for the tables and views in the databases")
+	.argument("<file>", "the file to write, which it overwrites")
+	.requiredOption("--postgres <url>", "the Postgres database to read")
+	.requiredOption("--materialize <url>", "the Materialize instance to read")
+	.action(
+		async (
+			file: string,
+			options: { postgres: string; materialize: string },
+		) => {
+			const code = await pull(options.postgres, options.materialize);
+			mkdirSync(dirname(resolve(file)), { recursive: true });
+			writeFileSync(file, code);
+		},
+	);
 
 await program.parseAsync();
