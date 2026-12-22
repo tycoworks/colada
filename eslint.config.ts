@@ -19,5 +19,12 @@ export default defineConfig(
 				},
 			},
 		},
+		rules: {
+			// A count in an error message reads plainly as a number
+			"@typescript-eslint/restrict-template-expressions": [
+				"error",
+				{ allowNumber: true },
+			],
+		},
 	},
 );
