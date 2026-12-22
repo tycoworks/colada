@@ -11,7 +11,9 @@
 	"sideEffects": false,
 	"type": "module",
 	"exports": {
-		".": "./dist/index.mjs"
+		".": "./dist/index.mjs",
+		"./materialize": "./dist/adapters/materialize.mjs",
+		"./postgres": "./dist/adapters/postgres.mjs"
 	},
 	"bin": "bin/index.js",
 	"files": [
@@ -29,6 +31,7 @@
 		"@eslint/js": "10.0.1",
 		"@types/node": "26.6.2",
 		"@types/pg": "^8.23.1",
+		"drizzle-kit": "^0.31.11",
 		"drizzle-orm": "^0.45.4",
 		"eslint": "10.17.0",
 		"husky": "9.1.7",
@@ -54,6 +57,12 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"drizzle-orm": "^0.45.4"
+		"drizzle-orm": "^0.45.4",
+		"drizzle-kit": "^0.31.11"
+	},
+	"peerDependenciesMeta": {
+		"drizzle-kit": {
+			"optional": true
+		}
 	}
 }

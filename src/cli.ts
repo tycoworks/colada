@@ -1,16 +1,17 @@
 // The command line, which loads an app from its file, then runs it or builds it
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { Command } from "commander";
 import { createJiti } from "jiti";
 import { pull } from "./build/pull.ts";
 import { schema } from "./build/reads.ts";
 import { serve } from "./connectors/serve.ts";
-import type { App } from "./core/index.ts";
+import type { App, Config } from "./core/index.ts";
 
-// The app a file exports by default. jiti loads it, so the file can be TypeScript, enums included.
-async function load(file: string): Promise<App> {
-	return createJiti(import.meta.url).import<App>(resolve(file), {
+// What a file exports by default, such as an app or its config. jiti loads it, so the file can be
+// TypeScript, enums included.
+async function load<T>(file: string): Promise<T> {
+	return createJiti(import.meta.url).import<T>(resolve(file), {
 		default: true,
 	});
 }
@@ -27,7 +28,7 @@ program
 	.description("Serve an app's operations")
 	.argument("<app>", "the file that exports the app")
 	.action(async (file: string) => {
-		await serve(await load(file));
+		await serve(await load<App>(file));
 	});
 
 // Writes the files each part of the stack reads before the app runs. Today that's the schema.yaml
@@ -38,27 +39,24 @@ program
 	.argument("<app>", "the file that exports the app")
 	.argument("<dir>", "the folder to write them to")
 	.action(async (file: string, dir: string) => {
-		const app = await load(file);
+		const app = await load<App>(file);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "schema.yaml"), schema(app));
 	});
 
-// Writes Drizzle code for the tables and enums in Postgres and the views in Materialize
+// Writes Drizzle code for the tables, views, and enums in the databases the app's config names
 program
 	.command("pull")
-	.description("Write Drizzle code for the tables and views in the databases")
-	.argument("<file>", "the file to write, which it overwrites")
-	.requiredOption("--postgres <url>", "the Postgres database to read")
-	.requiredOption("--materialize <url>", "the Materialize instance to read")
-	.action(
-		async (
-			file: string,
-			options: { postgres: string; materialize: string },
-		) => {
-			const code = await pull(options.postgres, options.materialize);
-			mkdirSync(dirname(resolve(file)), { recursive: true });
-			writeFileSync(file, code);
-		},
-	);
+	.description(
+		"Write Drizzle code for the tables, views, and enums in the app's databases",
+	)
+	.argument("<dir>", "the folder to write record.ts, views.ts, and enums.ts to")
+	.option("--config <file>", "the app's config", "colada.config.ts")
+	.action(async (dir: string, options: { config: string }) => {
+		const files = await pull(await load<Config>(options.config));
+		mkdirSync(dir, { recursive: true });
+		for (const [name, code] of Object.entries(files))
+			writeFileSync(join(dir, name), code);
+	});
 
 await program.parseAsync();

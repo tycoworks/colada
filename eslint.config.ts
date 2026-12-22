@@ -27,8 +27,9 @@ export default defineConfig(
 			],
 		},
 	},
-	// The layers. App code imports only the package's root, src/index.ts. The SDK builds on the core,
-	// through its entry, and never touches Restate. The core never reaches up.
+	// The layers. App code imports only the package's root, src/index.ts, and its config names the
+	// adapters. The SDK builds on the core, through its entry, and never touches Restate. The core never
+	// reaches up, and neither the core nor the SDK imports an adapter.
 	{
 		files: ["src/sdk/**"],
 		rules: {
@@ -37,7 +38,12 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: ["**/connectors/**", "**/build/**", "**/cli.ts"],
+							group: [
+								"**/adapters/**",
+								"**/connectors/**",
+								"**/build/**",
+								"**/cli.ts",
+							],
 							message: "The SDK builds on the core only.",
 						},
 						{
@@ -63,6 +69,36 @@ export default defineConfig(
 						{
 							group: ["**/sdk/**", "**/build/**", "**/cli.ts"],
 							message: "The core never imports the layers above it.",
+						},
+						{
+							group: ["**/adapters/**"],
+							message:
+								"The core defines what it needs from each system, and the config names the adapters.",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["src/adapters/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: [
+								"**/sdk/**",
+								"**/build/**",
+								"**/cli.ts",
+								"**/connectors/**",
+							],
+							message: "An adapter builds on the core only.",
+						},
+						{
+							group: ["../core/*", "!../core/index.ts"],
+							message: "An adapter reaches the core through src/core/index.ts.",
 						},
 					],
 				},
