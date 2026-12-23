@@ -11,11 +11,4 @@ export {
 	type OperationContext,
 } from "./app.ts";
 export { machine, type Machine } from "./machine.ts";
-export {
-	shapeOf,
-	table,
-	view,
-	type Row,
-	type Shape,
-	type Value,
-} from "./sources.ts";
+export { view, type Row, type Value } from "./sources.ts";

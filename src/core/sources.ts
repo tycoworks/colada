@@ -1,39 +1,14 @@
-// Tables and views the app binds by their shape. The databases already have them, and the SDK never
-// creates or changes them, so a binding names only the columns the app reads or writes.
-import { getColumns } from "drizzle-orm";
+// Views a workflow reads a row of. The database already has them, and the SDK never creates or
+// changes them, so a view names only the columns the app reads.
 import {
 	getViewConfig,
 	snakeCase,
 	type AnyPgColumnBuilder,
 	type PgColumn,
-	type PgTable,
 	type PgView,
 } from "drizzle-orm/pg-core";
 
 type Columns = Record<string, AnyPgColumnBuilder>;
-
-// The columns whose value is another binding's primary key, such as a trade's instrument, which is its
-// position's key. Clients read the two together.
-type References<C extends Columns> = { [K in keyof C]?: () => object };
-
-// A binding's name, its columns, and the bindings its columns refer to
-export interface Shape {
-	name: string;
-	columns: Record<string, PgColumn>;
-	references: Record<string, () => object>;
-}
-
-const shapes = new WeakMap<object, Shape>();
-
-// The shape of a table or view that table() or view() bound
-export function shapeOf(binding: object): Shape {
-	const shape = shapes.get(binding);
-	if (!shape)
-		throw new Error(
-			"Only a table or view bound with table() or view() has a shape",
-		);
-	return shape;
-}
 
 // A view's row for a row of a table, such as a trade's limit_checks row
 export interface Row {
@@ -54,22 +29,6 @@ export interface Value<T> {
 	type?: T;
 }
 
-// A table, by its columns
-export function table<N extends string, C extends Columns>(
-	name: N,
-	columns: C,
-	options: { references?: References<C> } = {},
-) {
-	// A column, such as instrumentId, is the database's instrument_id
-	const bound = snakeCase.table(name, columns);
-	shapes.set(bound, {
-		name,
-		columns: getColumns<PgTable>(bound),
-		references: (options.references ?? {}) as Shape["references"],
-	});
-	return bound;
-}
-
 // A view, by its columns. per is a column of the rows the view answers for, such as a trade's
 // instrument, whose rows share the view's rows. A workflow that reads the view takes turns for each
 // value of it, so two reads can't both count on the same rows. A view with no per has every read take
@@ -77,8 +36,9 @@ export function table<N extends string, C extends Columns>(
 export function view<N extends string, C extends Columns>(
 	name: N,
 	columns: C,
-	options: { per?: PgColumn; references?: References<C> } = {},
+	options: { per?: PgColumn } = {},
 ) {
+	// A column, such as instrumentId, is the database's instrument_id
 	const bound = snakeCase.view(name, columns).existing();
 	const viewColumns = getViewConfig(bound).selectedFields as Record<
 		string,
@@ -113,10 +73,5 @@ export function view<N extends string, C extends Columns>(
 				? added[prop as keyof typeof added]
 				: Reflect.get(target, prop),
 	}) as typeof bound & typeof added;
-	shapes.set(proxy, {
-		name,
-		columns: viewColumns,
-		references: (options.references ?? {}) as Shape["references"],
-	});
 	return proxy;
 }

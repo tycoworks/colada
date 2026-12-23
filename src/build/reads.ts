@@ -1,8 +1,21 @@
-// tycostream's schema.yaml for an app's reads: the tables and views they read, by their bindings, as
-// sources, and each read's name, as api
-import type { PgColumn } from "drizzle-orm/pg-core";
+// tycostream's schema.yaml for an app's reads: the tables and views they read, as sources, and each
+// read's name, as api
+import {
+	getColumns,
+	getTableName,
+	getViewName,
+	is,
+	One,
+	type AnyRelation,
+} from "drizzle-orm";
+import {
+	getViewConfig,
+	PgTable,
+	PgView,
+	type PgColumn,
+} from "drizzle-orm/pg-core";
 import { Document, type Scalar, type YAMLMap } from "yaml";
-import { type App, type Shape, shapeOf } from "../core/index.ts";
+import type { App } from "../core/index.ts";
 
 // A Postgres enum, as a column of that enum carries it
 interface Enum {
@@ -20,14 +33,37 @@ const types: Record<string, string> = {
 	boolean: "bool",
 };
 
+// A table or view's name in the database, and its columns
+function describe(source: object): {
+	name: string;
+	columns: Record<string, PgColumn>;
+} {
+	if (is(source, PgTable))
+		return { name: getTableName(source), columns: getColumns(source) };
+	if (is(source, PgView))
+		return {
+			name: getViewName(source),
+			columns: getViewConfig(source).selectedFields as Record<string, PgColumn>,
+		};
+	throw new Error("A read takes a Drizzle table or view");
+}
+
 export function schema(app: App): string {
-	const reads = Object.entries(app).flatMap(([name, operation]) =>
-		"read" in operation ? [[name, shapeOf(operation.read)] as const] : [],
-	);
-	const read = new Set<Shape>(reads.map(([, shape]) => shape));
+	// Each read's table or view, and the relations its entry in defineRelations() gives it
+	const reads = Object.entries(app).flatMap(([name, operation]) => {
+		if (!("read" in operation)) return [];
+		const { read } = operation;
+		const [source, relations]: [object, AnyRelation[]] =
+			"relations" in read
+				? [read.table, Object.values(read.relations)]
+				: [read, []];
+		return [{ name, source, relations }];
+	});
+	const read = new Set(reads.map(({ source }) => source));
 	const enums: Record<string, string[]> = {};
 	const sources: Record<string, object> = {};
-	for (const { name, columns, references } of read) {
+	for (const { source, relations } of reads) {
+		const { name, columns } = describe(source);
 		const primary = Object.values(columns).find((column) => column.primary);
 		if (!primary)
 			throw new Error(
@@ -44,12 +80,22 @@ export function schema(app: App): string {
 				);
 			columnTypes[column.name] = type;
 		}
-		// A foreign key goes in only when the table or view it refers to is read too, since tycostream needs
-		// that as a source as well
-		const foreignKeys = Object.entries(references)
-			.map(([key, target]) => [columns[key].name, shapeOf(target())] as const)
-			.filter(([, target]) => read.has(target))
-			.map(([column, target]) => [column, target.name] as const);
+		// Each relation to one row of another table or view, on one column, is a foreign key. It goes in only
+		// when that table or view is read too, since tycostream needs it as a source as well.
+		const foreignKeys = relations
+			.filter(
+				(relation) =>
+					is(relation, One) &&
+					relation.sourceColumns.length === 1 &&
+					read.has(relation.targetTable),
+			)
+			.map(
+				(relation) =>
+					[
+						(relation.sourceColumns[0]._.column as PgColumn).name,
+						describe(relation.targetTable).name,
+					] as const,
+			);
 		sources[name] = {
 			primary_key: primary.name,
 			columns: columnTypes,
@@ -59,7 +105,7 @@ export function schema(app: App): string {
 		};
 	}
 	const api = Object.fromEntries(
-		reads.map(([name, { name: source }]) => [name, source]),
+		reads.map(({ name, source }) => [name, describe(source).name]),
 	);
 	const document = new Document({
 		...(Object.keys(enums).length ? { enums } : {}),
