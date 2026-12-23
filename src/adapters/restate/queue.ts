@@ -1,8 +1,8 @@
-// A queue for each key. Handlers under one key run one call at a time, and later calls wait their
-// turn. Other keys run alongside. Restate runs it today, as a virtual object that only the SDK's own
-// calls can reach.
+// A queue, as a Restate virtual object that only colada's own calls can reach. Each handler is a call
+// one key's work can make, and a key's calls run one at a time.
 import * as restate from "@restatedev/restate-sdk";
-import { context, isFailure, type Context } from "./context.ts";
+import type { Context, Queue } from "../../core/index.ts";
+import { context, isFailure } from "./context.ts";
 
 // A handler, and what it does if it fails for good, before the key's next call runs
 interface Handler<I, O> {
@@ -17,12 +17,11 @@ type RestateHandlers<H> = {
 		: never;
 };
 
-export function queue<
-	N extends string,
+export function virtualObject<
 	// Each handler takes its own input and output types, which only any lets one record hold
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	H extends Record<string, Handler<any, any>>,
->(name: N, handlers: H) {
+>(queue: Queue, handlers: H) {
 	const restateHandlers = Object.fromEntries(
 		Object.entries(handlers).map(([handler, { run, failed }]) => [
 			handler,
@@ -37,8 +36,8 @@ export function queue<
 			},
 		]),
 	) as unknown as restate.ObjectOpts<RestateHandlers<H>>;
-	return restate.object<N, RestateHandlers<H>>({
-		name,
+	return restate.object<string, RestateHandlers<H>>({
+		name: queue.name,
 		options: { journalRetention: { days: 30 }, ingressPrivate: true },
 		handlers: restateHandlers,
 	});

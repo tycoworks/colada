@@ -8,6 +8,8 @@ export {
 	type Database,
 	type Setting,
 } from "./config.ts";
+export { type Context } from "./context.ts";
+export { queue, type Queue } from "./queue.ts";
 export { view, type Row, type Value } from "./sources.ts";
 export {
 	check,

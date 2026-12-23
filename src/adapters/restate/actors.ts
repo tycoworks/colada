@@ -2,8 +2,8 @@
 import { fromHandler } from "@restatedev/xstate";
 import { getColumns, getColumnTable } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
-import type { Context } from "./context.ts";
-import { queue } from "./queue.ts";
+import { queue, type Context } from "../../core/index.ts";
+import { virtualObject } from "./queue.ts";
 
 // A step under the row's own key, given the key. Its result is recorded, so a retry doesn't run it
 // again.
@@ -28,7 +28,7 @@ export function turn<O>(
 		) => Promise<unknown>;
 	},
 ) {
-	const object = queue(name, { run: handlers });
+	const object = virtualObject(queue(name), { run: handlers });
 	const perKey =
 		per &&
 		Object.entries(getColumns(getColumnTable<PgTable>(per))).find(

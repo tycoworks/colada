@@ -1,13 +1,6 @@
-// What a handler gets while it runs: its key, and steps whose results are recorded. Restate runs them
-// today, and nothing outside this folder calls Restate for them.
+// The core's context for work, from Restate's: its key, and steps Restate records
 import * as restate from "@restatedev/restate-sdk";
-
-export interface Context {
-	// The key the handler runs under, such as the instrument a check is for
-	key: string;
-	// Runs fn once and records its result. A retry gets the recorded result, and fn doesn't run again.
-	step: <T>(name: string, fn: () => Promise<T>) => Promise<T>;
-}
+import type { Context } from "../../core/index.ts";
 
 export function context(ctx: restate.ObjectContext): Context {
 	return { key: ctx.key, step: (name, fn) => ctx.run(name, fn) };
