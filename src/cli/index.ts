@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { Command } from "commander";
 import { createJiti } from "jiti";
 import type { App } from "../core/index.ts";
-import { relationsIn, schema } from "./build.ts";
+import { relationsIn, schema } from "./tycostream.ts";
 import { main } from "./worker.ts";
 
 // What a file exports by default, such as an app. jiti loads it, so the file can be
