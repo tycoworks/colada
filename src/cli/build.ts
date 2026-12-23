@@ -15,7 +15,7 @@ import {
 	type PgColumn,
 } from "drizzle-orm/pg-core";
 import { Document, type Scalar, type YAMLMap } from "yaml";
-import type { App } from "../core/index.ts";
+import type { App, Source } from "../core/index.ts";
 
 // A Postgres enum, as a column of that enum carries it
 interface Enum {
@@ -69,20 +69,25 @@ export function relationsIn(exports: Record<string, unknown>): AnyRelations {
 }
 
 export function schema(app: App, relations: AnyRelations): string {
-	// Each read's table or view, and the relations defineRelations() gives it
-	const reads = Object.entries(app.exposed).flatMap(([name, operation]) =>
-		"read" in operation
-			? [
-					{
-						name,
-						source: operation.read,
-						relations: Object.values(relations)
-							.filter((entry) => entry.table === operation.read)
-							.flatMap((entry) => Object.values(entry.relations)),
-					},
-				]
-			: [],
-	);
+	// Each name's table or view, from either section. tycostream serves each name as a query and a
+	// subscription, so a name in one section gets both for now.
+	const named = new Map<string, Source>();
+	for (const [name, source] of [
+		...Object.entries(app.queries),
+		...Object.entries(app.subscriptions),
+	]) {
+		if (named.has(name) && named.get(name) !== source)
+			throw new Error(`${name} names two different tables or views`);
+		named.set(name, source);
+	}
+	// And the relations defineRelations() gives each one
+	const reads = [...named].map(([name, source]) => ({
+		name,
+		source,
+		relations: Object.values(relations)
+			.filter((entry) => entry.table === source)
+			.flatMap((entry) => Object.values(entry.relations)),
+	}));
 	const read = new Set<object>(reads.map(({ source }) => source));
 	const enums: Record<string, string[]> = {};
 	const sources: Record<string, object> = {};

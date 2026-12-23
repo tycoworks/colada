@@ -16,8 +16,7 @@ export function run(port: Setting): Engine["run"] {
 	return async (app, db) => {
 		const machines = new Map<Workflow, Machine>();
 		const tables = new Map<Machine, Record<string, unknown>>();
-		for (const [name, operation] of Object.entries(app.exposed)) {
-			if ("read" in operation) continue;
+		for (const [name, operation] of Object.entries(app.mutations)) {
 			const workflow =
 				"insert" in operation ? operation.insert : operation.update;
 			const rows = machines.get(workflow) ?? machine(workflow, db);

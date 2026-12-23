@@ -1,5 +1,4 @@
-// An app, which runs with the config it's given, and exposes the reads and operations it names and
-// nothing else
+// An app, which runs with the config it's given, and exposes what its sections name and nothing else
 import type { PgTable, PgView } from "drizzle-orm/pg-core";
 import type { Config } from "./config.ts";
 import type { Workflow } from "./workflow.ts";
@@ -8,21 +7,22 @@ import type { Workflow } from "./workflow.ts";
 // row's status
 export type Operation = { insert: Workflow } | { update: Workflow };
 
-// A Drizzle table or view a client reads, as a query and as a subscription
-interface Read {
-	read: PgTable | PgView;
+// A Drizzle table or view that clients read
+export type Source = PgTable | PgView;
+
+// What clients can use, each under the name given: the tables and views they query, those they subscribe
+// to, and the mutations they call
+export interface Sections {
+	queries: Record<string, Source>;
+	subscriptions: Record<string, Source>;
+	mutations: Record<string, Operation>;
 }
 
-export function read(source: Read["read"]): Read {
-	return { read: source };
-}
-
-// The app's config, and each read and operation clients can use, under the name given
-export interface App {
+// The app's config, and its sections
+export interface App extends Sections {
 	config: Config;
-	exposed: Record<string, Read | Operation>;
 }
 
-export function app(config: Config, exposed: App["exposed"]): App {
-	return { config, exposed };
+export function app(config: Config, sections: Sections): App {
+	return { config, ...sections };
 }

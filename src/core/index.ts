@@ -1,6 +1,6 @@
 // The core: what the SDK, the worker, and the CLI use. App code never imports it. The SDK passes on
 // what apps need.
-export { app, read, type App, type Operation } from "./app.ts";
+export { app, type App, type Operation, type Source } from "./app.ts";
 export {
 	env,
 	valueOf,
