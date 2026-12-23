@@ -1,16 +1,16 @@
 // Tables and views the app binds by their shape. The databases already have them, and the SDK never
 // creates or changes them, so a binding names only the columns the app reads or writes.
-import { getTableColumns } from "drizzle-orm";
+import { getColumns } from "drizzle-orm";
 import {
 	getViewConfig,
-	pgTable,
-	pgView,
+	snakeCase,
+	type AnyPgColumnBuilder,
 	type PgColumn,
-	type PgColumnBuilderBase,
-	type PgViewWithSelection,
+	type PgTable,
+	type PgView,
 } from "drizzle-orm/pg-core";
 
-type Columns = Record<string, PgColumnBuilderBase>;
+type Columns = Record<string, AnyPgColumnBuilder>;
 
 // The columns whose value is another binding's primary key, such as a trade's instrument, which is its
 // position's key. Clients read the two together.
@@ -38,7 +38,7 @@ export function shapeOf(binding: object): Shape {
 // A view's row for a row of a table, such as a trade's limit_checks row
 export interface Row {
 	name: string;
-	view: PgViewWithSelection<string, true, Record<string, PgColumn>>;
+	view: PgView;
 	// The view's primary key, and the table's column whose value it matches
 	match: PgColumn;
 	by: PgColumn;
@@ -60,10 +60,11 @@ export function table<N extends string, C extends Columns>(
 	columns: C,
 	options: { references?: References<C> } = {},
 ) {
-	const bound = pgTable(name, columns);
+	// A column, such as instrumentId, is the database's instrument_id
+	const bound = snakeCase.table(name, columns);
 	shapes.set(bound, {
 		name,
-		columns: getTableColumns(bound),
+		columns: getColumns<PgTable>(bound),
 		references: (options.references ?? {}) as Shape["references"],
 	});
 	return bound;
@@ -78,7 +79,7 @@ export function view<N extends string, C extends Columns>(
 	columns: C,
 	options: { per?: PgColumn; references?: References<C> } = {},
 ) {
-	const bound = pgView(name, columns).existing();
+	const bound = snakeCase.view(name, columns).existing();
 	const viewColumns = getViewConfig(bound).selectedFields as Record<
 		string,
 		PgColumn

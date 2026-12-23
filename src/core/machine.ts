@@ -2,7 +2,7 @@
 // machines, as objects that only the SDK's own calls reach.
 import * as restate from "@restatedev/restate-sdk";
 import { createMachineObject } from "@restatedev/xstate";
-import { getTableColumns, getTableName } from "drizzle-orm";
+import { getColumns, getTableName } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { AnyStateMachine } from "xstate";
 import { fail } from "../connectors/context.ts";
@@ -47,7 +47,7 @@ export function machine(
 	},
 ): Machine {
 	const name = getTableName(table);
-	const columns = getTableColumns(table);
+	const columns = getColumns(table);
 	const primary = Object.values(columns).find((column) => column.primary);
 	if (!primary) throw new Error(`${name} has no primary key`);
 	const primaryKey = Object.keys(columns).find(

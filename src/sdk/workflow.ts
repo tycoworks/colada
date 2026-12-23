@@ -2,10 +2,17 @@
 // The SDK builds an xstate machine from it, which the core runs for each row. Each status the machine
 // enters is written to the row. Clients insert a row, and set its status, through operations the SDK
 // builds too, once the app serves them.
-import { and, eq, getTableColumns, getTableName, inArray } from "drizzle-orm";
+import {
+	and,
+	eq,
+	getColumns,
+	getColumnTable,
+	getTableName,
+	inArray,
+} from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
-import type { PgColumn } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-orm/zod";
 import { setup } from "xstate";
 import { z } from "zod";
 import {
@@ -76,9 +83,9 @@ export function workflow<S extends string>(
 	states: Partial<Record<S, State<S>>>,
 	options: { failed: S },
 ): Workflow {
-	const table = status.table;
+	const table = getColumnTable<PgTable>(status);
 	const name = getTableName(table);
-	const columns = getTableColumns(table);
+	const columns = getColumns(table);
 	const keyOf = (column: PgColumn) => {
 		const key = Object.keys(columns).find((key) => columns[key] === column);
 		if (!key) throw new Error(`${column.name} isn't a column of ${name}`);

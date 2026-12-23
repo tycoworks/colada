@@ -25,6 +25,5 @@ for (const pool of [recordPool, viewsPool]) {
 	});
 }
 
-// A binding's column, such as instrumentId, is the database's instrument_id
-export const record = drizzle(recordPool, { casing: "snake_case" });
-export const views = drizzle(viewsPool, { casing: "snake_case" });
+export const record = drizzle({ client: recordPool });
+export const views = drizzle({ client: viewsPool });

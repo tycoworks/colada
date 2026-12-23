@@ -1,6 +1,5 @@
 // tycostream's schema.yaml for an app's reads: the tables and views they read, by their bindings, as
 // sources, and each read's name, as api
-import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { Document, type Scalar, type YAMLMap } from "yaml";
 import { type App, type Shape, shapeOf } from "../core/index.ts";
@@ -20,11 +19,6 @@ const types: Record<string, string> = {
 	timestamp: "timestamp",
 	boolean: "bool",
 };
-
-// A column's name in the database. A column with no name of its own takes its key's.
-function nameOf(column: PgColumn): string {
-	return column.keyAsName ? toSnakeCase(column.name) : column.name;
-}
 
 export function schema(app: App): string {
 	const reads = Object.entries(app).flatMap(([name, operation]) =>
@@ -48,18 +42,16 @@ export function schema(app: App): string {
 				throw new Error(
 					`${name}.${key} is ${column.getSQLType()}, which the SDK can't describe to tycostream yet`,
 				);
-			columnTypes[nameOf(column)] = type;
+			columnTypes[column.name] = type;
 		}
 		// A foreign key goes in only when the table or view it refers to is read too, since tycostream needs
 		// that as a source as well
 		const foreignKeys = Object.entries(references)
-			.map(
-				([key, target]) => [nameOf(columns[key]), shapeOf(target())] as const,
-			)
+			.map(([key, target]) => [columns[key].name, shapeOf(target())] as const)
 			.filter(([, target]) => read.has(target))
 			.map(([column, target]) => [column, target.name] as const);
 		sources[name] = {
-			primary_key: nameOf(primary),
+			primary_key: primary.name,
 			columns: columnTypes,
 			...(foreignKeys.length
 				? { foreign_keys: Object.fromEntries(foreignKeys) }

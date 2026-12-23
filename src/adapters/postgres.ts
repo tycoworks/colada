@@ -23,7 +23,7 @@ function drizzleKit(url: string): string {
 		writeFileSync(join(folder, "drizzle.config.mjs"), config);
 		const bin = join(
 			dirname(createRequire(import.meta.url).resolve("drizzle-kit")),
-			"bin.cjs",
+			"bin.js",
 		);
 		const run = spawnSync(
 			process.execPath,

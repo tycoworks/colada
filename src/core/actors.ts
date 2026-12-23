@@ -1,7 +1,7 @@
 // The steps a row's machine runs, as xstate actors. Restate runs them today.
 import { fromHandler } from "@restatedev/xstate";
-import { getTableColumns } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { getColumns, getColumnTable } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Context } from "../connectors/context.ts";
 import { queue } from "./queue.ts";
 
@@ -31,7 +31,7 @@ export function turn<O>(
 	const object = queue(name, { run: handlers });
 	const perKey =
 		per &&
-		Object.entries(getTableColumns(per.table)).find(
+		Object.entries(getColumns(getColumnTable<PgTable>(per))).find(
 			([, column]) => column === per,
 		)?.[0];
 	const actor = fromHandler<O, Record<string, unknown>>(({ input, ctx }) =>
