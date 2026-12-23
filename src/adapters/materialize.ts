@@ -1,6 +1,8 @@
 // Materialize, as an app's replica
-import type { Column, Database, View } from "../build/pull.ts";
-import { valueOf, type Setting } from "../config.ts";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import type { Column, View } from "../build/pull.ts";
+import { valueOf, type Database, type Setting } from "../config.ts";
 import { select } from "./select.ts";
 
 // Materialize's names for the column types a view can have, as Drizzle's builders. drizzle-kit has its
@@ -79,6 +81,19 @@ async function copies(url: string): Promise<Record<string, string>> {
 // The instance at this URL
 export function materialize(url: Setting): Database {
 	return {
+		// Each read waits until Materialize has every change its sources had when the read was sent, so a
+		// read straight after a write to a source sees it. A connection that drops while idle is replaced on
+		// the next statement.
+		connect: () => {
+			const pool = new pg.Pool({
+				connectionString: valueOf(url),
+				options: "-c real_time_recency=true",
+			});
+			pool.on("error", (error: Error) => {
+				console.warn(`Materialize connection lost: ${error.message}`);
+			});
+			return drizzle({ client: pool });
+		},
 		pull: async () => ({
 			code: "",
 			views: await views(valueOf(url)),

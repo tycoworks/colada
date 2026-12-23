@@ -1,6 +1,7 @@
 // The files `colada pull` writes, from the databases the app's config names: the primary's tables and
 // enums, the replica's views, and each enum's values as an object
 import type * as pgCore from "drizzle-orm/pg-core";
+import type { Database } from "../config.ts";
 
 // A view's column: its name, the drizzle-orm/pg-core builder for its type, which TypeScript checks
 // Drizzle has, the options that builder takes, and whether it can be null
@@ -24,11 +25,6 @@ export interface Pulled {
 	views: View[];
 	enums: Record<string, string[]>;
 	copies: Record<string, string>;
-}
-
-// A database pull reads, through its adapter
-export interface Database {
-	pull: () => Promise<Pulled>;
 }
 
 // Words TypeScript keeps for itself, which can't be exports

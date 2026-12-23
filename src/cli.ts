@@ -6,10 +6,9 @@ import { createJiti } from "jiti";
 import { pull } from "./build/pull.ts";
 import { relationsIn, schema } from "./build/reads.ts";
 import { serve } from "./connectors/serve.ts";
-import type { Config } from "./config.ts";
 import type { App } from "./core/index.ts";
 
-// What a file exports by default, such as an app or its config. jiti loads it, so the file can be
+// What a file exports by default, such as an app. jiti loads it, so the file can be
 // TypeScript, enums included.
 async function load<T>(file: string): Promise<T> {
 	return createJiti(import.meta.url).import<T>(resolve(file), {
@@ -46,13 +45,11 @@ program
 	.description("Write the files that the stack's parts read before an app runs")
 	.argument("<app>", "the file that exports the app")
 	.argument("<dir>", "the folder to write them to")
-	.option("--config <file>", "the app's config", "colada.config.ts")
-	.action(async (file: string, dir: string, options: { config: string }) => {
+	.action(async (file: string, dir: string) => {
 		const app = await load<App>(file);
-		// The schema file's path is from the config's folder
-		const config = await load<Config>(options.config);
+		// The schema file's path is from the app file's folder
 		const relations = relationsIn(
-			await loadAll(join(dirname(options.config), config.schema)),
+			await loadAll(join(dirname(file), app.config.schema)),
 		);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "schema.yaml"), schema(app, relations));
@@ -64,13 +61,13 @@ program
 	.description(
 		"Write Drizzle code for the tables, views, and enums in the app's databases",
 	)
+	.argument("<app>", "the file that exports the app")
 	.argument(
 		"<dir>",
 		"the folder to write primary.ts, views.ts, and enums.ts to",
 	)
-	.option("--config <file>", "the app's config", "colada.config.ts")
-	.action(async (dir: string, options: { config: string }) => {
-		const { primary, replica } = await load<Config>(options.config);
+	.action(async (file: string, dir: string) => {
+		const { primary, replica } = (await load<App>(file)).config;
 		const files = await pull(primary, replica);
 		mkdirSync(dir, { recursive: true });
 		for (const [name, code] of Object.entries(files))

@@ -2,8 +2,9 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "../build/pull.ts";
-import { valueOf, type Setting } from "../config.ts";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { valueOf, type Database, type Setting } from "../config.ts";
 
 // An entry in drizzle-kit's snapshot of a database. An enum's entry carries its values.
 interface Entry {
@@ -12,11 +13,20 @@ interface Entry {
 	values?: string[];
 }
 
-// The database at this URL. drizzle-kit writes Drizzle code for its tables and enums, and a snapshot
-// with each enum's values, into a folder of its own, which this deletes once it has read them.
-// drizzle-kit is only needed to pull, so it loads then.
+// The database at this URL
 export function postgres(url: Setting): Database {
 	return {
+		// A connection that drops while idle is replaced on the next statement
+		connect: () => {
+			const pool = new pg.Pool({ connectionString: valueOf(url) });
+			pool.on("error", (error: Error) => {
+				console.warn(`Postgres connection lost: ${error.message}`);
+			});
+			return drizzle({ client: pool });
+		},
+		// drizzle-kit writes Drizzle code for its tables and enums, and a snapshot with each enum's values,
+		// into a folder of its own, which this deletes once it has read them. drizzle-kit is only needed to
+		// pull, so it loads then.
 		pull: async () => {
 			const out = mkdtempSync(join(tmpdir(), "colada-pull-"));
 			try {

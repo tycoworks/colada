@@ -70,7 +70,7 @@ export function relationsIn(exports: Record<string, unknown>): AnyRelations {
 
 export function schema(app: App, relations: AnyRelations): string {
 	// Each read's table or view, and the relations defineRelations() gives it
-	const reads = Object.entries(app).flatMap(([name, operation]) =>
+	const reads = Object.entries(app.exposed).flatMap(([name, operation]) =>
 		"read" in operation
 			? [
 					{

@@ -1,21 +1,25 @@
 // The server that runs an app. Restate runs the operations today, and tycostream serves the reads.
 import * as restate from "@restatedev/restate-sdk";
+import { withReplicas } from "drizzle-orm/pg-core";
 import {
 	machine,
 	type App,
 	type Machine,
 	type Workflow,
 } from "../core/index.ts";
-import { db } from "./database.ts";
 
 // Serves an app's operations, each under its name, with its input type named after it. Each workflow's
 // machine is built once, as the server starts. A table's operations are one Restate service, and the
 // machine they use runs beside them, where clients can't call it. tycostream serves the reads, from the
 // schema.yaml `colada build` writes.
 export function serve(app: App): Promise<number> {
+	// Writes and reads go to the primary. A read of the replica's views goes to db.$replica.
+	const db = withReplicas(app.config.primary.connect(), [
+		app.config.replica.connect(),
+	]);
 	const machines = new Map<Workflow, Machine>();
 	const tables = new Map<Machine, Record<string, unknown>>();
-	for (const [name, operation] of Object.entries(app)) {
+	for (const [name, operation] of Object.entries(app.exposed)) {
 		if ("read" in operation) continue;
 		const workflow =
 			"insert" in operation ? operation.insert : operation.update;
