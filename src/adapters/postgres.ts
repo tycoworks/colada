@@ -1,74 +1,45 @@
 // Postgres, as an app's record database
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { pull } from "drizzle-kit/cli";
 import type { Database } from "../build/pull.ts";
-import { select } from "./select.ts";
 
-// drizzle-kit reads the URL from the environment, so it stays off the command line
-const config = `export default {
-	dialect: "postgresql",
-	out: "./out",
-	dbCredentials: { url: process.env.COLADA_POSTGRES_URL },
-};
-`;
-
-// Drizzle code for the tables and enums, as drizzle-kit writes it. drizzle-kit only pulls from its
-// command line, so this runs it in a folder of its own and keeps the schema it writes.
-function drizzleKit(url: string): string {
-	const folder = mkdtempSync(join(tmpdir(), "colada-pull-"));
-	try {
-		writeFileSync(join(folder, "drizzle.config.mjs"), config);
-		const bin = join(
-			dirname(createRequire(import.meta.url).resolve("drizzle-kit")),
-			"bin.js",
-		);
-		const run = spawnSync(
-			process.execPath,
-			[bin, "pull", "--config", "drizzle.config.mjs"],
-			{
-				cwd: folder,
-				env: { ...process.env, COLADA_POSTGRES_URL: url },
-				encoding: "utf8",
-			},
-		);
-		if (run.status !== 0)
-			throw new Error(
-				`drizzle-kit couldn't pull from Postgres:\n${run.stdout}${run.stderr}`,
-			);
-		return readFileSync(join(folder, "out", "schema.ts"), "utf8");
-	} finally {
-		rmSync(folder, { recursive: true, force: true });
-	}
+// An entry in drizzle-kit's snapshot of a database. An enum's entry carries its values.
+interface Entry {
+	entityType: string;
+	name: string;
+	values?: string[];
 }
 
-// Each enum's values, in order
-async function enums(url: string): Promise<Record<string, string[]>> {
-	const rows = await select<{ name: string; value: string }>(
-		"Postgres",
-		url,
-		`select t.typname as name, e.enumlabel as value
-			from pg_type t
-			join pg_enum e on e.enumtypid = t.oid
-			join pg_namespace n on n.oid = t.typnamespace
-			where n.nspname = 'public'
-			order by t.typname, e.enumsortorder`,
-	);
-	const values: Record<string, string[]> = {};
-	for (const { name, value } of rows) (values[name] ??= []).push(value);
-	return values;
-}
-
-// The database at this URL
+// The database at this URL. drizzle-kit writes Drizzle code for its tables and enums, and a snapshot
+// with each enum's values, into a folder of its own, which this deletes once it has read them.
 export function postgres(url: string): Database {
 	return {
-		pull: async () => ({
-			code: drizzleKit(url),
-			views: [],
-			enums: await enums(url),
-			copies: {},
-		}),
+		pull: async () => {
+			const out = mkdtempSync(join(tmpdir(), "colada-pull-"));
+			try {
+				const pulled = await pull({ dialect: "postgresql", url, out });
+				if (pulled.status !== "ok")
+					throw new Error(
+						`drizzle-kit couldn't pull from Postgres: ${JSON.stringify(pulled.error)}`,
+					);
+				const { ddl } = JSON.parse(
+					readFileSync(pulled.snapshotPath, "utf8"),
+				) as { ddl: Entry[] };
+				return {
+					code: readFileSync(pulled.schemaPath, "utf8"),
+					views: [],
+					enums: Object.fromEntries(
+						ddl
+							.filter((entry) => entry.entityType === "enums")
+							.map((entry) => [entry.name, entry.values ?? []]),
+					),
+					copies: {},
+				};
+			} finally {
+				rmSync(out, { recursive: true, force: true });
+			}
+		},
 	};
 }

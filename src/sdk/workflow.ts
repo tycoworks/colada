@@ -10,7 +10,6 @@ import {
 	getTableName,
 	inArray,
 } from "drizzle-orm";
-import { toSnakeCase } from "drizzle-orm/casing";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-orm/zod";
 import { setup } from "xstate";
@@ -321,10 +320,10 @@ export function workflow<S extends string>(
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any).shape as Record<string, z.ZodType>;
 	const keyFor = Object.fromEntries(
-		Object.keys(insertable).map((key) => [toSnakeCase(key), key]),
+		Object.keys(insertable).map((key) => [columns[key].name, key]),
 	);
 	const fields = (keys: string[]) =>
-		Object.fromEntries(keys.map((key) => [toSnakeCase(key), insertable[key]]));
+		Object.fromEntries(keys.map((key) => [columns[key].name, insertable[key]]));
 	const Insert = z.object({
 		object: z
 			.object(fields(Object.keys(insertable)))
@@ -336,7 +335,7 @@ export function workflow<S extends string>(
 			.meta({ title: `${name}_pk_columns_input` }),
 		_set: z
 			.object({
-				[toSnakeCase(keyOf(status))]: z.enum(statuses).meta({
+				[status.name]: z.enum(statuses).meta({
 					title: (status as PgColumn & { enum: { enumName: string } }).enum
 						.enumName,
 				}),
@@ -372,14 +371,10 @@ export function workflow<S extends string>(
 				ctx: OperationContext,
 				{ pk_columns, _set }: z.infer<typeof Update>,
 			): Promise<void> => {
-				const to = _set[toSnakeCase(keyOf(status))];
+				const to = _set[status.name];
 				const event =
 					eventFor.get(to) ?? fail(`no event moves a ${name} row to ${to}`);
-				await rows.send(
-					ctx,
-					String(pk_columns[toSnakeCase(keyOf(primary))]),
-					event,
-				);
+				await rows.send(ctx, String(pk_columns[primary.name]), event);
 			},
 		},
 	};
