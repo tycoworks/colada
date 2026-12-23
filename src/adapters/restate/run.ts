@@ -1,13 +1,13 @@
-// The server that runs an app. Restate runs the operations today, and tycostream serves the reads.
+// How Restate runs an app's operations. tycostream serves the reads.
 import * as restate from "@restatedev/restate-sdk";
-import type { App, Db, Workflow } from "../../core/index.ts";
+import type { Engine, Workflow } from "../../core/index.ts";
 import { machine, type Machine } from "./machine.ts";
 
 // Serves an app's operations, each under its name, with its input type named after it. Each workflow's
-// machine is built once, as the server starts. A table's operations are one Restate service, and the
+// machine is built once, as the worker starts. A table's operations are one Restate service, and the
 // machine they use runs beside them, where clients can't call it. tycostream serves the reads, from the
 // schema.yaml `colada build` writes.
-export async function serve(app: App, db: Db): Promise<void> {
+export const run: Engine["run"] = async (app, db) => {
 	const machines = new Map<Workflow, Machine>();
 	const tables = new Map<Machine, Record<string, unknown>>();
 	for (const [name, operation] of Object.entries(app.exposed)) {
@@ -34,4 +34,4 @@ export async function serve(app: App, db: Db): Promise<void> {
 			...rows.internals,
 		]),
 	});
-}
+};

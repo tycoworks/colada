@@ -6,6 +6,7 @@ import { Command } from "commander";
 import { createJiti } from "jiti";
 import type { App } from "../core/index.ts";
 import { relationsIn, schema } from "./build.ts";
+import { main } from "./worker.ts";
 
 // What a file exports by default, such as an app. jiti loads it, so the file can be
 // TypeScript, enums included.
@@ -29,11 +30,11 @@ const { version } = JSON.parse(
 
 const program = new Command("colada").version(version);
 
-// Writes the files each part of the stack reads before the app runs. Today that's the schema.yaml
-// tycostream serves the app's reads from.
+// Writes the files the stack's parts need to run the app. Today that's the schema.yaml tycostream
+// serves the app's reads from, and the main.ts the app's image runs to start the worker.
 program
 	.command("build")
-	.description("Write the files that the stack's parts read before an app runs")
+	.description("Write the files that the stack's parts need to run an app")
 	.argument("<app>", "the file that exports the app")
 	.argument("<dir>", "the folder to write them to")
 	.action(async (file: string, dir: string) => {
@@ -44,6 +45,7 @@ program
 		);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "schema.yaml"), schema(app, relations));
+		writeFileSync(join(dir, "main.ts"), main(file, dir));
 	});
 
 await program.parseAsync();

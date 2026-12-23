@@ -12,9 +12,9 @@ export interface Database {
 // The app's Drizzle database. Statements go to the primary, and db.$replica reads the replica's views.
 export type Db = PgAsyncWithReplicas<NodePgDatabase>;
 
-// A durable execution engine, through its adapter, which serves an app's mutations, queues, and timers
+// A durable execution engine, through its adapter, which runs an app's mutations, queues, and timers
 export interface Engine {
-	serve: (app: App, db: Db) => Promise<void>;
+	run: (app: App, db: Db) => Promise<void>;
 }
 
 export interface Config {

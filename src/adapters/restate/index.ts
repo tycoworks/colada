@@ -1,7 +1,7 @@
 // Restate, as an app's engine
 import type { Engine } from "../../core/index.ts";
-import { serve } from "./serve.ts";
+import { run } from "./run.ts";
 
 export function restate(): Engine {
-	return { serve };
+	return { run };
 }

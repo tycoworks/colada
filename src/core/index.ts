@@ -1,4 +1,4 @@
-// The core: what the SDK, the server, and the build use. App code never imports it. The SDK passes on
+// The core: what the SDK, the worker, and the CLI use. App code never imports it. The SDK passes on
 // what apps need.
 export { app, read, type App, type Operation } from "./app.ts";
 export {
@@ -12,7 +12,6 @@ export {
 } from "./config.ts";
 export { type MutationCtx } from "./context.ts";
 export { mutation, type Mutation } from "./mutation.ts";
-export { serve } from "./serve.ts";
 export { queue, type Queue } from "./queue.ts";
 export { view, type Row, type Value } from "./sources.ts";
 export {

@@ -29,7 +29,8 @@ export default defineConfig(
 	},
 	// The layers. App code imports only the package's root, src/index.ts, and names the adapters in its
 	// config. The SDK builds on the core, through its entry, and never touches Restate. The core holds no
-	// engine and never reaches up, and neither the core nor the SDK imports an adapter. The CLI sits on top.
+	// engine and never reaches up, and neither the core nor the SDK imports an adapter. The CLI and the
+	// worker sit on top, and neither imports the other.
 	{
 		files: ["src/sdk/**"],
 		rules: {
@@ -38,7 +39,7 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: ["**/adapters/**", "**/cli/**"],
+							group: ["**/adapters/**", "**/cli/**", "**/worker/**"],
 							message: "The SDK builds on the core only.",
 						},
 						{
@@ -62,7 +63,7 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: ["**/sdk/**", "**/cli/**"],
+							group: ["**/sdk/**", "**/cli/**", "**/worker/**"],
 							message: "The core never imports the layers above it.",
 						},
 						{
@@ -93,8 +94,37 @@ export default defineConfig(
 								"The app's config names the adapters, so the CLI never imports one.",
 						},
 						{
+							group: ["**/sdk/**", "**/worker/**"],
+							message: "The CLI builds on the core.",
+						},
+						{
 							group: ["**/core/*", "!**/core/index.ts"],
 							message: "The CLI reaches the core through src/core/index.ts.",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["src/worker/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: ["**/adapters/**"],
+							message:
+								"The app's config names the adapters, so the worker never imports one.",
+						},
+						{
+							group: ["**/sdk/**", "**/cli/**"],
+							message: "The worker builds on the core.",
+						},
+						{
+							group: ["**/core/*", "!**/core/index.ts"],
+							message: "The worker reaches the core through src/core/index.ts.",
 						},
 					],
 				},
@@ -109,7 +139,7 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: ["**/sdk/**", "**/cli/**"],
+							group: ["**/sdk/**", "**/cli/**", "**/worker/**"],
 							message: "An adapter builds on the core.",
 						},
 						{

@@ -39,7 +39,6 @@ The least positions-app needs, to test what a platform for financial markets nee
 
 ## Running
 
-- Run the app's mutations in a worker the app never sees. `colada build` writes main.ts, which calls `start(app)` from `@tycoworks/colada/worker`, and the image runs it. positions-app's server.ts becomes app.ts, and colada's `serve` and `Engine.serve` become `start` and `Engine.run`.
 - Assemble the app as a Helm chart of tycostream, the gateway, and the worker, over the user's own Postgres, Materialize, and Restate.
 
 ## Later
