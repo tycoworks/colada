@@ -1,21 +1,10 @@
 // An app, which exposes the reads and operations it names and nothing else
-import type * as restate from "@restatedev/restate-sdk";
 import type { PgTable, PgView } from "drizzle-orm/pg-core";
-import type { z } from "zod";
-import type { Machine } from "./machine.ts";
+import type { Workflow } from "./workflow.ts";
 
-// What an operation gets while it runs, which it passes on to the machine it calls. Restate gives it
-// today.
-export type OperationContext = restate.Context;
-
-// Something a client can do to a machine's rows, and what serve() needs to run it
-export interface Operation {
-	machine: Machine;
-	input: z.ZodObject;
-	// Each operation's run takes its own input type, which only any lets one type hold
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	run: (ctx: OperationContext, input: any) => Promise<void>;
-}
+// Something a client can do to a workflow's rows: insert a row, which starts its workflow, or set a
+// row's status
+export type Operation = { insert: Workflow } | { update: Workflow };
 
 // A Drizzle table or view a client reads, as a query and as a subscription
 interface Read {

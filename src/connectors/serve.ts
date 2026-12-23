@@ -1,30 +1,42 @@
 // The server that runs an app. Restate runs the operations today, and tycostream serves the reads.
 import * as restate from "@restatedev/restate-sdk";
-import type { App, Machine } from "../core/index.ts";
+import {
+	machine,
+	type App,
+	type Machine,
+	type Workflow,
+} from "../core/index.ts";
+import { db } from "./database.ts";
 
-// Serves an app's operations, each under its name, with its input type named after it. A table's
-// operations are one Restate service, and the machine they use runs beside them, where clients can't
-// call it. tycostream serves the reads, from the schema.yaml `colada build` writes.
+// Serves an app's operations, each under its name, with its input type named after it. Each workflow's
+// machine is built once, as the server starts. A table's operations are one Restate service, and the
+// machine they use runs beside them, where clients can't call it. tycostream serves the reads, from the
+// schema.yaml `colada build` writes.
 export function serve(app: App): Promise<number> {
+	const machines = new Map<Workflow, Machine>();
 	const tables = new Map<Machine, Record<string, unknown>>();
 	for (const [name, operation] of Object.entries(app)) {
 		if ("read" in operation) continue;
-		const { machine, input, run } = operation;
-		const handlers = tables.get(machine) ?? {};
+		const workflow =
+			"insert" in operation ? operation.insert : operation.update;
+		const rows = machines.get(workflow) ?? machine(workflow, db);
+		machines.set(workflow, rows);
+		const { input, run } = "insert" in operation ? rows.insert : rows.update;
+		const handlers = tables.get(rows) ?? {};
 		handlers[name] = restate.handlers.handler(
 			{ input: restate.serde.schema(input.meta({ title: `${name}_input` })) },
 			run,
 		);
-		tables.set(machine, handlers);
+		tables.set(rows, handlers);
 	}
 	return restate.serve({
-		services: [...tables].flatMap(([machine, handlers]) => [
+		services: [...tables].flatMap(([rows, handlers]) => [
 			// Each handler takes its own input, which Restate's types can't hold in one record
 			restate.service({
-				name: `${machine.name}_mutations`,
+				name: `${rows.name}_mutations`,
 				handlers: handlers as restate.ServiceOpts<Record<string, never>>,
 			}),
-			...machine.internals,
+			...rows.internals,
 		]),
 	});
 }
