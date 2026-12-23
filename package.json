@@ -13,7 +13,8 @@
 	"exports": {
 		".": "./dist/index.mjs",
 		"./materialize": "./dist/adapters/materialize.mjs",
-		"./postgres": "./dist/adapters/postgres.mjs"
+		"./postgres": "./dist/adapters/postgres.mjs",
+		"./restate": "./dist/adapters/restate/index.mjs"
 	},
 	"bin": "bin/index.js",
 	"files": [

@@ -22,6 +22,7 @@ export interface Config {
 	schema: string;
 	primary: Database;
 	replica: Database;
+	engine: Engine;
 }
 
 // A setting an adapter takes: its value, or what env() gives, which reads the value when the adapter

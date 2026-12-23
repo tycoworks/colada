@@ -81,6 +81,27 @@ export default defineConfig(
 		},
 	},
 	{
+		files: ["src/cli/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: ["**/adapters/**"],
+							message:
+								"The app's config names the adapters, so the CLI never imports one.",
+						},
+						{
+							group: ["**/core/*", "!**/core/index.ts"],
+							message: "The CLI reaches the core through src/core/index.ts.",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		files: ["src/adapters/**"],
 		rules: {
 			"no-restricted-imports": [

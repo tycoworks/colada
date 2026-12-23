@@ -6,6 +6,7 @@ export default defineConfig({
 		"src/cli/index.ts",
 		"src/adapters/materialize.ts",
 		"src/adapters/postgres.ts",
+		"src/adapters/restate/index.ts",
 	],
 	unbundle: true,
 });

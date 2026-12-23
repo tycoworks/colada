@@ -12,6 +12,7 @@ export {
 } from "./config.ts";
 export { type MutationCtx } from "./context.ts";
 export { mutation, type Mutation } from "./mutation.ts";
+export { serve } from "./serve.ts";
 export { queue, type Queue } from "./queue.ts";
 export { view, type Row, type Value } from "./sources.ts";
 export {
