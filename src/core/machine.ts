@@ -6,7 +6,7 @@ import { getColumns, getTableName } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { AnyStateMachine } from "xstate";
 import { fail } from "../connectors/context.ts";
-import { record } from "../connectors/database.ts";
+import { db } from "../connectors/database.ts";
 import type { OperationContext } from "./app.ts";
 
 // A row's machine, as the SDK calls it: create starts it with the row's values, and send sends it an
@@ -63,7 +63,7 @@ export function machine(
 	// turned away for good.
 	const write = async (values: Record<string, unknown>): Promise<void> => {
 		try {
-			await record
+			await db
 				.insert(table)
 				.values({ ...values, ...options.inserted })
 				.onConflictDoNothing();

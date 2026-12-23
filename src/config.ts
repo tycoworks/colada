@@ -3,7 +3,7 @@
 import type { Database } from "./build/pull.ts";
 
 export interface Config {
-	record: Database;
+	primary: Database;
 	replica: Database;
 }
 

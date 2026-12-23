@@ -1,4 +1,4 @@
-// The files `colada pull` writes, from the databases the app's config names: the record's tables and
+// The files `colada pull` writes, from the databases the app's config names: the primary's tables and
 // enums, the replica's views, and each enum's values as an object
 import type * as pgCore from "drizzle-orm/pg-core";
 
@@ -68,17 +68,17 @@ function listed(items: string[]): string {
 	return `${items.slice(0, -1).join(", ")}, and ${items.at(-1) ?? ""}`;
 }
 
-// The record's tables the replica copies, so a read of one can go to either
+// The primary's tables the replica copies, so a read of one can go to either
 function copied(copies: Pulled["copies"]): string {
 	const names = Object.entries(copies).map(([copy, table]) =>
 		copy === table ? copy : `${table} (as ${copy})`,
 	);
 	return names.length
-		? `// It copies the record's ${listed(names)}, so reads of those can go here too.\n`
+		? `// It copies the primary's ${listed(names)}, so reads of those can go here too.\n`
 		: "";
 }
 
-// A column as Drizzle code. It passes its name, as drizzle-kit writes the record's columns.
+// A column as Drizzle code. It passes its name, as drizzle-kit writes the primary's columns.
 function column({ name, builder, options, notNull }: Column): string {
 	const settings =
 		options &&
@@ -118,19 +118,19 @@ function enums(found: Pulled["enums"]): string {
 				.join("\n");
 			return `export const ${object} = {\n${members}\n} as const;\nexport type ${object} = (typeof ${object})[keyof typeof ${object}];`;
 		});
-	return `${header("the record's enums")}${parts.join("\n\n")}\n`;
+	return `${header("the primary's enums")}${parts.join("\n\n")}\n`;
 }
 
 // Each file's name and contents
 export async function pull(
-	record: Database,
+	primary: Database,
 	replica: Database,
 ): Promise<Record<string, string>> {
-	const fromRecord = await record.pull();
+	const fromPrimary = await primary.pull();
 	const fromReplica = await replica.pull();
 	return {
-		"record.ts": `${header("the record")}${fromRecord.code}`,
+		"primary.ts": `${header("the primary")}${fromPrimary.code}`,
 		"views.ts": `${header("the replica")}${copied(fromReplica.copies)}${views(fromReplica.views)}`,
-		"enums.ts": enums(fromRecord.enums),
+		"enums.ts": enums(fromPrimary.enums),
 	};
 }

@@ -15,12 +15,11 @@ import { createInsertSchema } from "drizzle-orm/zod";
 import { setup } from "xstate";
 import { z } from "zod";
 import {
+	db,
 	fail,
 	machine,
-	record,
 	task,
 	turn,
-	views,
 	type Machine,
 	type OperationContext,
 	type Row,
@@ -133,7 +132,7 @@ export function workflow<S extends string>(
 	// Moves a row to a status, from any of the statuses given. A row in any other status is left as it is,
 	// so this is safe to repeat.
 	const write = async (id: string, to: S, from: S[]): Promise<void> => {
-		await record
+		await db
 			.update(table)
 			.set({ [keyOf(status)]: to })
 			.where(and(eq(primary, id), inArray(status, from)));
@@ -141,18 +140,18 @@ export function workflow<S extends string>(
 
 	const statusOf = async (id: string): Promise<S | undefined> => {
 		const row = (
-			await record.select({ status }).from(table).where(eq(primary, id))
+			await db.select({ status }).from(table).where(eq(primary, id))
 		).at(0);
 		return row?.status as S | undefined;
 	};
 
-	// The view's row for a row of the table. The read waits until the view has every write to the record
+	// The view's row for a row of the table. The read waits until the view has every write to the primary
 	// before it, so it counts the row in the status it has just entered.
 	async function read(
 		row: Row,
 		values: Record<string, unknown>,
 	): Promise<Record<string, unknown> | undefined> {
-		const [read] = await views
+		const [read] = await db.$replica
 			.select()
 			.from(row.view)
 			.where(eq(row.match, values[keyOf(row.by)]));

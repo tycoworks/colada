@@ -51,11 +51,14 @@ program
 	.description(
 		"Write Drizzle code for the tables, views, and enums in the app's databases",
 	)
-	.argument("<dir>", "the folder to write record.ts, views.ts, and enums.ts to")
+	.argument(
+		"<dir>",
+		"the folder to write primary.ts, views.ts, and enums.ts to",
+	)
 	.option("--config <file>", "the app's config", "colada.config.ts")
 	.action(async (dir: string, options: { config: string }) => {
-		const { record, replica } = await load<Config>(options.config);
-		const files = await pull(record, replica);
+		const { primary, replica } = await load<Config>(options.config);
+		const files = await pull(primary, replica);
 		mkdirSync(dir, { recursive: true });
 		for (const [name, code] of Object.entries(files))
 			writeFileSync(join(dir, name), code);
