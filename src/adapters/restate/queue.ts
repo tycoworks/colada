@@ -2,7 +2,7 @@
 // turn. Other keys run alongside. Restate runs it today, as a virtual object that only the SDK's own
 // calls can reach.
 import * as restate from "@restatedev/restate-sdk";
-import { context, isFailure, type Context } from "../connectors/context.ts";
+import { context, isFailure, type Context } from "./context.ts";
 
 // A handler, and what it does if it fails for good, before the key's next call runs
 interface Handler<I, O> {

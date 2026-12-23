@@ -1,8 +1,13 @@
 // Materialize, as an app's replica
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import type { Column, View } from "../build/pull.ts";
-import { valueOf, type Database, type Setting } from "../config.ts";
+import {
+	valueOf,
+	type Column,
+	type Database,
+	type Setting,
+	type View,
+} from "../core/index.ts";
 import { select } from "./select.ts";
 
 // Materialize's names for the column types a view can have, as Drizzle's builders. drizzle-kit has its

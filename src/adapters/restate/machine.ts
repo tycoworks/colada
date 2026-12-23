@@ -9,10 +9,14 @@ import type { PgAsyncWithReplicas, PgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-orm/zod";
 import { setup } from "xstate";
 import { z } from "zod";
-import { fail } from "../connectors/context.ts";
+import {
+	check,
+	type Row,
+	type Value,
+	type Workflow,
+} from "../../core/index.ts";
 import { task, turn } from "./actors.ts";
-import type { Row, Value } from "./sources.ts";
-import { check, type Workflow } from "./workflow.ts";
+import { fail } from "./context.ts";
 
 // What an operation gets while it runs, which it passes on to the machine it calls. Restate gives it
 // today.

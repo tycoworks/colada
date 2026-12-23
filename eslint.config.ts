@@ -27,9 +27,9 @@ export default defineConfig(
 			],
 		},
 	},
-	// The layers. App code imports only the package's root, src/index.ts, and its config names the
-	// adapters. The SDK builds on the core, through its entry, and never touches Restate. The core never
-	// reaches up, and neither the core nor the SDK imports an adapter.
+	// The layers. App code imports only the package's root, src/index.ts, and names the adapters in its
+	// config. The SDK builds on the core, through its entry, and never touches Restate. The core holds no
+	// engine and never reaches up, and neither the core nor the SDK imports an adapter. The CLI sits on top.
 	{
 		files: ["src/sdk/**"],
 		rules: {
@@ -38,21 +38,16 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: [
-								"**/adapters/**",
-								"**/connectors/**",
-								"**/build/**",
-								"**/cli.ts",
-							],
+							group: ["**/adapters/**", "**/cli/**"],
 							message: "The SDK builds on the core only.",
 						},
 						{
-							group: ["../core/*", "!../core/index.ts"],
+							group: ["**/core/*", "!**/core/index.ts"],
 							message: "The SDK reaches the core through src/core/index.ts.",
 						},
 						{
 							group: ["@restatedev/*"],
-							message: "Restate stays under the core.",
+							message: "Restate stays in its adapter.",
 						},
 					],
 				},
@@ -60,20 +55,25 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ["src/core/**", "src/connectors/**"],
+		files: ["src/core/**"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
 				{
 					patterns: [
 						{
-							group: ["**/sdk/**", "**/build/**", "**/cli.ts"],
+							group: ["**/sdk/**", "**/cli/**"],
 							message: "The core never imports the layers above it.",
 						},
 						{
 							group: ["**/adapters/**"],
 							message:
 								"The config names the adapters, so the core never imports one.",
+						},
+						{
+							group: ["@restatedev/*"],
+							message:
+								"The core holds no engine. Restate stays in its adapter.",
 						},
 					],
 				},
@@ -88,17 +88,11 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							group: [
-								"**/sdk/**",
-								"**/build/**",
-								"!../build/pull.ts",
-								"**/cli.ts",
-								"**/connectors/**",
-							],
-							message: "An adapter builds on the core, and on what pull reads.",
+							group: ["**/sdk/**", "**/cli/**"],
+							message: "An adapter builds on the core.",
 						},
 						{
-							group: ["../core/*", "!../core/index.ts"],
+							group: ["**/core/*", "!**/core/index.ts"],
 							message: "An adapter reaches the core through src/core/index.ts.",
 						},
 					],

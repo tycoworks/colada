@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { valueOf, type Database, type Setting } from "../config.ts";
+import { valueOf, type Database, type Setting } from "../core/index.ts";
 
 // An entry in drizzle-kit's snapshot of a database. An enum's entry carries its values.
 interface Entry {

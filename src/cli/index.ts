@@ -3,10 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Command } from "commander";
 import { createJiti } from "jiti";
-import { pull } from "./build/pull.ts";
-import { relationsIn, schema } from "./build/reads.ts";
-import { serve } from "./connectors/serve.ts";
-import type { App } from "./core/index.ts";
+import { serve } from "../adapters/restate/serve.ts";
+import type { App } from "../core/index.ts";
+import { relationsIn, schema } from "./build.ts";
+import { pull } from "./pull.ts";
 
 // What a file exports by default, such as an app. jiti loads it, so the file can be
 // TypeScript, enums included.
@@ -23,9 +23,9 @@ async function loadAll(file: string): Promise<Record<string, unknown>> {
 	);
 }
 
-// The package's version, from its package.json, one folder up from both src/ and dist/
+// The package's version, from its package.json, two folders up from both src/cli/ and dist/cli/
 const { version } = JSON.parse(
-	readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+	readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
 ) as { version: string };
 
 const program = new Command("colada").version(version);

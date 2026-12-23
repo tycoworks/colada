@@ -1,7 +1,7 @@
 // An app, which runs with the config it's given, and exposes the reads and operations it names and
 // nothing else
 import type { PgTable, PgView } from "drizzle-orm/pg-core";
-import type { Config } from "../config.ts";
+import type { Config } from "./config.ts";
 import type { Workflow } from "./workflow.ts";
 
 // Something a client can do to a workflow's rows: insert a row, which starts its workflow, or set a

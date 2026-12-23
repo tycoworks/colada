@@ -1,12 +1,8 @@
 // The server that runs an app. Restate runs the operations today, and tycostream serves the reads.
 import * as restate from "@restatedev/restate-sdk";
 import { withReplicas } from "drizzle-orm/pg-core";
-import {
-	machine,
-	type App,
-	type Machine,
-	type Workflow,
-} from "../core/index.ts";
+import type { App, Workflow } from "../../core/index.ts";
+import { machine, type Machine } from "./machine.ts";
 
 // Serves an app's operations, each under its name, with its input type named after it. Each workflow's
 // machine is built once, as the server starts. A table's operations are one Restate service, and the

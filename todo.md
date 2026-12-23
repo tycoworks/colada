@@ -17,7 +17,6 @@
 
 ## Folders
 
-- Reorganise colada into three layers, with connectors/ gone.
 - Reorganise positions-app, which splits into handlers, gateway, views, and enums.ts, and make it simpler.
 - Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
 
