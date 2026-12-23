@@ -6,9 +6,12 @@ export {
 	valueOf,
 	type Config,
 	type Database,
+	type Db,
+	type Engine,
 	type Setting,
 } from "./config.ts";
-export { type Context } from "./context.ts";
+export { type MutationCtx } from "./context.ts";
+export { mutation, type Mutation } from "./mutation.ts";
 export { queue, type Queue } from "./queue.ts";
 export { view, type Row, type Value } from "./sources.ts";
 export {

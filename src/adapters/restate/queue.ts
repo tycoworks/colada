@@ -1,8 +1,8 @@
 // A queue, as a Restate virtual object that only colada's own calls can reach. Each handler is a call
 // one key's work can make, and a key's calls run one at a time.
 import * as restate from "@restatedev/restate-sdk";
-import type { Context, Queue } from "../../core/index.ts";
-import { context, isFailure } from "./context.ts";
+import type { Queue } from "../../core/index.ts";
+import { context, isFailure, type Context } from "./context.ts";
 
 // A handler, and what it does if it fails for good, before the key's next call runs
 interface Handler<I, O> {

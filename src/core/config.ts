@@ -1,10 +1,20 @@
 // An app's config: the file that holds its data model, and the adapter for each database, with its
 // settings. The app passes it to app().
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { PgAsyncWithReplicas } from "drizzle-orm/pg-core";
+import type { App } from "./app.ts";
 
 // A database, through its adapter, which gives a Drizzle database on it for the app's statements
 export interface Database {
 	connect: () => NodePgDatabase;
+}
+
+// The app's Drizzle database. Statements go to the primary, and db.$replica reads the replica's views.
+export type Db = PgAsyncWithReplicas<NodePgDatabase>;
+
+// A durable execution engine, through its adapter, which serves an app's mutations, queues, and timers
+export interface Engine {
+	serve: (app: App, db: Db) => Promise<void>;
 }
 
 export interface Config {

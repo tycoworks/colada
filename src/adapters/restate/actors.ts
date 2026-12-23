@@ -2,7 +2,8 @@
 import { fromHandler } from "@restatedev/xstate";
 import { getColumns, getColumnTable } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
-import { queue, type Context } from "../../core/index.ts";
+import { queue } from "../../core/index.ts";
+import type { Context } from "./context.ts";
 import { virtualObject } from "./queue.ts";
 
 // A step under the row's own key, given the key. Its result is recorded, so a retry doesn't run it
