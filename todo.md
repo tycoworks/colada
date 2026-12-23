@@ -2,18 +2,15 @@
 
 ## Design
 
-- Settle the core's surface. The core exposes machines and has no Workflow type, since a workflow is the SDK's own construction.
-- Map the terms across Restate, Temporal, and XState. Restate is the only engine for now, but the core shouldn't rule out Temporal.
-- Decide how general events and handlers work, for durable work that isn't a row's status changing, such as changing an instrument's limit or calling another system.
-- Decide how the database reaches a machine.
-- Write the workflow without `Partial`. Every status is listed, the initial state is named, and finals are marked, as XState does.
+- Build the core on Convex's model. Mutations run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
+- Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 
 ## SDK
 
 - Make clear what the SDK exposes and how it works.
 - Cut the levels of indirection. Exposing Drizzle tables and `PgColumn` to app code stays.
-- Add events, with `on`, `set`, and `event()`. Approve, reject, and amend become mutations of their own, and `update()` goes.
-- Show an event's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
+- Maybe a state machine on a status column, as a layer on the core.
+- Show a mutation's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
 
 ## Folders
 
