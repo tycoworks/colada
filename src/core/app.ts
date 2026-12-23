@@ -1,6 +1,5 @@
 // An app, which exposes the reads and operations it names and nothing else
 import type * as restate from "@restatedev/restate-sdk";
-import type { TableRelationalConfig } from "drizzle-orm";
 import type { PgTable, PgView } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import type { Machine } from "./machine.ts";
@@ -18,10 +17,9 @@ export interface Operation {
 	run: (ctx: OperationContext, input: any) => Promise<void>;
 }
 
-// A table or view a client reads, as a query and as a subscription. Read through its entry in Drizzle's
-// defineRelations(), a client also reads the rows it relates to.
+// A Drizzle table or view a client reads, as a query and as a subscription
 interface Read {
-	read: PgTable | PgView | TableRelationalConfig;
+	read: PgTable | PgView;
 }
 
 export function read(source: Read["read"]): Read {

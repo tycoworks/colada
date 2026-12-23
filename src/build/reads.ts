@@ -6,7 +6,7 @@ import {
 	getViewName,
 	is,
 	One,
-	type AnyRelation,
+	type AnyRelations,
 } from "drizzle-orm";
 import {
 	getViewConfig,
@@ -48,21 +48,45 @@ function describe(source: object): {
 	throw new Error("A read takes a Drizzle table or view");
 }
 
-export function schema(app: App): string {
-	// Each read's table or view, and the relations its entry in defineRelations() gives it
-	const reads = Object.entries(app).flatMap(([name, operation]) => {
-		if (!("read" in operation)) return [];
-		const { read } = operation;
-		const [source, relations]: [object, AnyRelation[]] =
-			"relations" in read
-				? [read.table, Object.values(read.relations)]
-				: [read, []];
-		return [{ name, source, relations }];
-	});
-	const read = new Set(reads.map(({ source }) => source));
+// The relations among a module's exports, as Drizzle's defineRelations() gives them. Each entry holds a
+// table or view and its relations.
+export function relationsIn(exports: Record<string, unknown>): AnyRelations {
+	const isEntry = (entry: unknown) =>
+		typeof entry === "object" &&
+		entry !== null &&
+		"table" in entry &&
+		"relations" in entry;
+	return Object.assign(
+		{},
+		...Object.values(exports).filter(
+			(value) =>
+				typeof value === "object" &&
+				value !== null &&
+				Object.values(value).length > 0 &&
+				Object.values(value).every(isEntry),
+		),
+	) as AnyRelations;
+}
+
+export function schema(app: App, relations: AnyRelations): string {
+	// Each read's table or view, and the relations defineRelations() gives it
+	const reads = Object.entries(app).flatMap(([name, operation]) =>
+		"read" in operation
+			? [
+					{
+						name,
+						source: operation.read,
+						relations: Object.values(relations)
+							.filter((entry) => entry.table === operation.read)
+							.flatMap((entry) => Object.values(entry.relations)),
+					},
+				]
+			: [],
+	);
+	const read = new Set<object>(reads.map(({ source }) => source));
 	const enums: Record<string, string[]> = {};
 	const sources: Record<string, object> = {};
-	for (const { source, relations } of reads) {
+	for (const { source, relations: links } of reads) {
 		const { name, columns } = describe(source);
 		const primary = Object.values(columns).find((column) => column.primary);
 		if (!primary)
@@ -82,7 +106,7 @@ export function schema(app: App): string {
 		}
 		// Each relation to one row of another table or view, on one column, is a foreign key. It goes in only
 		// when that table or view is read too, since tycostream needs it as a source as well.
-		const foreignKeys = relations
+		const foreignKeys = links
 			.filter(
 				(relation) =>
 					is(relation, One) &&
