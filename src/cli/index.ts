@@ -6,7 +6,6 @@ import { createJiti } from "jiti";
 import { serve } from "../adapters/restate/serve.ts";
 import type { App } from "../core/index.ts";
 import { relationsIn, schema } from "./build.ts";
-import { pull } from "./pull.ts";
 
 // What a file exports by default, such as an app. jiti loads it, so the file can be
 // TypeScript, enums included.
@@ -53,25 +52,6 @@ program
 		);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, "schema.yaml"), schema(app, relations));
-	});
-
-// Writes Drizzle code for the tables, views, and enums in the databases the app's config names
-program
-	.command("pull")
-	.description(
-		"Write Drizzle code for the tables, views, and enums in the app's databases",
-	)
-	.argument("<app>", "the file that exports the app")
-	.argument(
-		"<dir>",
-		"the folder to write primary.ts, views.ts, and enums.ts to",
-	)
-	.action(async (file: string, dir: string) => {
-		const { primary, replica } = (await load<App>(file)).config;
-		const files = await pull(primary, replica);
-		mkdirSync(dir, { recursive: true });
-		for (const [name, code] of Object.entries(files))
-			writeFileSync(join(dir, name), code);
 	});
 
 await program.parseAsync();

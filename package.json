@@ -31,7 +31,6 @@
 		"@eslint/js": "10.0.1",
 		"@types/node": "26.6.2",
 		"@types/pg": "^8.23.1",
-		"drizzle-kit": "1.0.0-rc.6",
 		"drizzle-orm": "1.0.0-rc.6",
 		"eslint": "10.17.0",
 		"husky": "9.1.7",
@@ -56,12 +55,6 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"drizzle-orm": "1.0.0-rc.6",
-		"drizzle-kit": "1.0.0-rc.6"
-	},
-	"peerDependenciesMeta": {
-		"drizzle-kit": {
-			"optional": true
-		}
+		"drizzle-orm": "1.0.0-rc.6"
 	}
 }
