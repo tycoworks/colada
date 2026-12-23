@@ -44,6 +44,7 @@ The least positions-app needs, to test what a platform for financial markets nee
 ## Later
 
 - Scheduled events.
+- Make the Restate adapter's journal retention a setting. It's 30 days, in its queue.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - Generate the Drizzle tables and views from the databases. For now the app writes them by hand.
 - Take GraphQL out of tycostream, so it's a thin connector over another protocol, such as OpenAPI, AsyncAPI, or gRPC, and the gateway serves it as GraphQL. Hive Router, the Rust one, joins only GraphQL sources, so OpenAPI and gRPC would go through Hive Gateway and Mesh. Whether Mesh turns OpenAPI 3.2's streams into subscriptions is untested.

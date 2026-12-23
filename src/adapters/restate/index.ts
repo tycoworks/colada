@@ -1,7 +1,8 @@
 // Restate, as an app's engine
-import type { Engine } from "../../core/index.ts";
+import type { Engine, Setting } from "../../core/index.ts";
 import { run } from "./run.ts";
 
-export function restate(): Engine {
-	return { run };
+// The port it listens on, where Restate calls it
+export function restate(port: Setting): Engine {
+	return { run: run(port) };
 }
