@@ -4,6 +4,7 @@
 
 - Build the core on Convex's model. Mutations run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
+- Read your own writes without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer the 15 Dec question of what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 
 ## SDK
 
@@ -40,6 +41,7 @@ The least positions-app needs, to test what a platform for financial markets nee
 ## Running
 
 - Assemble the app as a Helm chart of tycostream, the gateway, and the worker, over the user's own Postgres, Materialize, and Restate.
+- Make positions-app's environment look like a firm's, which colada only binds to. Materialize's views become a dbt project with dbt-materialize, which a Job runs, and Postgres's tables come from a migration tool, still to pick. A guide shows how to set it up and run it. It comes after the switch, which settles the tables and views the trade needs.
 
 ## Later
 
@@ -47,5 +49,6 @@ The least positions-app needs, to test what a platform for financial markets nee
 - Make the Restate adapter's journal retention a setting. It's 30 days, in its queue.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - Generate the Drizzle tables and views from the databases. For now the app writes them by hand.
+- Let tycostream serve a name as only a query or only a subscription, so `app()` can list them apart. Today each name in `api` gets both. It starts as an issue in tycostream.
 - Take GraphQL out of tycostream, so it's a thin connector over another protocol, such as OpenAPI, AsyncAPI, or gRPC, and the gateway serves it as GraphQL. Hive Router, the Rust one, joins only GraphQL sources, so OpenAPI and gRPC would go through Hive Gateway and Mesh. Whether Mesh turns OpenAPI 3.2's streams into subscriptions is untested.
 - Squash the history and polish the repo before it goes public.
