@@ -44,6 +44,7 @@ The least positions-app needs, to test what a platform for financial markets nee
 ## Running
 
 - Remove `colada serve`. The functions should run on a platform, such as Restate's operator, maybe on Knative, and the app should come up through a Helm chart, then an operator.
+- Decide where the functions run, without colada building its own function host. `colada serve` is one today, an image that loads server.ts when it starts. Restate runs no code itself, so each app runs Restate's endpoint in its own process. One way is an entry file in the app that calls a serve function, built into a plain Node image for Restate's operator. Check how Knative Functions and Rails build an app's image first.
 
 ## Drizzle
 
@@ -52,4 +53,5 @@ The least positions-app needs, to test what a platform for financial markets nee
 ## Later
 
 - Scheduled events.
+- Take GraphQL out of tycostream, so it's a thin connector over another protocol, such as OpenAPI, AsyncAPI, or gRPC, and the gateway serves it as GraphQL. Hive Router, the Rust one, joins only GraphQL sources, so OpenAPI and gRPC would go through Hive Gateway and Mesh. Whether Mesh turns OpenAPI 3.2's streams into subscriptions is untested.
 - Squash the history and polish the repo before it goes public.
