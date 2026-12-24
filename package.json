@@ -11,13 +11,8 @@
 	"sideEffects": false,
 	"type": "module",
 	"exports": {
-		".": "./dist/index.mjs",
-		"./materialize": "./dist/adapters/materialize.mjs",
-		"./postgres": "./dist/adapters/postgres.mjs",
-		"./restate": "./dist/adapters/restate/index.mjs",
-		"./worker": "./dist/worker/index.mjs"
+		".": "./dist/index.mjs"
 	},
-	"bin": "bin/index.js",
 	"files": [
 		"dist/",
 		"LICENSE-MIT",
@@ -32,10 +27,9 @@
 	"devDependencies": {
 		"@eslint/js": "10.0.1",
 		"@types/node": "26.6.2",
-		"@types/pg": "^8.23.1",
-		"drizzle-orm": "1.0.0-rc.6",
 		"eslint": "10.17.0",
 		"husky": "9.1.7",
+		"jiti": "^2.7.0",
 		"prettier": "3.9.6",
 		"pretty-quick": "4.2.2",
 		"tsdown": "0.23.0",
@@ -45,19 +39,5 @@
 	"packageManager": "pnpm@12.30.1",
 	"engines": {
 		"node": "^22.13.0 || ^24.11.0 || >=26.0.0"
-	},
-	"dependencies": {
-		"@restatedev/restate-sdk": "1.18.3",
-		"@restatedev/xstate": "0.7.0-alpha.0",
-		"commander": "^15.1.0",
-		"jiti": "^2.7.0",
-		"pg": "^8.23.1",
-		"pg-types": "^4.1.0",
-		"xstate": "6.0.0-beta.1",
-		"yaml": "^2.9.1",
-		"zod": "^4.6.7"
-	},
-	"peerDependencies": {
-		"drizzle-orm": "1.0.0-rc.6"
 	}
 }

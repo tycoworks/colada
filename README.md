@@ -14,8 +14,8 @@ it binds to.
 
 ## Status
 
-Early, with no code yet. The first version comes from the SDK built inside
-[positions-app](https://github.com/tycoworks/positions-app), the example app.
+Early, and being rebuilt one capability at a time, with
+[positions-app](https://github.com/tycoworks/positions-app) as the example app.
 
 ## Licence
 
