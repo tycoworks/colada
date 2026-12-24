@@ -1,0 +1,9 @@
+version: v2
+modules:
+  - path: src
+lint:
+  use:
+    - STANDARD
+  except:
+    # The contract is one file in one version, so it sits in src and not in folders named after its package
+    - PACKAGE_DIRECTORY_MATCH

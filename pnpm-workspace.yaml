@@ -8,3 +8,6 @@ allowBuilds:
   esbuild: false
   # @restatedev/restate-server's scarf only reports the install to Scarf's analytics
   "@scarf/scarf": false
+  # Its binary comes in a package of its own for each platform, so its install script, which only checks
+  # that binary, needn't run
+  "@bufbuild/buf": false

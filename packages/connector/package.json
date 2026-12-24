@@ -4,5 +4,17 @@
 	"private": true,
 	"description": "Streams the rows of a database's views to the gateway.",
 	"license": "MIT OR Apache-2.0",
-	"type": "module"
+	"type": "module",
+	"scripts": {
+		"build": "tsdown",
+		"start": "node dist/main.mjs",
+		"test": "node --test \"test/**/*.test.ts\"",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "^2.17.0",
+		"@connectrpc/connect": "^2.4.2",
+		"@connectrpc/connect-node": "^2.4.2",
+		"@tycoworks/colada-protocol": "workspace:*"
+	}
 }

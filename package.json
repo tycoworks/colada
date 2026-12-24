@@ -5,6 +5,7 @@
 		"build": "pnpm --recursive build",
 		"format": "prettier .",
 		"lint": "eslint . --max-warnings 0",
+		"lint:proto": "pnpm --filter @tycoworks/colada-protocol lint",
 		"prepare": "husky",
 		"test": "pnpm --recursive test",
 		"typecheck": "pnpm --recursive --parallel run typecheck"
