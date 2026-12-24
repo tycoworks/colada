@@ -11,8 +11,7 @@
 	"sideEffects": false,
 	"type": "module",
 	"exports": {
-		".": "./dist/index.mjs",
-		"./worker": "./dist/worker/index.mjs"
+		".": "./dist/index.mjs"
 	},
 	"bin": {
 		"colada": "./dist/cli/index.mjs"
@@ -36,7 +35,6 @@
 		"node": "^22.13.0 || ^24.11.0 || >=26.0.0"
 	},
 	"dependencies": {
-		"@restatedev/restate-sdk": "^1.19.1",
 		"commander": "^15.1.0",
 		"rolldown": "^1.5.1"
 	}

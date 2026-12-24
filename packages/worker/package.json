@@ -1,0 +1,35 @@
+{
+	"name": "@tycoworks/colada-worker",
+	"version": "0.0.0",
+	"description": "Serves a colada app's mutations on Restate.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/tycoworks/colada.git"
+	},
+	"license": "MIT OR Apache-2.0",
+	"author": "tycoworks",
+	"sideEffects": false,
+	"type": "module",
+	"exports": {
+		".": "./dist/index.mjs"
+	},
+	"files": [
+		"dist/"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"@restatedev/restate-sdk": "^1.19.1",
+		"@tycoworks/colada": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.2",
+		"tsdown": "0.23.0",
+		"typescript": "6.0.3"
+	},
+	"engines": {
+		"node": "^22.13.0 || ^24.11.0 || >=26.0.0"
+	}
+}

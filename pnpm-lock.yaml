@@ -218,6 +218,9 @@ importers:
       '@tycoworks/colada':
         specifier: workspace:*
         version: link:../../packages/colada
+      '@tycoworks/colada-worker':
+        specifier: workspace:*
+        version: link:../../packages/worker
     devDependencies:
       '@restatedev/restate-server':
         specifier: 1.8.2
@@ -231,15 +234,31 @@ importers:
 
   packages/colada:
     dependencies:
-      '@restatedev/restate-sdk':
-        specifier: ^1.19.1
-        version: 1.19.1
       commander:
         specifier: ^15.1.0
         version: 15.1.0
       rolldown:
         specifier: ^1.5.1
         version: 1.5.1
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.2
+        version: 26.6.2
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  packages/worker:
+    dependencies:
+      '@restatedev/restate-sdk':
+        specifier: ^1.19.1
+        version: 1.19.1
+      '@tycoworks/colada':
+        specifier: workspace:*
+        version: link:../colada
     devDependencies:
       '@types/node':
         specifier: 26.6.2

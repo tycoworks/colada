@@ -1,7 +1,7 @@
 // The worker, which serves an app's mutations on Restate. App code never imports it.
 import assert from "node:assert/strict";
 import * as restate from "@restatedev/restate-sdk";
-import type { App } from "../core/app.ts";
+import type { App } from "@tycoworks/colada";
 import { env } from "./env.ts";
 
 // Serves the app's mutations as one Restate service, named after the app, so a client calls each at
