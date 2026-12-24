@@ -54,14 +54,14 @@ Note that you'll need to run `pnpm build` before `pnpm lint` so that lint rules 
 
 You should be able to see suggestions from [TypeScript](https://typescriptlang.org) in your editor for all open files.
 
-However, it can be useful to run the TypeScript command-line (`tsc`) to type check all files in `src/`:
+However, it can be useful to run the TypeScript command-line (`tsc`) to type check every package:
 
 ```shell
-pnpm tsc
+pnpm typecheck
 ```
 
 Add `--watch` to keep the type checker running in a watch mode that updates the display as you save files:
 
 ```shell
-pnpm tsc --watch
+pnpm typecheck --watch
 ```

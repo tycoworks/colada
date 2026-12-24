@@ -1,0 +1,45 @@
+{
+	"name": "@tycoworks/colada",
+	"version": "0.0.0",
+	"description": "Durable, streaming apps in TypeScript, over the data you already have.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/tycoworks/colada.git"
+	},
+	"license": "MIT OR Apache-2.0",
+	"author": "tycoworks",
+	"sideEffects": false,
+	"type": "module",
+	"exports": {
+		".": "./dist/index.mjs",
+		"./worker": "./dist/worker/index.mjs"
+	},
+	"bin": {
+		"colada": "./dist/cli/index.mjs"
+	},
+	"files": [
+		"dist/",
+		"template/",
+		"LICENSE-MIT",
+		"LICENSE-APACHE"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"test": "node --test \"test/**/*.test.ts\"",
+		"typecheck": "tsc"
+	},
+	"devDependencies": {
+		"@restatedev/restate-server": "1.8.2",
+		"@types/node": "26.6.2",
+		"tsdown": "0.23.0",
+		"typescript": "6.0.3"
+	},
+	"engines": {
+		"node": "^22.13.0 || ^24.11.0 || >=26.0.0"
+	},
+	"dependencies": {
+		"@restatedev/restate-sdk": "^1.19.1",
+		"commander": "^15.1.0",
+		"rolldown": "^1.5.1"
+	}
+}

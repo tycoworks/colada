@@ -184,23 +184,10 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@restatedev/restate-sdk':
-        specifier: ^1.19.1
-        version: 1.19.1
-      commander:
-        specifier: ^15.1.0
-        version: 15.1.0
-      rolldown:
-        specifier: ^1.5.1
-        version: 1.5.1
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
-      '@restatedev/restate-server':
-        specifier: 1.8.2
-        version: 1.8.2
       '@types/node':
         specifier: 26.6.2
         version: 26.6.2
@@ -219,15 +206,37 @@ importers:
       pretty-quick:
         specifier: 4.2.2
         version: 4.2.2(prettier@3.9.6)
-      tsdown:
-        specifier: 0.23.0
-        version: 0.23.0(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
       typescript-eslint:
         specifier: 8.75.0
         version: 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
+
+  packages/colada:
+    dependencies:
+      '@restatedev/restate-sdk':
+        specifier: ^1.19.1
+        version: 1.19.1
+      commander:
+        specifier: ^15.1.0
+        version: 15.1.0
+      rolldown:
+        specifier: ^1.5.1
+        version: 1.5.1
+    devDependencies:
+      '@restatedev/restate-server':
+        specifier: 1.8.2
+        version: 1.8.2
+      '@types/node':
+        specifier: 26.6.2
+        version: 26.6.2
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
 packages:
 

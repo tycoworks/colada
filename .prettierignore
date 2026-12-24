@@ -1,5 +1,5 @@
 /.husky
-/dist
+dist
 /pnpm-lock.yaml
 # Helm templates, which are Go templates rather than YAML
-/template/chart/templates
+/packages/colada/template/chart/templates
