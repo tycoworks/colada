@@ -206,6 +206,9 @@ importers:
       pretty-quick:
         specifier: 4.2.2
         version: 4.2.2(prettier@3.9.6)
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -225,12 +228,6 @@ importers:
       '@restatedev/restate-server':
         specifier: 1.8.2
         version: 1.8.2
-      '@types/node':
-        specifier: 26.6.2
-        version: 26.6.2
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
 
   packages/colada:
     dependencies:
@@ -240,16 +237,6 @@ importers:
       rolldown:
         specifier: ^1.5.1
         version: 1.5.1
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.2
-        version: 26.6.2
-      tsdown:
-        specifier: 0.23.0
-        version: 0.23.0(typescript@6.0.3)
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
 
   packages/worker:
     dependencies:
@@ -259,16 +246,6 @@ importers:
       '@tycoworks/colada':
         specifier: workspace:*
         version: link:../colada
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.2
-        version: 26.6.2
-      tsdown:
-        specifier: 0.23.0
-        version: 0.23.0(typescript@6.0.3)
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
 
 packages:
 

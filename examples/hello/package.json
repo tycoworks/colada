@@ -11,8 +11,6 @@
 		"@tycoworks/colada-worker": "workspace:*"
 	},
 	"devDependencies": {
-		"@restatedev/restate-server": "1.8.2",
-		"@types/node": "26.6.2",
-		"typescript": "6.0.3"
+		"@restatedev/restate-server": "1.8.2"
 	}
 }
