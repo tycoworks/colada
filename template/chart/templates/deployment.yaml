@@ -1,11 +1,15 @@
-# Runs one worker, in the release's namespace
-apiVersion: apps/v1
-kind: Deployment
+# Runs the worker, in the release's namespace. Restate's operator registers it with Restate, and each
+# change to the pods is a new version, which gets new work while the old one finishes what it started.
+apiVersion: restate.dev/v1beta1
+kind: RestateDeployment
 metadata:
   name: {{ .Release.Name }}
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: 1
+  restate:
+    register:
+      cluster: {{ required "Set restate.cluster, the RestateCluster the worker registers with" .Values.restate.cluster }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
@@ -18,7 +22,9 @@ spec:
         - name: worker
           image: {{ required "Set image, the worker's image" .Values.image }}
           ports:
-            - containerPort: {{ .Values.port }}
+            # The operator registers the port with this name
+            - name: restate
+              containerPort: {{ .Values.port }}
           env:
             - name: PORT
               value: {{ .Values.port | quote }}

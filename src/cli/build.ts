@@ -53,12 +53,16 @@ version: ${CHART_VERSION}
 `;
 }
 
-// The chart's values: the image, which the deploy sets, and the port the app declares
+// The chart's values: the image and the RestateCluster, which the deploy sets, and the port the app
+// declares
 function values(port: number): string {
 	return `# The worker's image, built from the Dockerfile beside this chart
 image: ""
 # The port Restate calls the worker on
 port: ${port}
+restate:
+  # The RestateCluster the worker registers with
+  cluster: ""
 `;
 }
 
