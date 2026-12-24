@@ -19,7 +19,7 @@ export async function build(
 	name: string,
 ): Promise<void> {
 	await cp(TEMPLATE, dir, { recursive: true });
-	await writeFile(join(dir, MAIN), main(importPath(app, dir)));
+	await writeFile(join(dir, MAIN), main(name, importPath(app, dir)));
 	await writeFile(join(dir, CHART), chart(name));
 	// The bundle holds the worker, the app, and every package they import, so the image needs only Node
 	await bundle({
@@ -29,13 +29,13 @@ export async function build(
 	});
 }
 
-// Starts the worker on the app
-function main(app: string): string {
+// Starts the worker on the app, under its name
+function main(name: string, app: string): string {
 	return `// Written by colada build, to start the worker
 import { start } from "@tycoworks/colada/worker";
 import app from "${app}";
 
-await start(app);
+await start(${JSON.stringify(name)}, app);
 `;
 }
 

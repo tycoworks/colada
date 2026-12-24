@@ -1,2 +1,4 @@
 # The worker's image, built from the Dockerfile beside this chart
 image: ""
+# The port Restate calls the worker on
+port: 9080

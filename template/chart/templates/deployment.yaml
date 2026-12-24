@@ -17,3 +17,8 @@ spec:
       containers:
         - name: worker
           image: {{ required "Set image, the worker's image" .Values.image }}
+          ports:
+            - containerPort: {{ .Values.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.port | quote }}

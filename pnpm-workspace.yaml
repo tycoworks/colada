@@ -2,3 +2,5 @@
 # checks that binary, needn't run
 allowBuilds:
   esbuild: false
+  # @restatedev/restate-server's scarf only reports the install to Scarf's analytics
+  "@scarf/scarf": false

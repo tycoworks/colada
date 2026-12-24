@@ -1,31 +1,86 @@
-// Builds the hello example, then runs its bundle until it says hello
+// Builds the hello example, runs its worker behind a Restate server on this machine, and calls its
+// mutation through Restate
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { promisify } from "node:util";
+import { setTimeout } from "node:timers/promises";
 
-const EXAMPLE = "examples/hello";
-const BUILD = join(EXAMPLE, "build");
+const BUILD = "examples/hello/build";
+// Restate's addresses for clients and its admin API, its port for its own nodes, and the worker's port,
+// each clear of a Restate on its usual ports
+const INGRESS = "127.0.0.1:18080";
+const ADMIN = "127.0.0.1:19070";
+const NODE_PORT = "15122";
+const WORKER_PORT = "19080";
+// How many times the test tries to register the worker while Restate and the worker start, and how far
+// apart
+const ATTEMPTS = 80;
+const ATTEMPT_MS = 250;
 
 await test(
-	"the hello example's worker says hello",
-	{ timeout: 10_000 },
+	"the hello example's mutation says hello",
+	{ timeout: 30_000 },
 	async (t) => {
-		await promisify(execFile)("node", [
+		execFileSync("node", [
 			"dist/cli/index.mjs",
 			"build",
-			join(EXAMPLE, "app.ts"),
+			"examples/hello/app.ts",
 			BUILD,
 			"--name",
 			"hello",
 		]);
-		const worker = spawn("node", [join(BUILD, "main.mjs")]);
-		t.after(() => worker.kill());
-		const lines = createInterface({ input: worker.stdout })[
-			Symbol.asyncIterator
-		]();
-		assert.deepEqual(await lines.next(), { done: false, value: "hello world" });
+		const data = mkdtempSync(join(tmpdir(), "restate-"));
+		const restate = spawn(
+			"node_modules/.bin/restate-server",
+			[
+				"--base-dir",
+				data,
+				"--listen-mode",
+				"tcp",
+				"--bind-port",
+				NODE_PORT,
+				"--no-logo",
+			],
+			{
+				env: {
+					...process.env,
+					RESTATE_INGRESS__BIND_ADDRESS: INGRESS,
+					RESTATE_ADMIN__BIND_ADDRESS: ADMIN,
+				},
+			},
+		);
+		const worker = spawn("node", [join(BUILD, "main.mjs")], {
+			env: { ...process.env, PORT: WORKER_PORT },
+		});
+		t.after(() => {
+			worker.kill();
+			restate.kill();
+			rmSync(data, { recursive: true, force: true });
+		});
+
+		await register(`http://127.0.0.1:${WORKER_PORT}`);
+		const response = await fetch(`http://${INGRESS}/hello/hello`, {
+			method: "POST",
+		});
+		assert.equal(await response.json(), "hello world");
 	},
 );
+
+// Tells Restate where the worker is, trying again until both have started
+async function register(uri: string): Promise<void> {
+	for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+		const response = await fetch(`http://${ADMIN}/deployments`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ uri }),
+		}).catch(() => undefined);
+		if (response?.ok) {
+			return;
+		}
+		await setTimeout(ATTEMPT_MS);
+	}
+	assert.fail("Restate never registered the worker");
+}
