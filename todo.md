@@ -46,6 +46,8 @@ The least positions-app needs, to test what a platform for financial markets nee
 ## Later
 
 - Scheduled events.
+- Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres, as DBOS keeps its state in your database. It breaks the rule that colada never creates anything in your databases, so it needs a decision first.
+- Keep a client's subscriptions at one timestamp. tycostream would release a timestamp on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Make the Restate adapter's journal retention a setting. It's 30 days, in its queue.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - Generate the Drizzle tables and views from the databases. For now the app writes them by hand.
