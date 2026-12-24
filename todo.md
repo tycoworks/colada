@@ -43,6 +43,10 @@ The least positions-app needs, to test what a platform for financial markets nee
 - Assemble the app as a Helm chart of tycostream, the gateway, and the worker, over the user's own Postgres, Materialize, and Restate.
 - Make positions-app's environment look like a firm's, which colada only binds to. Materialize's views become a dbt project with dbt-materialize, which a Job runs, and Postgres's tables come from a migration tool, still to pick. A guide shows how to set it up and run it. It comes after the switch, which settles the tables and views the trade needs.
 
+## Tests
+
+- Test `colada build` through what an app uses, not its internals. `test/hello.test.ts` runs `dist/cli/index.mjs` and the bundle it writes. The test that replaces it runs the `colada` command from the hello example, made a workspace package, then builds and runs the image in Docker and checks its log says hello.
+
 ## Later
 
 - Scheduled events.
@@ -53,4 +57,4 @@ The least positions-app needs, to test what a platform for financial markets nee
 - Generate the Drizzle tables and views from the databases. For now the app writes them by hand.
 - Let tycostream serve a name as only a query or only a subscription, so `app()` can list them apart. Today each name in `api` gets both. It starts as an issue in tycostream.
 - Take GraphQL out of tycostream, so it's a thin connector over another protocol, such as OpenAPI, AsyncAPI, or gRPC, and the gateway serves it as GraphQL. Hive Router, the Rust one, joins only GraphQL sources, so OpenAPI and gRPC would go through Hive Gateway and Mesh. Whether Mesh turns OpenAPI 3.2's streams into subscriptions is untested.
-- Squash the history and polish the repo before it goes public.
+- Polish the repo before it goes public, and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward.

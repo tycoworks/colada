@@ -3,7 +3,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-	globalIgnores(["dist", "node_modules", "pnpm-lock.yaml"], "Global Ignores"),
+	globalIgnores(
+		["dist", "**/build", "node_modules", "pnpm-lock.yaml"],
+		"Global Ignores",
+	),
 	{ linterOptions: { reportUnusedDisableDirectives: "error" } },
 	{
 		extends: [

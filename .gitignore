@@ -4,3 +4,4 @@ dist/
 *.code-workspace
 .claude/
 .DS_Store
+build/

@@ -1,0 +1,2 @@
+# The worker's image, built from the Dockerfile beside this chart
+image: ""
