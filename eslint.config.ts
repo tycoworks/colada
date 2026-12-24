@@ -25,6 +25,11 @@ export default defineConfig(
 				"error",
 				{ allowNumber: true },
 			],
+			// A loop that runs for as long as the process does reads plainly as while (true)
+			"@typescript-eslint/no-unnecessary-condition": [
+				"error",
+				{ allowConstantLoopConditions: "only-allowed-literals" },
+			],
 		},
 	},
 );

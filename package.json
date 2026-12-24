@@ -11,7 +11,8 @@
 	"sideEffects": false,
 	"type": "module",
 	"exports": {
-		".": "./dist/index.mjs"
+		".": "./dist/index.mjs",
+		"./worker": "./dist/worker/index.mjs"
 	},
 	"files": [
 		"dist/",
