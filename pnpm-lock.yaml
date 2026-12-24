@@ -238,6 +238,8 @@ importers:
         specifier: ^1.5.1
         version: 1.5.1
 
+  packages/connector: {}
+
   packages/worker:
     dependencies:
       '@restatedev/restate-sdk':
