@@ -45,7 +45,7 @@ The least positions-app needs, to test what a platform for financial markets nee
 
 ## Tests
 
-- Test `colada build` through what an app uses, not its internals. `test/hello.test.ts` runs `dist/cli/index.mjs` and the bundle it writes. The test that replaces it runs the `colada` command from the hello example, made a workspace package, then builds the image, installs the chart with Helm, and checks the pod's log says hello. It needs a cluster, so CI would need one too.
+- Test `colada build` through Docker and Helm. `examples/hello/test/hello.test.ts` runs the `colada` command from the hello example, and calls the bundle it writes behind a Restate on this machine. The test that replaces it also builds the image, installs the chart with Helm, and calls the mutation through the cluster's Restate. It needs a cluster, so CI would need one too.
 
 ## Later
 

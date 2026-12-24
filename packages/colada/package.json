@@ -25,11 +25,9 @@
 	],
 	"scripts": {
 		"build": "tsdown",
-		"test": "node --test \"test/**/*.test.ts\"",
 		"typecheck": "tsc"
 	},
 	"devDependencies": {
-		"@restatedev/restate-server": "1.8.2",
 		"@types/node": "26.6.2",
 		"tsdown": "0.23.0",
 		"typescript": "6.0.3"

@@ -213,6 +213,22 @@ importers:
         specifier: 8.75.0
         version: 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
 
+  examples/hello:
+    dependencies:
+      '@tycoworks/colada':
+        specifier: workspace:*
+        version: link:../../packages/colada
+    devDependencies:
+      '@restatedev/restate-server':
+        specifier: 1.8.2
+        version: 1.8.2
+      '@types/node':
+        specifier: 26.6.2
+        version: 26.6.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/colada:
     dependencies:
       '@restatedev/restate-sdk':
@@ -225,9 +241,6 @@ importers:
         specifier: ^1.5.1
         version: 1.5.1
     devDependencies:
-      '@restatedev/restate-server':
-        specifier: 1.8.2
-        version: 1.8.2
       '@types/node':
         specifier: 26.6.2
         version: 26.6.2

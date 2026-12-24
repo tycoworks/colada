@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - examples/*
 
 # drizzle-kit's esbuild ships its binary as a package of its own, so its install script, which only
 # checks that binary, needn't run

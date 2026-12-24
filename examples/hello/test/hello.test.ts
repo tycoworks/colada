@@ -1,4 +1,4 @@
-// Builds the hello example, runs its worker behind a Restate server on this machine, and calls its
+// Builds the hello example with the colada command, runs its worker behind a Restate server on this machine, and calls its
 // mutation through Restate
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-const BUILD = "examples/hello/build";
+const BUILD = "build";
 // Restate's addresses for clients and its admin API, its port for its own nodes, and the worker's port,
 // each clear of a Restate on its usual ports
 const INGRESS = "127.0.0.1:18080";
@@ -24,10 +24,9 @@ await test(
 	"the hello example's mutation says hello",
 	{ timeout: 30_000 },
 	async (t) => {
-		execFileSync("node", [
-			"dist/cli/index.mjs",
+		execFileSync("node_modules/.bin/colada", [
 			"build",
-			"examples/hello/app.ts",
+			"app.ts",
 			BUILD,
 			"--name",
 			"hello",
