@@ -25,11 +25,9 @@ message SubscribeRequest {
   repeated uint32 key = 3;
 }
 
-// The rows, as inserts, at one timestamp
 message QueryResponse {
-  // The database's timestamp for these rows
-  uint64 timestamp = 1;
-  repeated Change changes = 2;
+  // Each row's values, in the order the SQL selects them
+  repeated google.protobuf.ListValue rows = 1;
 }
 
 // One timestamp's changes. A subscription's first batch is its rows as inserts, even when it has none.

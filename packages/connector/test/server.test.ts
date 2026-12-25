@@ -1,53 +1,28 @@
-import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
-import { ListValueSchema, ValueSchema } from "@bufbuild/protobuf/wkt";
-import { Code, createClient } from "@connectrpc/connect";
-import { createGrpcTransport } from "@connectrpc/connect-node";
-import {
-	ConnectorService,
-	Operation,
-	type Change,
-} from "@tycoworks/colada-protocol";
+import { fromJson, type JsonValue } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
+import { Code } from "@connectrpc/connect";
+import { Operation } from "@tycoworks/colada-protocol";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
-import { serve } from "../src/api/server.ts";
 import { dummy } from "../src/database/dummy.ts";
 import type { Database } from "../src/database/types.ts";
+import { start, valuesOf } from "./connector.ts";
 
 const TIMEOUT = { timeout: 5000 };
 
-let port = 50051;
-
-// A connector on a port of its own, with a client to call it
-async function start(database: Database) {
-	port += 1;
-	const stop = await serve(port, database);
-	const transport = createGrpcTransport({
-		baseUrl: `http://localhost:${String(port)}`,
-	});
-	return { stop, client: createClient(ConnectorService, transport) };
-}
-
-// A row's values, out of the messages that carry them
-function valuesOf({ row }: Change) {
-	assert(row);
-	return toJson(ListValueSchema, row);
-}
-
 const SQL = "select id, symbol, quantity, price from positions";
 
-await test("a query sends its rows as inserts, then ends", async () => {
+await test("a query sends its rows, then ends", async () => {
 	const { client, stop } = await start(dummy);
 	const received = [];
-	for await (const { changes } of client.query({ sql: SQL })) {
-		received.push(
-			changes.map((change) => [change.operation, valuesOf(change)]),
-		);
+	for await (const { rows } of client.query({ sql: SQL })) {
+		received.push(rows.map(valuesOf));
 	}
 	assert.deepEqual(received, [
 		[
-			[Operation.INSERT, [1, "AAPL", 100, 230]],
-			[Operation.INSERT, [2, "MSFT", 50, 410]],
+			[1, "AAPL", 100, 230],
+			[2, "MSFT", 50, 410],
 		],
 	]);
 	stop();
@@ -134,30 +109,30 @@ await test(
 	TIMEOUT,
 	async () => {
 		const calls: unknown[] = [];
-		const batch = {
-			timestamp: 1n,
-			changes: [{ operation: Operation.INSERT, row: VALUES }],
-		};
 		const { client, stop } = await start({
 			query(statement) {
 				calls.push([statement]);
-				return Promise.resolve(batch);
+				return Promise.resolve([VALUES]);
 			},
 			async *subscribe(statement, key) {
 				calls.push([statement, key]);
-				yield await Promise.resolve(batch);
+				yield await Promise.resolve({
+					timestamp: 1n,
+					changes: [{ operation: Operation.INSERT, row: VALUES }],
+				});
 			},
 		});
 		const params = VALUES.map((value) => fromJson(ValueSchema, value));
-		const responses = [
-			client.query({ sql: SQL, params }),
-			client.subscribe({ sql: SQL, params, key: [0, 2] }),
-		];
-		for (const response of responses) {
-			for await (const { timestamp, changes } of response) {
-				assert.equal(timestamp, 1n);
-				assert.deepEqual(changes.map(valuesOf), [VALUES]);
-			}
+		for await (const { rows } of client.query({ sql: SQL, params })) {
+			assert.deepEqual(rows.map(valuesOf), [VALUES]);
+		}
+		const subscription = client.subscribe({ sql: SQL, params, key: [0, 2] });
+		for await (const { timestamp, changes } of subscription) {
+			assert.equal(timestamp, 1n);
+			assert.deepEqual(
+				changes.map(({ row }) => valuesOf(row)),
+				[VALUES],
+			);
 		}
 		const statement = { sql: SQL, params: VALUES };
 		assert.deepEqual(calls, [[statement], [statement, [0, 2]]]);
