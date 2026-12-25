@@ -1,11 +1,11 @@
-import { create } from "@bufbuild/protobuf";
+import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
+import { ListValueSchema, ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import {
 	ConnectorService,
-	Direction,
 	Operation,
-	SelectionSchema,
+	type Change,
 } from "@tycoworks/colada-protocol";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
@@ -28,18 +28,26 @@ async function start(database: Database) {
 	return { stop, client: createClient(ConnectorService, transport) };
 }
 
-await test("a query sends the source's rows as inserts, then ends", async () => {
+// A row's values, out of the messages that carry them
+function valuesOf({ row }: Change) {
+	assert(row);
+	return toJson(ListValueSchema, row);
+}
+
+const SQL = "select id, symbol, quantity, price from positions";
+
+await test("a query sends its rows as inserts, then ends", async () => {
 	const { client, stop } = await start(dummy);
 	const received = [];
-	for await (const { changes } of client.query({ source: "positions" })) {
+	for await (const { changes } of client.query({ sql: SQL })) {
 		received.push(
-			changes.map(({ operation, row }) => [operation, row?.symbol]),
+			changes.map((change) => [change.operation, valuesOf(change)]),
 		);
 	}
 	assert.deepEqual(received, [
 		[
-			[Operation.INSERT, "AAPL"],
-			[Operation.INSERT, "MSFT"],
+			[Operation.INSERT, [1, "AAPL", 100, 230]],
+			[Operation.INSERT, [2, "MSFT", 50, 410]],
 		],
 	]);
 	stop();
@@ -51,7 +59,7 @@ await test(
 	async () => {
 		const { client, stop } = await start(dummy);
 		const received = [];
-		for await (const { changes } of client.subscribe({ source: "positions" })) {
+		for await (const { changes } of client.subscribe({ sql: SQL })) {
 			received.push(changes.map(({ operation }) => operation));
 			if (received.length === 2) {
 				break;
@@ -70,7 +78,7 @@ const quiet = () => {
 	const events = new EventEmitter();
 	const database: Database = {
 		...dummy,
-		async *subscribe(_source, _selection, signal) {
+		async *subscribe(_statement, _key, signal) {
 			yield { timestamp: 1n, changes: [] };
 			await once(signal, "abort");
 			events.emit("ended");
@@ -86,7 +94,7 @@ await test(
 		const { database, ended } = quiet();
 		const { client, stop } = await start(database);
 		const call = new AbortController();
-		const responses = client.subscribe({}, { signal: call.signal });
+		const responses = client.subscribe({ sql: SQL }, { signal: call.signal });
 		await assert.rejects(
 			async () => {
 				for await (const { changes } of responses) {
@@ -108,7 +116,7 @@ await test(
 		const { client, stop } = await start(dummy);
 		await assert.rejects(
 			async () => {
-				for await (const { changes } of client.subscribe({})) {
+				for await (const { changes } of client.subscribe({ sql: SQL })) {
 					assert.equal(changes.length, 2);
 					stop();
 				}
@@ -118,26 +126,41 @@ await test(
 	},
 );
 
-await test("the source and the whole selection reach the database", async () => {
-	const calls: unknown[] = [];
-	const { client, stop } = await start({
-		...dummy,
-		query(source, selection, signal) {
-			calls.push([source, selection]);
-			return dummy.query(source, selection, signal);
-		},
-	});
-	const selection = create(SelectionSchema, {
-		columns: ["symbol"],
-		relationships: { trades: { where: { quantity: { _gt: 0 } }, limit: 2n } },
-		orderBy: [{ column: "symbol", direction: Direction.DESC }],
-	});
-	for await (const { changes } of client.query({
-		source: "positions",
-		selection,
-	})) {
-		assert.equal(changes.length, 2);
-	}
-	assert.deepEqual(calls, [["positions", selection]]);
-	stop();
-});
+// Every kind of value that JSON has
+const VALUES: JsonValue[] = ["AAPL", 0.25, true, null, [1, 2], { a: [null] }];
+
+await test(
+	"the SQL, its parameters, and the key reach the database, and every kind of value comes back",
+	TIMEOUT,
+	async () => {
+		const calls: unknown[] = [];
+		const batch = {
+			timestamp: 1n,
+			changes: [{ operation: Operation.INSERT, row: VALUES }],
+		};
+		const { client, stop } = await start({
+			query(statement) {
+				calls.push([statement]);
+				return Promise.resolve(batch);
+			},
+			async *subscribe(statement, key) {
+				calls.push([statement, key]);
+				yield await Promise.resolve(batch);
+			},
+		});
+		const params = VALUES.map((value) => fromJson(ValueSchema, value));
+		const responses = [
+			client.query({ sql: SQL, params }),
+			client.subscribe({ sql: SQL, params, key: [0, 2] }),
+		];
+		for (const response of responses) {
+			for await (const { timestamp, changes } of response) {
+				assert.equal(timestamp, 1n);
+				assert.deepEqual(changes.map(valuesOf), [VALUES]);
+			}
+		}
+		const statement = { sql: SQL, params: VALUES };
+		assert.deepEqual(calls, [[statement], [statement, [0, 2]]]);
+		stop();
+	},
+);

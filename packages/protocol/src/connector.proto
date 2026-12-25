@@ -4,50 +4,25 @@ package colada.connector.v1alpha1;
 
 import "google/protobuf/struct.proto";
 
-// Reads a source's rows. A query sends the rows a selection picks, then ends. A subscription sends them,
-// then every change.
+// Runs a caller's SQL. A query sends the rows it selects, then ends. A subscription sends them, then
+// every change.
 service ConnectorService {
   rpc Query(QueryRequest) returns (stream QueryResponse);
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
 }
 
 message QueryRequest {
-  string source = 1;
-  Selection selection = 2;
+  // A SELECT, which names its parameters $1, $2, and so on
+  string sql = 1;
+  repeated google.protobuf.Value params = 2;
 }
 
 message SubscribeRequest {
-  string source = 1;
-  Selection selection = 2;
-}
-
-// Which of a source's columns and rows a caller wants, in what order, and which slice of them
-message Selection {
-  // Every column when empty; the key is always selected
-  repeated string columns = 1;
-  // Each relationship's selection, by its field
-  map<string, Selection> relationships = 2;
-  // The rows wanted, as comparisons on their columns, such as { quantity: { _gt: 0 } }
-  google.protobuf.Struct where = 3;
-  repeated OrderBy order_by = 4;
-  optional int64 limit = 5;
-  optional int64 offset = 6;
-}
-
-message OrderBy {
-  string column = 1;
-  Direction direction = 2;
-}
-
-// Which way a column sorts, and where its nulls go
-enum Direction {
-  DIRECTION_UNSPECIFIED = 0;
-  DIRECTION_ASC = 1;
-  DIRECTION_ASC_NULLS_FIRST = 2;
-  DIRECTION_ASC_NULLS_LAST = 3;
-  DIRECTION_DESC = 4;
-  DIRECTION_DESC_NULLS_FIRST = 5;
-  DIRECTION_DESC_NULLS_LAST = 6;
+  // A SELECT, which names its parameters $1, $2, and so on
+  string sql = 1;
+  repeated google.protobuf.Value params = 2;
+  // The columns that identify a row, by their places in the SELECT, from 0
+  repeated uint32 key = 3;
 }
 
 // The rows, as inserts, at one timestamp
@@ -64,15 +39,10 @@ message SubscribeResponse {
   repeated Change changes = 2;
 }
 
-// A change to one row, flat, saying where the row sits among the selected rows and their relationships
 message Change {
   Operation operation = 1;
-  // The fields from a selected row to the row: [] for a selected row, ["trades"] for one of its trades
-  repeated string path = 2;
-  // The selected row's key, then one per relationship to many rows on the path
-  repeated google.protobuf.Value keys = 3;
-  // Every column, as it is now, or as it was for a delete
-  google.protobuf.Struct row = 4;
+  // The row's values, in the order the SQL selects them. A deleted row's are as they were.
+  google.protobuf.ListValue row = 2;
 }
 
 enum Operation {

@@ -1,24 +1,26 @@
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { ChangeSchema, Selection } from "@tycoworks/colada-protocol";
+import type { JsonValue } from "@bufbuild/protobuf";
+import type { Operation } from "@tycoworks/colada-protocol";
 
-// The contract's types that a database uses. The rest of this folder imports them from here, so a
-// database could have types of its own by changing this file and converting in the API.
-export { Operation, type Selection } from "@tycoworks/colada-protocol";
+// The rest of this folder imports the contract's types from here
+export { Operation } from "@tycoworks/colada-protocol";
 
 // What the API asks of a database
 export interface Database {
-	// The rows a selection picks from a source, once
-	query(
-		source: string,
-		selection: Selection,
-		signal: AbortSignal,
-	): Promise<Batch>;
-	// The same rows, then every change to them, until the signal aborts
+	// The rows a statement selects, once
+	query(statement: Statement, signal: AbortSignal): Promise<Batch>;
+	// The same rows, then every change to them, until the signal aborts. The key is the columns that
+	// identify a row, by their places in it.
 	subscribe(
-		source: string,
-		selection: Selection,
+		statement: Statement,
+		key: number[],
 		signal: AbortSignal,
 	): AsyncIterable<Batch>;
+}
+
+// A SELECT, which names its parameters $1, $2, and so on
+export interface Statement {
+	sql: string;
+	params: JsonValue[];
 }
 
 // One timestamp's changes. A call's first batch is its rows as inserts, even when it has none.
@@ -27,4 +29,8 @@ export interface Batch {
 	changes: Change[];
 }
 
-export type Change = MessageInitShape<typeof ChangeSchema>;
+export interface Change {
+	operation: Operation;
+	// The row's values, in the order the SQL selects them
+	row: JsonValue[];
+}
