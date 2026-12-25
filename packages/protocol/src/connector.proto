@@ -52,15 +52,15 @@ enum Direction {
 
 // The rows, as inserts, at one timestamp
 message QueryResponse {
-  // The database's timestamp, when it gives one
-  optional uint64 timestamp = 1;
+  // The database's timestamp for these rows
+  uint64 timestamp = 1;
   repeated Change changes = 2;
 }
 
 // One timestamp's changes. A subscription's first batch is its rows as inserts, even when it has none.
 message SubscribeResponse {
-  // The database's timestamp, when it gives one
-  optional uint64 timestamp = 1;
+  // The database's timestamp for these rows
+  uint64 timestamp = 1;
   repeated Change changes = 2;
 }
 
