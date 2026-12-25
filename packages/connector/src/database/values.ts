@@ -1,4 +1,4 @@
-// Turns the text Postgres writes a value as into a JSON value, by the type of its column
+// Turns the text Postgres writes a value as into a JSON value, by the type of its column, and names the type
 import type { JsonValue } from "@bufbuild/protobuf";
 import pg from "pg";
 
@@ -25,6 +25,16 @@ const PARSERS = new Map<number, Parser>([
 // about 15 digits.
 export function parserOf(type: number): Parser {
 	return PARSERS.get(type) ?? ((text) => text);
+}
+
+const TYPE_NAMES = new Map<number, string>(
+	Object.entries(builtins).map(([name, type]) => [type, name.toLowerCase()]),
+);
+
+// The database's name for a type. node-postgres knows most of them, but not an array's, so the rest are
+// given by number.
+export function typeNameOf(type: number): string {
+	return TYPE_NAMES.get(type) ?? String(type);
 }
 
 // NaN and infinity stay as text, since JSON has no number for them.

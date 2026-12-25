@@ -1,13 +1,9 @@
 import type { JsonValue } from "@bufbuild/protobuf";
-import type { Operation } from "@tycoworks/colada-protocol";
-
-// The rest of this folder imports the contract's types from here
-export { Operation } from "@tycoworks/colada-protocol";
 
 // What the API asks of a database
 export interface Database {
 	// The rows a statement selects, once
-	query(statement: Statement, signal: AbortSignal): Promise<Row[]>;
+	query(statement: Statement, signal: AbortSignal): Promise<Result>;
 	// The same rows, then every change to them, until the signal aborts. The key is the columns that
 	// identify a row, by their places in it.
 	subscribe(
@@ -23,18 +19,31 @@ export interface Statement {
 	params: JsonValue[];
 }
 
-// A row's values, in the order the SQL selects them
+// What the SQL selects, in its order
+export interface Column {
+	name: string;
+	// The database's name for its type, or its number if there's no name for it here
+	type: string;
+}
+
+// A row's values, in the columns' order
 export type Row = JsonValue[];
+
+export interface Result {
+	columns: Column[];
+	rows: Row[];
+}
 
 // One timestamp's changes. A subscription's first batch is its rows as inserts, even when it has none.
 export interface Batch {
+	// Only the first batch has them
+	columns: Column[];
 	timestamp: bigint;
-	changes: Change[];
-}
-
-export interface Change {
-	operation: Operation;
-	row: Row;
+	inserts: Row[];
+	// Rows as they are now
+	updates: Row[];
+	// Rows as they were
+	deletes: Row[];
 }
 
 // The database refused a statement. The message is the database's reason.

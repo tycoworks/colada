@@ -66,6 +66,22 @@ await test("a query can select no rows", options, async () => {
 	assert.deepEqual(await query("select 1 where false"), []);
 });
 
+await test("a query sends its columns' names and types", options, async () => {
+	const sql = `select 1::int8 as id, 1.5::numeric as price, now() as at,
+		array[1] as numbers where false`;
+	const received = [];
+	for await (const { columns } of client.query({ sql })) {
+		received.push(...columns.map(({ name, type }) => [name, type]));
+	}
+	assert.deepEqual(received, [
+		["id", "int8"],
+		["price", "numeric"],
+		["at", "timestamptz"],
+		// An array has no name here, so it's Postgres's number for one of int4s
+		["numbers", "1007"],
+	]);
+});
+
 await test("each kind of parameter reaches the database", options, async () => {
 	const params = ["O'Hare", 0.25, true, null, { a: [1] }];
 	const rows = await query(

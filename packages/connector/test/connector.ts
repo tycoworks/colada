@@ -1,6 +1,4 @@
 // Starts a connector for a test, and reads what it sends
-import { toJson } from "@bufbuild/protobuf";
-import { ListValueSchema, type ListValue } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
@@ -30,8 +28,7 @@ async function freePort() {
 	return address.port;
 }
 
-// A row's values, out of the messages that carry them
-export function valuesOf(row: ListValue | undefined) {
-	assert(row);
-	return toJson(ListValueSchema, row);
+// A row's values, out of the JSON that carries them
+export function valuesOf(row: string): unknown {
+	return JSON.parse(row);
 }

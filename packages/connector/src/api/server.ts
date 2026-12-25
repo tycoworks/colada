@@ -1,5 +1,5 @@
-import { fromJson, toJson } from "@bufbuild/protobuf";
-import { ListValueSchema, ValueSchema } from "@bufbuild/protobuf/wkt";
+import { toJson } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import {
@@ -14,6 +14,7 @@ import {
 	InvalidStatementError,
 	type Batch,
 	type Database,
+	type Result,
 	type Row,
 	type Statement,
 } from "../database/types.ts";
@@ -65,8 +66,6 @@ export async function serve(
 	};
 }
 
-// The contract wraps each value in a message, and a database takes and gives plain ones
-
 function toStatement({
 	sql,
 	params,
@@ -74,18 +73,22 @@ function toStatement({
 	return { sql, params: params.map((value) => toJson(ValueSchema, value)) };
 }
 
-function toQueryResponse(rows: Row[]) {
-	return { rows: rows.map((row) => fromJson(ListValueSchema, row)) };
+function toQueryResponse({ columns, rows }: Result) {
+	return { columns, rows: toJsonRows(rows) };
 }
 
-function toSubscribeResponse({ timestamp, changes }: Batch) {
+function toSubscribeResponse(batch: Batch) {
 	return {
-		timestamp,
-		changes: changes.map(({ operation, row }) => ({
-			operation,
-			row: fromJson(ListValueSchema, row),
-		})),
+		columns: batch.columns,
+		timestamp: batch.timestamp,
+		inserts: toJsonRows(batch.inserts),
+		updates: toJsonRows(batch.updates),
+		deletes: toJsonRows(batch.deletes),
 	};
+}
+
+function toJsonRows(rows: Row[]) {
+	return rows.map((row) => JSON.stringify(row));
 }
 
 // Why a call failed, in gRPC's terms

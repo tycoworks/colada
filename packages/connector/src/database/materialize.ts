@@ -5,10 +5,11 @@ import {
 	DatabaseUnavailableError,
 	InvalidStatementError,
 	type Database,
+	type Result,
 	type Row,
 	type Statement,
 } from "./types.ts";
-import { parserOf } from "./values.ts";
+import { parserOf, typeNameOf } from "./values.ts";
 
 export interface DatabaseSettings {
 	host: string;
@@ -71,9 +72,9 @@ export function materialize({
 			signal.addEventListener("abort", cancel);
 			try {
 				signal.throwIfAborted();
-				const rows = await read(connection, statement);
+				const result = await read(connection, statement);
 				connection.release();
-				return rows;
+				return result;
 			} catch (error) {
 				// Its transaction may still be open, so the connection isn't used again
 				connection.release(true);
@@ -97,13 +98,20 @@ async function connect(pool: pg.Pool): Promise<pg.PoolClient> {
 }
 
 // Runs a statement in a transaction that refuses to write
-async function read(connection: pg.ClientBase, { sql, params }: Statement) {
+async function read(
+	connection: pg.ClientBase,
+	{ sql, params }: Statement,
+): Promise<Result> {
 	await connection.query("BEGIN READ ONLY");
-	const { rows } = await connection.query<Row>({
+	const { fields, rows } = await connection.query<Row>({
 		...STATEMENT_OPTIONS,
 		text: sql,
 		values: params,
 	});
 	await connection.query("COMMIT");
-	return rows;
+	const columns = fields.map(({ name, dataTypeID }) => ({
+		name,
+		type: typeNameOf(dataTypeID),
+	}));
+	return { columns, rows };
 }
