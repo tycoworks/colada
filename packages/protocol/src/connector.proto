@@ -40,12 +40,17 @@ message OrderBy {
   string direction = 2;
 }
 
+// Names a view, or holds SQL and its key until the gateway stops sending them
 message SubscribeRequest {
   // A SELECT, which names its parameters $1, $2, and so on
   string sql = 1;
   repeated google.protobuf.Value params = 2;
   // The columns that identify a row, by their places in the SELECT, from 0
   repeated uint32 key = 3;
+  // The view to read, from the app's schema.yaml
+  string from = 4;
+  // Its columns have to include the view's key, which tells rows apart
+  Selection selection = 5;
 }
 
 message Column {
@@ -64,7 +69,7 @@ message QueryResponse {
 // One timestamp's changes. A subscription's first message is its rows as inserts, even when it has none.
 // The changes in a message have no order, so a caller that wants its rows sorted has to sort them.
 message SubscribeResponse {
-  // What the SQL selects, in its order. Only the first message has them.
+  // What was selected, in its order. Only the first message has them.
   repeated Column columns = 1;
   // The database's timestamp for these changes
   uint64 timestamp = 2;

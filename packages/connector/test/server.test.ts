@@ -172,11 +172,13 @@ await test(
 	TIMEOUT,
 	async () => {
 		const { client, stop } = await start(dummy);
-		const query = client.query({ from: "secrets" });
-		await assert.rejects(Array.fromAsync(query), {
-			code: Code.InvalidArgument,
-			rawMessage: "schema.yaml has no source 'secrets'",
-		});
+		const request = { from: "secrets" };
+		for (const call of [client.query(request), client.subscribe(request)]) {
+			await assert.rejects(Array.fromAsync<unknown>(call), {
+				code: Code.InvalidArgument,
+				rawMessage: "schema.yaml has no source 'secrets'",
+			});
+		}
 		stop();
 	},
 );

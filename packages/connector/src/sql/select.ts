@@ -39,6 +39,20 @@ export function selectRows(view: View, selection: Selection): Statement {
 	return rows.toSQL();
 }
 
+// Where the view's key is among the selected columns
+export function placeOfKey(
+	{ name, key }: View,
+	{ columns }: Selection,
+): number {
+	const place = columns.indexOf(key.name);
+	if (place === -1) {
+		throw new InvalidRequestError(
+			`A subscription to '${name}' has to select its key, '${key.name}'`,
+		);
+	}
+	return place;
+}
+
 // Drizzle wants a name for each field, and its place is one that no two share
 function toFields(view: View, columns: string[]): Record<number, SQL> {
 	if (columns.length === 0) {

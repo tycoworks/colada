@@ -22,7 +22,7 @@ import {
 	type Row,
 	type Statement,
 } from "../database/types.ts";
-import { selectRows } from "../sql/select.ts";
+import { placeOfKey, selectRows } from "../sql/select.ts";
 
 // What a request selects when it doesn't say
 const NOTHING = create(SelectionSchema);
@@ -42,25 +42,22 @@ export async function serve(
 				router.service(ConnectorService, {
 					async *query(request, { signal }) {
 						try {
-							const statement = toQuery(request, views);
+							const statement = toStatement(request, views);
 							yield toQueryResponse(await database.query(statement, signal));
 						} catch (error) {
-							const { from: view, sql } = request;
-							throw toConnectError(error, { view, sql }, signal);
+							throw toConnectError(error, request, signal);
 						}
 					},
 					async *subscribe(request, { signal }) {
-						const batches = database.subscribe(
-							toStatement(request),
-							request.key,
-							signal,
-						);
 						try {
+							const statement = toStatement(request, views);
+							const key = toKey(request, views);
+							const batches = database.subscribe(statement, key, signal);
 							for await (const batch of batches) {
 								yield toSubscribeResponse(batch);
 							}
 						} catch (error) {
-							throw toConnectError(error, { sql: request.sql }, signal);
+							throw toConnectError(error, request, signal);
 						}
 					},
 				}),
@@ -76,12 +73,22 @@ export async function serve(
 	};
 }
 
-// A query names a view, or holds SQL until the gateway stops sending it
-function toQuery(request: QueryRequest, views: Map<string, View>): Statement {
-	const { from, selection = NOTHING } = request;
+// A request names a view, or holds SQL until the gateway stops sending it
+function toStatement(
+	{ from, selection = NOTHING, sql, params }: QueryRequest | SubscribeRequest,
+	views: Map<string, View>,
+): Statement {
 	return from === ""
-		? toStatement(request)
+		? { sql, params: params.map((value) => toJson(ValueSchema, value)) }
 		: selectRows(viewNamed(from, views), selection);
+}
+
+// The columns that identify a row, by their places in what's selected
+function toKey(
+	{ from, selection = NOTHING, key }: SubscribeRequest,
+	views: Map<string, View>,
+): number[] {
+	return from === "" ? key : [placeOfKey(viewNamed(from, views), selection)];
 }
 
 function viewNamed(name: string, views: Map<string, View>): View {
@@ -90,13 +97,6 @@ function viewNamed(name: string, views: Map<string, View>): View {
 		throw new InvalidRequestError(`schema.yaml has no source '${name}'`);
 	}
 	return view;
-}
-
-function toStatement({
-	sql,
-	params,
-}: QueryRequest | SubscribeRequest): Statement {
-	return { sql, params: params.map((value) => toJson(ValueSchema, value)) };
 }
 
 function toQueryResponse({ columns, rows }: Result) {
@@ -120,14 +120,14 @@ function toJsonRows(rows: Row[]) {
 // Logs why a call failed, and returns the reason in gRPC's terms
 function toConnectError(
 	error: unknown,
-	asked: { view?: string; sql: string },
+	{ from: view, sql }: QueryRequest | SubscribeRequest,
 	signal: AbortSignal,
 ): unknown {
 	// A call that was stopped fails with why it was stopped
 	if (signal.aborted) {
 		return signal.reason;
 	}
-	log.error({ err: error, ...asked }, "A call failed");
+	log.error({ err: error, view, sql }, "A call failed");
 	if (
 		error instanceof InvalidRequestError ||
 		error instanceof InvalidStatementError

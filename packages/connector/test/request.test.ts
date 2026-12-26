@@ -9,6 +9,8 @@ import { start } from "./connector.ts";
 
 type Selection = MessageInitShape<typeof SelectionSchema>;
 
+const MAX_SUBSCRIPTIONS = 2;
+
 const NULL_MESSAGE =
 	"A filter can't have a null in it. To find nulls, use '_is_null'";
 const LIST_MESSAGE = "A filter has one value where it needs a list";
@@ -128,7 +130,7 @@ await describe("a connector whose database can't be reached", async () => {
 				password: "",
 				name: "materialize",
 				maxQueries: 1,
-				maxSubscriptions: 1,
+				maxSubscriptions: MAX_SUBSCRIPTIONS,
 				connectionTimeoutMs: 2_000,
 			}),
 		);
@@ -142,15 +144,29 @@ await describe("a connector whose database can't be reached", async () => {
 			const request = { from: "positions", selection };
 			const refused = { code: Code.InvalidArgument, rawMessage };
 			await assert.rejects(query(request), refused);
+			await assert.rejects(subscribe(request), refused);
 		});
 	}
 
+	await test("refuses a subscription without the view's key", async () => {
+		const selection = { columns: ["symbol"] };
+		await assert.rejects(subscribe({ from: "positions", selection }), {
+			code: Code.InvalidArgument,
+			rawMessage: "A subscription to 'positions' has to select its key, 'id'",
+		});
+	});
+
 	await test("says it's unavailable", async () => {
-		const request = { from: "positions", selection: { columns: ["id"] } };
-		await assert.rejects(query(request), {
+		const unavailable = {
 			code: Code.Unavailable,
 			rawMessage: "The database is unavailable",
-		});
+		};
+		const request = { from: "positions", selection: { columns: ["id"] } };
+		// Once more than the limit, to see that a connection which fails gives its place back
+		for (let i = 0; i <= MAX_SUBSCRIPTIONS; i += 1) {
+			await assert.rejects(query(request), unavailable);
+			await assert.rejects(subscribe(request), unavailable);
+		}
 	});
 });
 
@@ -161,4 +177,8 @@ interface Request {
 
 function query(request: Request) {
 	return Array.fromAsync(connector.client.query(request));
+}
+
+function subscribe(request: Request) {
+	return Array.fromAsync(connector.client.subscribe(request));
 }
