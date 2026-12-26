@@ -1,5 +1,5 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
-import { Operation } from "@tycoworks/colada-service";
+import { Operation } from "@tycoworks/colada-common";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Column, Source } from "../config/types.ts";
 import { operatorsOf } from "../sql/operators.ts";

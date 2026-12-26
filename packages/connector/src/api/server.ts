@@ -7,7 +7,7 @@ import {
 	type QueryRequest,
 	type SubscribeRequest,
 } from "@tycoworks/colada-protocol";
-import { log } from "@tycoworks/colada-service";
+import { log } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import {

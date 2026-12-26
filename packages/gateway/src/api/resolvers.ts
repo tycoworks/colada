@@ -4,7 +4,7 @@ import type {
 	IFieldResolverOptions,
 	IResolvers,
 } from "@graphql-tools/utils";
-import { Operation } from "@tycoworks/colada-service";
+import { Operation } from "@tycoworks/colada-common";
 import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";

@@ -1,5 +1,5 @@
 // The ways a filter can compare a column. Each one is in a table here, for the schema and for the SQL.
-import { PostgresType } from "@tycoworks/colada-service";
+import { PostgresType } from "@tycoworks/colada-common";
 import {
 	eq,
 	gt,

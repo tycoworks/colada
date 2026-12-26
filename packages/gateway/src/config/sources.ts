@@ -8,7 +8,7 @@ import {
 	type Operation,
 	type Schema,
 	type View,
-} from "@tycoworks/colada-service";
+} from "@tycoworks/colada-common";
 import { assertEnumValueName, assertName } from "graphql";
 import type { Column, Relationship, Source } from "./types.ts";
 

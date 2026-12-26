@@ -1,4 +1,4 @@
-import { env, envInteger, log, stopOnSigterm } from "@tycoworks/colada-service";
+import { env, envInteger, log, stopOnSigterm } from "@tycoworks/colada-common";
 import { serve } from "./api/server.ts";
 import { materialize } from "./database/materialize.ts";
 

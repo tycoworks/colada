@@ -1,5 +1,5 @@
 // The GraphQL type for each Postgres type
-import { PostgresType } from "@tycoworks/colada-service";
+import { PostgresType } from "@tycoworks/colada-common";
 import {
 	GraphQLBoolean,
 	GraphQLFloat,

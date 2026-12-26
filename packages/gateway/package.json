@@ -21,7 +21,7 @@
 		"@graphql-tools/utils": "^13.2.4",
 		"@theguild/federation-composition": "^0.30.0",
 		"@tycoworks/colada-protocol": "workspace:*",
-		"@tycoworks/colada-service": "workspace:*",
+		"@tycoworks/colada-common": "workspace:*",
 		"drizzle-orm": "^0.45.4",
 		"graphql": "^17.1.0"
 	},

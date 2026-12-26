@@ -1,7 +1,7 @@
 {
-	"name": "@tycoworks/colada-service",
+	"name": "@tycoworks/colada-common",
 	"version": "0.0.0",
-	"description": "What each of colada's services shares: its settings, its log, how it stops, and how it reads schema.yaml.",
+	"description": "What colada's packages share: how a service gets its settings, logs, and stops, and how to read schema.yaml.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"

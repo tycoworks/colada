@@ -1,6 +1,6 @@
 // The connections to a database. Queries share a pool of them, and each subscription has one to itself. A
 // call that's stopped closes its connection, which fails its statement, so the caller isn't kept waiting.
-import { log } from "@tycoworks/colada-service";
+import { log } from "@tycoworks/colada-common";
 import pg from "pg";
 import {
 	DatabaseUnavailableError,

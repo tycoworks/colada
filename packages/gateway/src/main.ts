@@ -1,4 +1,4 @@
-import { env, envInteger, log, stopOnSigterm } from "@tycoworks/colada-service";
+import { env, envInteger, log, stopOnSigterm } from "@tycoworks/colada-common";
 import { buildResolvers } from "./api/resolvers.ts";
 import { generateSchema } from "./api/schema.ts";
 import { serve } from "./api/server.ts";

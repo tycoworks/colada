@@ -2,7 +2,7 @@
 import { format } from "node:util";
 import * as restate from "@restatedev/restate-sdk";
 import type { App } from "@tycoworks/colada";
-import { envInteger, log } from "@tycoworks/colada-service";
+import { envInteger, log } from "@tycoworks/colada-common";
 
 // Serves the app's mutations as one Restate service, named after the app, so a client calls each at
 // /<app>/<mutation>. Restate calls the worker on PORT.

@@ -1,7 +1,4 @@
-import type {
-	Column as ViewColumn,
-	Operation,
-} from "@tycoworks/colada-service";
+import type { Column as ViewColumn, Operation } from "@tycoworks/colada-common";
 
 // What callers read
 export interface Source {

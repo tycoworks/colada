@@ -5,7 +5,7 @@ import { createDefaultExecutor } from "@graphql-mesh/transport-common";
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import type { IResolvers } from "@graphql-tools/utils";
 import { composeServices } from "@theguild/federation-composition";
-import { log } from "@tycoworks/colada-service";
+import { log } from "@tycoworks/colada-common";
 import { parse } from "graphql";
 import assert from "node:assert/strict";
 import { once } from "node:events";

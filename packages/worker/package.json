@@ -23,7 +23,7 @@
 	"dependencies": {
 		"@restatedev/restate-sdk": "^1.19.1",
 		"@tycoworks/colada": "workspace:*",
-		"@tycoworks/colada-service": "workspace:*"
+		"@tycoworks/colada-common": "workspace:*"
 	},
 	"engines": {
 		"node": ">=26.0.0"
