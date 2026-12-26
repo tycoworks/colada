@@ -1,4 +1,7 @@
 {{- $port := 50051 }}
+{{- $schemaDir := "/etc/colada" }}
+{{- $schemaFile := "schema.yaml" }}
+{{- $schema := required "Set schema, what's in the app's schema.yaml" .Values.schema }}
 # Runs the connector, which reads the app's database. Only the app's own services call it.
 apiVersion: apps/v1
 kind: Deployment
@@ -16,6 +19,9 @@ spec:
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: connector
+      annotations:
+        # The connector reads the schema as it starts, so a new schema has to start a new pod
+        checksum/schema: {{ $schema | sha256sum }}
     spec:
       containers:
         - name: connector
@@ -26,6 +32,8 @@ spec:
           env:
             - name: CONNECTOR_PORT
               value: {{ $port | quote }}
+            - name: SCHEMA_PATH
+              value: {{ printf "%s/%s" $schemaDir $schemaFile | quote }}
             {{- with .Values.database }}
             - name: DATABASE_HOST
               value: {{ .host | quote }}
@@ -48,6 +56,23 @@ spec:
                   name: {{ .passwordSecret | quote }}
                   key: password
             {{- end }}
+          volumeMounts:
+            - name: schema
+              mountPath: {{ $schemaDir }}
+              readOnly: true
+      volumes:
+        - name: schema
+          configMap:
+            name: {{ .Release.Name }}-connector
+---
+# The views the app reads
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connector
+  namespace: {{ .Release.Namespace }}
+data:
+  {{ $schemaFile }}: {{ $schema | quote }}
 ---
 # The connector's address, which is this Service's name and port
 apiVersion: v1

@@ -2,3 +2,5 @@
 image: ""
 # The database it reads, as the app names it
 database: {}
+# What's in the app's schema.yaml, which lists the views it reads
+schema: ""

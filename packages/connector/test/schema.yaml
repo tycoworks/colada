@@ -1,0 +1,12 @@
+# The views that the connector's tests read
+sources:
+  positions:
+    primary_key: id
+    columns:
+      id: int4
+      symbol: text
+
+api:
+  positions:
+    source: positions
+    serve: [query]

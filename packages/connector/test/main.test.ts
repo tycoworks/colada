@@ -21,6 +21,7 @@ await test(
 			env: {
 				...process.env,
 				CONNECTOR_PORT: String(port),
+				SCHEMA_PATH: "test/schema.yaml",
 				DATABASE_HOST: "127.0.0.1",
 				DATABASE_PORT: "1",
 				DATABASE_USER: "materialize",
@@ -55,7 +56,7 @@ await test(
 		assert.equal(connector.exitCode, 0);
 		const entries = lines.map((line): unknown => JSON.parse(line));
 		assert.partialDeepStrictEqual(entries, [
-			{ msg: "Listening", port },
+			{ msg: "Listening", port, views: ["positions"] },
 			{ msg: "A call failed", sql: SQL },
 			{ msg: "Stopping" },
 		]);

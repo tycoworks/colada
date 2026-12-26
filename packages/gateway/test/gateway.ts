@@ -23,6 +23,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		log: gateway.log,
+		schemaPath: path,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string) => client.iterate({ query }),
 		stop: async () => {

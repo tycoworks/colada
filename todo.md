@@ -63,5 +63,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres. It breaks the rule that colada never creates anything in your databases, so it needs a decision first.
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
+- The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml` too. It fits the first database that can be queried but not streamed, such as Postgres.
 - Other databases, such as RisingWave and Feldera.
 - Not tested by positions-app yet: changes after booking, such as cancelling, amending, or back-dating a trade, stale prices, business calendars and settlement dates, reconciliation against an outside statement, market data volume, and rebuilding a view after its SQL changes.

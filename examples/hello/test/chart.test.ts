@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments } from "yaml";
 
 const APP = "app.ts";
+const SCHEMA = "schema.yaml";
 // Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
 const TEXT = "build/text";
@@ -48,6 +49,7 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 		"--set=worker.image=worker:1",
 		"--set=worker.restate.cluster=restate",
 		"--set=connector.image=connector:1",
+		`--set-file=connector.schema=${SCHEMA}`,
 		...options,
 	];
 	execFileSync("helm", ["lint", chart, ...values]);
@@ -61,6 +63,7 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 // What the connector gets for the database in app.ts, but for its password
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
+	SCHEMA_PATH: "/etc/colada/schema.yaml",
 	DATABASE_HOST: "materialize",
 	DATABASE_PORT: "6875",
 	DATABASE_USER: "materialize",
@@ -86,11 +89,15 @@ function connector(settings: typeof SETTINGS) {
 		image: "connector:1",
 		ports: [{ name: "grpc", containerPort: 50051 }],
 		env: [...env, password],
+		volumeMounts: [{ name: "schema", mountPath: "/etc/colada" }],
 	};
+	const volume = { name: "schema", configMap: { name: "hello-connector" } };
 	return {
 		kind: "Deployment",
 		metadata: { name: "hello-connector" },
-		spec: { template: { spec: { containers: [container] } } },
+		spec: {
+			template: { spec: { containers: [container], volumes: [volume] } },
+		},
 	};
 }
 
@@ -98,9 +105,14 @@ await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
 
-await test("the chart runs a connector on the database the app names", () => {
+await test("the chart runs a connector on the app's database and views", () => {
 	build(APP, HELLO);
 	assert.partialDeepStrictEqual(manifests(HELLO), [
+		{
+			kind: "ConfigMap",
+			metadata: { name: "hello-connector" },
+			data: { [SCHEMA]: readFileSync(SCHEMA, "utf8") },
+		},
 		{
 			kind: "Service",
 			metadata: { name: "hello-connector" },
@@ -133,8 +145,13 @@ await test(
 	{ timeout: 10_000 },
 	async () => {
 		const { PATH } = process.env;
-		// Any free port, since another program may have the chart's
-		const settings = { ...SETTINGS, CONNECTOR_PORT: "0" };
+		const settings = {
+			...SETTINGS,
+			// Any free port, since another program may have the chart's
+			CONNECTOR_PORT: "0",
+			// The file that the chart mounts
+			SCHEMA_PATH: SCHEMA,
+		};
 		const running = spawn("node", [CONNECTOR], {
 			env: { PATH, ...settings, DATABASE_PASSWORD: "" },
 			stdio: ["ignore", "pipe", "inherit"],
