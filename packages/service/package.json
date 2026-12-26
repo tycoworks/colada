@@ -1,7 +1,7 @@
 {
 	"name": "@tycoworks/colada-service",
 	"version": "0.0.0",
-	"description": "What each of colada's services shares: its settings and its log.",
+	"description": "What each of colada's services shares: its settings, its log, and how it stops.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"

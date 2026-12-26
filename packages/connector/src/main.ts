@@ -1,4 +1,4 @@
-import { env, envInteger, log } from "@tycoworks/colada-service";
+import { env, envInteger, log, stopOnSigterm } from "@tycoworks/colada-service";
 import { serve } from "./api/server.ts";
 import { materialize } from "./database/materialize.ts";
 
@@ -15,10 +15,4 @@ const database = materialize({
 });
 const stop = await serve(port, database);
 log.info({ port }, "Listening");
-
-// A container's first process ignores SIGTERM unless it handles it. The process exits once the server has
-// stopped.
-process.on("SIGTERM", () => {
-	log.info("Stopping");
-	stop();
-});
+stopOnSigterm(stop);
