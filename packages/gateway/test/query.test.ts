@@ -19,9 +19,10 @@ const TABLES = [
 		'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '2026-01-01 09:30:00.5', '2026-01-01 07:30:00+00',
 		'2026-01-02', '09:30:00', '1 day 02:03:04', '{"side": "buy"}', '\\x0102'
 	)`,
-	"create table orders (id int, symbol text, quantity int)",
+	"create table orders (id int, symbol text, quantity int, status text)",
 	`insert into orders values
-		(1, 'MSFT', 20), (2, 'AAPL', null), (3, 'AAPL', 10), (4, 'GOOG', 30)`,
+		(1, 'MSFT', 20, 'Booked'), (2, 'AAPL', null, 'Submitted'), (3, 'AAPL', 10, null),
+		(4, 'GOOG', 30, 'Submitted')`,
 	`create view many as select generate_series(1, 200000) as id`,
 	`create view not_numbers as
 		select 1 as id, 'NaN'::numeric as "numeric", '-Infinity'::float8 as float8, 'NaN'::float4 as float4`,
@@ -65,6 +66,7 @@ sources:
       id: int4
       symbol: text
       quantity: int4
+      status: trade_status
   many:
     primary_key: id
     columns:
@@ -276,6 +278,19 @@ await describe("a query", options, async () => {
 				page: [{ id: 2 }, { id: 4 }],
 				none: [],
 				nulls: Array(4).fill({ __typename: "orders" }),
+			},
+		});
+	});
+
+	await test("sorts an enum in its own order, not the alphabet's", async () => {
+		const request = `{
+			asc: orders(order_by: [{ status: asc }, { id: asc }]) { id }
+			desc: orders(order_by: [{ status: desc_nulls_last }, { id: asc }], limit: 1) { id }
+		}`;
+		assert.deepEqual(await query(request), {
+			data: {
+				asc: [{ id: 2 }, { id: 4 }, { id: 1 }, { id: 3 }],
+				desc: [{ id: 1 }],
 			},
 		});
 	});

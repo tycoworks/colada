@@ -6,7 +6,7 @@ import { Argument, Direction, type Arguments } from "../api/arguments.ts";
 import { columnOf } from "../config/sources.ts";
 import type { Column, Source } from "../config/types.ts";
 import type { Statement } from "../connector.ts";
-import { identifier } from "./columns.ts";
+import { identifier, rank } from "./columns.ts";
 import { toCondition } from "./filter.ts";
 
 // How SQL writes each direction
@@ -53,9 +53,10 @@ function sortsOf(source: Source, args: Arguments): SQL[] {
 	const sorts = args[Argument.OrderBy] ?? [];
 	return sorts
 		.flatMap((sort) => Object.entries(sort))
-		.map(([name, direction]) =>
-			SORTS[direction](identifier(columnOf(source, name).from)),
-		);
+		.map(([name, direction]) => {
+			const column = columnOf(source, name);
+			return SORTS[direction](rank(column, identifier(column.from)));
+		});
 }
 
 // How many rows to give, or to skip. Drizzle would leave out a negative limit, and so give every row.
