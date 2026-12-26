@@ -18,8 +18,8 @@ export type Direction = (typeof Direction)[keyof typeof Direction];
 
 // GraphQL has checked them against the schema. It lets any of them be null, which is the same as leaving it out.
 export interface Arguments {
-	// The columns to sort by, in turn, by the names callers use
-	[Argument.OrderBy]?: Record<string, Direction | null>[] | null;
+	// The columns to sort by, in turn, each in an object of its own by the name callers use
+	[Argument.OrderBy]?: Record<string, Direction>[] | null;
 	[Argument.Limit]?: number | null;
 	[Argument.Offset]?: number | null;
 }

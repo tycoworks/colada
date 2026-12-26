@@ -249,7 +249,7 @@ await describe("a query", options, async () => {
 			sorted: orders(order_by: [{ symbol: asc }, { id: desc }]) { symbol id }
 			page: orders(order_by: [{ symbol: asc }, { id: desc }], limit: 2, offset: 1) { id }
 			none: orders(limit: 0) { id }
-			nulls: orders(order_by: [{ symbol: null }, { id: asc }], limit: null, offset: null) { id }
+			nulls: orders(order_by: null, limit: null, offset: null) { __typename }
 		}`;
 		assert.deepEqual(await query(request), {
 			data: {
@@ -261,9 +261,16 @@ await describe("a query", options, async () => {
 				],
 				page: [{ id: 2 }, { id: 4 }],
 				none: [],
-				nulls: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+				nulls: Array(4).fill({ __typename: "orders" }),
 			},
 		});
+	});
+
+	await test("refuses to sort by several columns in one object, which have no order", async () => {
+		assert.partialDeepStrictEqual(
+			await query("{ orders(order_by: [{ symbol: asc, id: desc }]) { id } }"),
+			{ errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }] },
+		);
 	});
 
 	await test("refuses a negative limit or offset, and tells the client", async () => {

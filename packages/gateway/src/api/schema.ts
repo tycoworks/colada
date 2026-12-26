@@ -82,13 +82,14 @@ function rowTypes(sources: Source[]): string {
 	);
 }
 
+// Each one takes a single column, since GraphQL wouldn't keep the order of several
 function orderTypes(sources: Source[]): string {
 	return lines(
 		sources.map(({ name, columns }) => {
 			const fields = [...columns.keys()].map(
 				(column) => `${column}: ${DIRECTION}`,
 			);
-			return `input ${orderTypeName(name)} { ${lines(fields)} }`;
+			return `input ${orderTypeName(name)} @oneOf { ${lines(fields)} }`;
 		}),
 	);
 }

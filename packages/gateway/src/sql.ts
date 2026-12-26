@@ -49,12 +49,10 @@ function sortsOf({ columns }: Source, args: Arguments): SQL[] {
 	const sorts = args[Argument.OrderBy] ?? [];
 	return sorts
 		.flatMap((sort) => Object.entries(sort))
-		.flatMap(([name, direction]) => {
+		.map(([name, direction]) => {
 			const column = columns.get(name);
 			assert(column, `There's no column '${name}' to sort by`);
-			return direction === null
-				? []
-				: SORTS[direction](identifier(column.from));
+			return SORTS[direction](identifier(column.from));
 		});
 }
 
