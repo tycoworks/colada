@@ -1,4 +1,6 @@
 // Runs SQL on the app's database, through the connector
+import { fromJsonString } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
@@ -6,14 +8,21 @@ import assert from "node:assert/strict";
 
 export interface Connector {
 	// Aborting a call's signal ends it
-	query(sql: string, signal?: AbortSignal): Promise<Row[]>;
+	query(statement: Statement, signal?: AbortSignal): Promise<Row[]>;
 	// The rows, then every change to them. The key is the columns that identify a row, by their places in
 	// the SQL.
 	subscribe(
-		sql: string,
+		statement: Statement,
 		key: number[],
 		signal?: AbortSignal,
 	): AsyncIterable<Changes>;
+}
+
+// A SELECT, which names its parameters $1, $2, and so on
+export interface Statement {
+	sql: string;
+	// Each one can be anything JSON holds
+	params: unknown[];
 }
 
 // The changes the database made at one time. A subscription's first are its rows, as inserts.
@@ -34,17 +43,19 @@ export function connectTo(url: string): Connector {
 		createGrpcTransport({ baseUrl: url }),
 	);
 	return {
-		async query(sql, signal) {
+		async query(statement, signal) {
 			const rows: Row[] = [];
-			for await (const response of client.query({ sql }, { signal })) {
+			const responses = client.query(toRequest(statement), { signal });
+			for await (const response of responses) {
 				for (const row of response.rows) {
 					rows.push(toRow(row));
 				}
 			}
 			return rows;
 		},
-		async *subscribe(sql, key, signal) {
-			const responses = client.subscribe({ sql, key }, { signal });
+		async *subscribe(statement, key, signal) {
+			const request = { ...toRequest(statement), key };
+			const responses = client.subscribe(request, { signal });
 			try {
 				for await (const { inserts, updates, deletes } of responses) {
 					yield {
@@ -60,6 +71,15 @@ export function connectTo(url: string): Connector {
 				}
 			}
 		},
+	};
+}
+
+function toRequest({ sql, params }: Statement) {
+	return {
+		sql,
+		params: params.map((param) =>
+			fromJsonString(ValueSchema, JSON.stringify(param)),
+		),
 	};
 }
 

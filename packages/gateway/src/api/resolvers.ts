@@ -8,6 +8,7 @@ import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import { Operation, type Source } from "../config/types.ts";
 import type { Changes, Connector, Row } from "../connector.ts";
+import type { Arguments } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import {
 	ROOT_TYPES,
@@ -17,8 +18,8 @@ import {
 } from "./schema.ts";
 import { KEY, select, subfields, type Selection } from "./selection.ts";
 
-type QueryResolver = IFieldResolver<unknown, unknown>;
-type SubscriptionResolver = IFieldResolverOptions<unknown, unknown>;
+type QueryResolver = IFieldResolver<unknown, unknown, Arguments>;
+type SubscriptionResolver = IFieldResolverOptions<unknown, unknown, Arguments>;
 
 export function buildResolvers(
 	sources: Source[],
@@ -59,10 +60,11 @@ function rootResolvers(
 
 // Gives a source's rows, as they are now
 function queryResolver(source: Source, connector: Connector): QueryResolver {
-	return async (_parent, _args, _context, info) => {
-		const { sql, toObject } = select(source, info, info.fieldNodes);
-		const rows = await connector.query(sql, info.getAbortSignal());
-		return rows.map(toObject);
+	return async (_parent, args, _context, info) => {
+		const selection = select(source, args, info, info.fieldNodes);
+		const signal = info.getAbortSignal();
+		const rows = await connector.query(selection.statement, signal);
+		return rows.map(selection.toObject);
 	};
 }
 
@@ -72,10 +74,11 @@ function subscriptionResolver(
 	connector: Connector,
 ): SubscriptionResolver {
 	return {
-		async *subscribe(_parent, _args, _context, info) {
-			const selection = select(source, info, dataFields(source, info));
+		async *subscribe(_parent, args, _context, info) {
+			const fields = dataFields(source, info);
+			const selection = select(source, args, info, fields);
 			const signal = info.getAbortSignal();
-			const messages = connector.subscribe(selection.sql, [KEY], signal);
+			const messages = connector.subscribe(selection.statement, [KEY], signal);
 			for await (const changes of messages) {
 				yield toUpdates(changes, selection);
 			}

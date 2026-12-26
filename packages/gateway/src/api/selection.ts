@@ -6,12 +6,13 @@ import {
 	type GraphQLResolveInfo,
 } from "graphql";
 import type { Column, Source } from "../config/types.ts";
-import type { Row } from "../connector.ts";
+import type { Row, Statement } from "../connector.ts";
 import { selectRows } from "../sql.ts";
+import type { Arguments } from "./arguments.ts";
 
 export interface Selection {
-	sql: string;
-	// Turns a row that the SQL gives into an object, by the columns' names
+	statement: Statement;
+	// Turns a row that the statement gives into an object, by the columns' names
 	toObject: (row: Row) => Record<string, unknown>;
 }
 
@@ -21,12 +22,13 @@ export const KEY = 0;
 // The fields are the ones in the request that hold the source's columns
 export function select(
 	source: Source,
+	args: Arguments,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
 ): Selection {
 	const columns = selectedColumns(source, info, fields);
 	return {
-		sql: selectRows(source, columns),
+		statement: selectRows(source, columns, args),
 		toObject: (row) =>
 			Object.fromEntries(columns.map(({ name }, at) => [name, row[at]])),
 	};

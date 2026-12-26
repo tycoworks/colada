@@ -283,6 +283,9 @@ importers:
 
   packages/gateway:
     dependencies:
+      '@bufbuild/protobuf':
+        specifier: ^2.17.0
+        version: 2.17.0
       '@connectrpc/connect':
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)

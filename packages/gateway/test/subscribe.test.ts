@@ -8,6 +8,8 @@ const TABLES = [
 	"create table trades (id int, symbol text, quantity bigint)",
 	"insert into trades values (1, 'AAPL', 100)",
 	"create table quotes (id int, symbol text, price numeric)",
+	"create table positions (id int, quantity int)",
+	"insert into positions values (1, 10), (2, 20), (3, 30)",
 ];
 
 const SCHEMA = `
@@ -24,6 +26,11 @@ sources:
       id: int4
       symbol: text
       price: numeric
+  positions:
+    primary_key: id
+    columns:
+      id: int4
+      quantity: int4
   missing:
     primary_key: id
     columns:
@@ -37,6 +44,9 @@ api:
       id: tradeId
   quotes:
     source: quotes
+    serve: [subscription]
+  positions:
+    source: positions
     serve: [subscription]
   missing:
     source: missing
@@ -122,6 +132,31 @@ await describe("a subscription", options, async () => {
 			quotes: [{ operation: "DELETE", key: 1, data: null }],
 		});
 		await leave();
+	});
+
+	await test("sends a row that moves into the limit, and a delete for the one it replaces", async () => {
+		const { next, leave } = subscribe(`subscription {
+			positions(order_by: [{ quantity: desc }], limit: 1) { operation key data { quantity } }
+		}`);
+		assert.deepEqual(await next(), {
+			positions: [{ operation: "INSERT", key: 3, data: { quantity: 30 } }],
+		});
+
+		await gateway.change("update positions set quantity = 40 where id = 1");
+		assert.deepEqual(await next(), {
+			positions: [
+				{ operation: "INSERT", key: 1, data: { quantity: 40 } },
+				{ operation: "DELETE", key: 3, data: null },
+			],
+		});
+		await leave();
+	});
+
+	await test("ends after its first message when its rows can never change", async () => {
+		const messages = await Array.fromAsync(
+			gateway.subscribe("subscription { positions(limit: 0) { key } }"),
+		);
+		assert.deepEqual(messages, [{ data: { positions: [] } }]);
 	});
 
 	await test("that fails tells the log why, and not the client", async () => {

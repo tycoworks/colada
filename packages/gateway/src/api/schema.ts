@@ -1,6 +1,7 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
 import { columnsOf, servedWith } from "../config/sources.ts";
 import { Operation, type Column, type Source } from "../config/types.ts";
+import { Argument, Direction } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
 // The type that holds each operation's fields
@@ -24,6 +25,7 @@ export const RowOperation = {
 export type RowOperation = (typeof RowOperation)[keyof typeof RowOperation];
 
 const ROW_OPERATION = "row_operation";
+const DIRECTION = "order_by";
 // GraphQL needs at least one query, even when the app has none
 const NO_QUERIES = `type ${ROOT_TYPES[Operation.Query]} { no_queries_available: String }`;
 
@@ -37,6 +39,12 @@ export function generateSchema(sources: Source[]): string {
 
 		# What happened to a row
 		enum ${ROW_OPERATION} { ${Object.values(RowOperation).join(" ")} }
+
+		# Which way a column sorts, and where its nulls go
+		enum ${DIRECTION} { ${Object.values(Direction).join(" ")} }
+
+		# The columns each source can sort by
+		${orderTypes(sources)}
 
 		# A row of each source
 		${rowTypes(sources)}
@@ -72,6 +80,21 @@ function rowTypes(sources: Source[]): string {
 			}`,
 		),
 	);
+}
+
+function orderTypes(sources: Source[]): string {
+	return lines(
+		sources.map(({ name, columns }) => {
+			const fields = [...columns.keys()].map(
+				(column) => `${column}: ${DIRECTION}`,
+			);
+			return `input ${orderTypeName(name)} { ${lines(fields)} }`;
+		}),
+	);
+}
+
+function orderTypeName(source: string): string {
+	return `${source}_order_by`;
 }
 
 // Any column can be null but the key
@@ -112,11 +135,19 @@ function rootType(
 	typeOf: (source: string) => string,
 ): string {
 	const fields = servedWith(operation, sources).map(
-		({ name }) => `${name}: [${typeOf(name)}!]!`,
+		({ name }) => `${name}(${argumentsOf(name)}): [${typeOf(name)}!]!`,
 	);
 	return fields.length > 0
 		? `type ${ROOT_TYPES[operation]} { ${lines(fields)} }`
 		: "";
+}
+
+function argumentsOf(source: string): string {
+	return lines([
+		`${Argument.OrderBy}: [${orderTypeName(source)}!]`,
+		`${Argument.Limit}: Int`,
+		`${Argument.Offset}: Int`,
+	]);
 }
 
 function lines(texts: string[]): string {

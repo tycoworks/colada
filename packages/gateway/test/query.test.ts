@@ -19,6 +19,9 @@ const TABLES = [
 		'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '2026-01-01 09:30:00.5', '2026-01-01 07:30:00+00',
 		'2026-01-02', '09:30:00', '1 day 02:03:04', '{"side": "buy"}', '\\x0102'
 	)`,
+	"create table orders (id int, symbol text, quantity int)",
+	`insert into orders values
+		(1, 'MSFT', 20), (2, 'AAPL', null), (3, 'AAPL', 10), (4, 'GOOG', 30)`,
 	`create view many as select generate_series(1, 200000) as id`,
 	`create view not_numbers as
 		select 1 as id, 'NaN'::numeric as "numeric", '-Infinity'::float8 as float8, 'NaN'::float4 as float4`,
@@ -56,6 +59,12 @@ sources:
       interval: interval
       jsonb: jsonb
       bytea: bytea
+  orders:
+    primary_key: id
+    columns:
+      id: int4
+      symbol: text
+      quantity: int4
   many:
     primary_key: id
     columns:
@@ -88,6 +97,11 @@ api:
   every_type:
     source: every_type
     serve: [query]
+  orders:
+    source: orders
+    serve: [query]
+    columns:
+      quantity: shares
   many:
     source: many
     serve: [query]
@@ -207,6 +221,58 @@ await describe("a query", options, async () => {
 				errors: [{ path: ["not_numbers", 0, "float4"] }],
 			},
 		);
+	});
+
+	await test("sorts rows each way, with nulls first or last", async () => {
+		const request = `{
+			asc: orders(order_by: [{ shares: asc }]) { id }
+			asc_nulls_first: orders(order_by: [{ shares: asc_nulls_first }]) { id }
+			asc_nulls_last: orders(order_by: [{ shares: asc_nulls_last }]) { id }
+			desc: orders(order_by: [{ shares: desc }]) { id }
+			desc_nulls_first: orders(order_by: [{ shares: desc_nulls_first }]) { id }
+			desc_nulls_last: orders(order_by: [{ shares: desc_nulls_last }]) { id }
+		}`;
+		assert.deepEqual(await query(request), {
+			data: {
+				asc: [{ id: 3 }, { id: 1 }, { id: 4 }, { id: 2 }],
+				asc_nulls_first: [{ id: 2 }, { id: 3 }, { id: 1 }, { id: 4 }],
+				asc_nulls_last: [{ id: 3 }, { id: 1 }, { id: 4 }, { id: 2 }],
+				desc: [{ id: 2 }, { id: 4 }, { id: 1 }, { id: 3 }],
+				desc_nulls_first: [{ id: 2 }, { id: 4 }, { id: 1 }, { id: 3 }],
+				desc_nulls_last: [{ id: 4 }, { id: 1 }, { id: 3 }, { id: 2 }],
+			},
+		});
+	});
+
+	await test("sorts by several columns in turn, then skips rows and stops at a limit", async () => {
+		const request = `{
+			sorted: orders(order_by: [{ symbol: asc }, { id: desc }]) { symbol id }
+			page: orders(order_by: [{ symbol: asc }, { id: desc }], limit: 2, offset: 1) { id }
+			none: orders(limit: 0) { id }
+			nulls: orders(order_by: [{ symbol: null }, { id: asc }], limit: null, offset: null) { id }
+		}`;
+		assert.deepEqual(await query(request), {
+			data: {
+				sorted: [
+					{ symbol: "AAPL", id: 3 },
+					{ symbol: "AAPL", id: 2 },
+					{ symbol: "GOOG", id: 4 },
+					{ symbol: "MSFT", id: 1 },
+				],
+				page: [{ id: 2 }, { id: 4 }],
+				none: [],
+				nulls: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+			},
+		});
+	});
+
+	await test("refuses a negative limit or offset, and tells the client", async () => {
+		for (const argument of ["limit", "offset"]) {
+			assert.partialDeepStrictEqual(
+				await query(`{ orders(${argument}: -1) { id } }`),
+				{ errors: [{ message: `'${argument}' can't be negative` }] },
+			);
+		}
 	});
 
 	await test("can give a lot of rows", async () => {
