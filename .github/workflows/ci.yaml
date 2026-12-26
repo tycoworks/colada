@@ -2,6 +2,17 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
+    # The connector's tests only read, so an empty Materialize is all they need
+    services:
+      materialize:
+        image: materialize/materialized:v26.49.0
+        ports:
+          - 6875:6875
+        options: >-
+          --health-cmd "psql -h localhost -p 6875 -U materialize materialize -c 'SELECT 1'"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,6 +32,12 @@ jobs:
             run: pnpm typecheck
           - name: Test
             run: pnpm test
+            env:
+              DATABASE_HOST: 127.0.0.1
+              DATABASE_NAME: materialize
+              DATABASE_PASSWORD: ""
+              DATABASE_PORT: 6875
+              DATABASE_USER: materialize
 
   engines_check:
     name: Engines Check
