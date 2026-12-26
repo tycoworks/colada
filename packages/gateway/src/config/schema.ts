@@ -1,0 +1,62 @@
+// Reads schema.yaml, and checks its shape. sources.ts checks that its names match up.
+import { readFileSync } from "node:fs";
+import { parseDocument } from "yaml";
+import { z } from "zod";
+import { Operation } from "./types.ts";
+
+const Name = z.string().min(1);
+
+// What schema.yaml can hold. A key it doesn't know is a mistake, such as a misspelled one.
+const Schema = z.strictObject({
+	enums: optionalMapping(z.array(z.string()).min(1)),
+	// The tables and views the app can read
+	sources: mapping(
+		z.strictObject({
+			primary_key: Name,
+			// Each column's type, which is a Postgres type or one of the enums
+			columns: mapping(Name),
+			// The source each column references
+			foreign_keys: optionalMapping(Name),
+		}),
+	),
+	// The names callers use
+	api: mapping(
+		z.strictObject({
+			source: Name,
+			serve: z.array(z.enum(Operation)).min(1),
+			// Each renamed column's new name
+			columns: optionalMapping(Name),
+		}),
+	).refine((names) => names.size > 0, "Expected at least one name"),
+});
+export type Schema = z.infer<typeof Schema>;
+
+// Throws with every problem in the file's shape
+export function readSchema(path: string): Schema {
+	const { data, error } = Schema.safeParse(readYaml(path));
+	if (error) {
+		throw new Error(`${path} isn't valid\n${z.prettifyError(error)}`);
+	}
+	return data;
+}
+
+function readYaml(path: string): unknown {
+	const document = parseDocument(readFileSync(path, "utf8"));
+	if (document.errors.length > 0) {
+		const problems = document.errors.map(({ message }) => message);
+		throw new Error(`${path} isn't YAML\n${problems.join("\n")}`);
+	}
+	return document.toJS();
+}
+
+// A mapping from names, such as a view's columns
+function mapping<T extends z.ZodType>(value: T) {
+	return z
+		.record(z.string(), value)
+		.transform((entries) => new Map(Object.entries(entries)));
+}
+
+// YAML reads a key with nothing after it as null
+function optionalMapping<T extends z.ZodType>(value: T) {
+	return z.preprocess((entries) => entries ?? {}, mapping(value));
+}

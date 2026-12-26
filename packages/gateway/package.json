@@ -1,0 +1,16 @@
+{
+	"name": "@tycoworks/colada-gateway",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Serves an app's views to clients as GraphQL.",
+	"license": "MIT OR Apache-2.0",
+	"type": "module",
+	"scripts": {
+		"test": "node --test \"test/**/*.test.ts\"",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"yaml": "^2.9.1",
+		"zod": "^4.6.7"
+	}
+}
