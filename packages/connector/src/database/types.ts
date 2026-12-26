@@ -46,7 +46,7 @@ export interface Batch {
 	deletes: Row[];
 }
 
-// The database refused a statement. The message is the database's reason.
+// A statement, or a subscription's key, that can't be used. The message says why.
 export class InvalidStatementError extends Error {}
 
 // The database couldn't be reached, or went away. The cause says how.

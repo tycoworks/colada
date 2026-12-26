@@ -2,12 +2,12 @@
 import type { JsonValue } from "@bufbuild/protobuf";
 import pg from "pg";
 
-type Parser = (text: string) => JsonValue;
+export type Parser = (text: string) => JsonValue;
 
 const { builtins } = pg.types;
 
 // How Postgres writes true
-const TRUE = "t";
+export const TRUE = "t";
 
 const PARSERS = new Map<number, Parser>([
 	[builtins.BOOL, (text) => text === TRUE],
