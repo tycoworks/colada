@@ -32,6 +32,8 @@ jobs:
             run: pnpm lint
           - name: Lint Proto
             run: pnpm lint:proto
+          - name: Lint Unused
+            run: pnpm lint:unused
           - name: Type Check
             run: pnpm typecheck
           - name: Test

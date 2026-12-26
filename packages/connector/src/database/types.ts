@@ -20,7 +20,7 @@ export interface Statement {
 }
 
 // What the SQL selects, in its order
-export interface Column {
+interface Column {
 	name: string;
 	// The database's name for its type, or its number if there's no name for it here
 	type: string;

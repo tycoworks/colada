@@ -40,6 +40,7 @@ Each should be shown in VS Code, and can be run manually on the command-line:
 
 - `pnpm lint` ([ESLint](https://eslint.org) with [typescript-eslint](https://typescript-eslint.io)): Lints source files, including JavaScript, Markdown, and TypeScript
 - `pnpm lint:proto` ([Buf](https://buf.build/docs/lint)): Lints the contract in `packages/protocol/`
+- `pnpm lint:unused` ([knip](https://knip.dev)): Finds exports, files, and dependencies that nothing uses
 
 Read the individual documentation for each linter to understand how it can be configured and used best.
 
