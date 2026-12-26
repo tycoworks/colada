@@ -24,6 +24,10 @@ jobs:
             run: node packages/colada/dist/index.mjs
           - name: Connector Image
             run: docker build packages/connector
+          - name: Worker Image
+            run: |
+              pnpm --filter hello exec colada build app.ts build/image --name hello
+              docker build examples/hello/build/image
           - name: Format Check
             run: pnpm format --list-different
           - name: Lint

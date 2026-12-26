@@ -10,7 +10,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [x] Materialize in CI, so the connector's tests run there.
 - [x] The database, defined once in `app.ts` and passed down through the chart to the connector, which gets a Dockerfile.
 - [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
-- [ ] CI builds every image, and checks the chart that `colada build` writes.
+- [x] CI builds every image, and checks the chart that `colada build` writes.
 - [ ] The gateway, with `schema.yaml`, GraphQL, renamed columns, relationships, and nested rows.
 - [ ] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] Health checks for the connector and the gateway.
