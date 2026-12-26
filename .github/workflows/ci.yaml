@@ -22,6 +22,8 @@ jobs:
       - parallel:
           - name: Build
             run: node packages/colada/dist/index.mjs
+          - name: Connector Image
+            run: docker build packages/connector
           - name: Format Check
             run: pnpm format --list-different
           - name: Lint
