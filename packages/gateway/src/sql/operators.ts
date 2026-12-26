@@ -1,4 +1,5 @@
 // The ways a filter can compare a column. Each one is in a table here, for the schema and for the SQL.
+import { PostgresType } from "@tycoworks/colada-service";
 import {
 	eq,
 	gt,
@@ -19,7 +20,7 @@ import {
 } from "drizzle-orm";
 import { GraphQLBoolean } from "graphql";
 import assert from "node:assert/strict";
-import { PostgresType, type Column } from "../config/types.ts";
+import type { Column } from "../config/types.ts";
 import { identifier, rank } from "./columns.ts";
 
 interface Operator {

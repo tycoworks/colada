@@ -322,12 +322,6 @@ importers:
       graphql:
         specifier: ^17.1.0
         version: 17.1.0
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@types/pg':
         specifier: ^8.23.1
@@ -341,6 +335,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/protocol:
     dependencies:
@@ -360,6 +357,12 @@ importers:
       pino:
         specifier: ^10.4.0
         version: 10.4.0
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/worker:
     dependencies:

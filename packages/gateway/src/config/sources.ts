@@ -1,26 +1,20 @@
 // Turns schema.yaml into the sources callers read
-import { assertEnumValueName, assertName } from "graphql";
-import { readSchema, type Schema } from "./schema.ts";
 import {
-	PostgresType,
-	type Column,
+	lookup,
+	readSchema,
+	readViews,
+	type Column as ViewColumn,
 	type Enum,
 	type Operation,
-	type Relationship,
-	type Source,
-} from "./types.ts";
-
-// A table or view, before api names it. Its columns still have the view's own names.
-interface View {
-	name: string;
-	key: Column;
-	columns: Map<string, Column>;
-}
+	type Schema,
+	type View,
+} from "@tycoworks/colada-service";
+import { assertEnumValueName, assertName } from "graphql";
+import type { Column, Relationship, Source } from "./types.ts";
 
 // Throws if the file has a mistake
 export function loadSources(path: string): Source[] {
 	const schema = readSchema(path);
-	checkForeignKeys(schema);
 	const views = readViews(schema);
 	const sources = nameSources(schema, views);
 	checkNames(sources);
@@ -40,60 +34,6 @@ export function columnsOf(sources: Source[]): Column[] {
 // By the name callers use, which GraphQL has checked
 export function columnOf({ name, columns }: Source, column: string): Column {
 	return lookup(columns, column, `'${name}' has no column '${column}'`);
-}
-
-function checkForeignKeys({ sources: views }: Schema): void {
-	for (const [view, { columns, foreign_keys }] of views) {
-		const use = `Source '${view}' has a foreign key`;
-		for (const [column, referenced] of foreign_keys) {
-			lookup(columns, column, `${use} on unknown column '${column}'`);
-			lookup(views, referenced, `${use} to unknown source '${referenced}'`);
-		}
-	}
-}
-
-// Every view in the file. One that api doesn't name is read too, to check it.
-function readViews({ sources, enums }: Schema): Map<string, View> {
-	const views = new Map<string, View>();
-	for (const [name, { primary_key, columns: types }] of sources) {
-		const columns = readColumns(name, types, enums);
-		const key = lookup(
-			columns,
-			primary_key,
-			`Source '${name}' has unknown column '${primary_key}' as its primary key`,
-		);
-		views.set(name, { name, key, columns });
-	}
-	return views;
-}
-
-function readColumns(
-	view: string,
-	types: Map<string, string>,
-	enums: Map<string, string[]>,
-): Map<string, Column> {
-	const columns = new Map<string, Column>();
-	for (const [name, typeName] of types) {
-		const values = enums.get(typeName);
-		columns.set(name, {
-			name,
-			from: name,
-			type: values ? PostgresType.Text : readType(typeName, name, view),
-			enum: values && { name: typeName, values },
-		});
-	}
-	return columns;
-}
-
-function readType(name: string, column: string, view: string): PostgresType {
-	const types = Object.values(PostgresType);
-	const type = types.find((type) => type === name);
-	if (type === undefined) {
-		throw new Error(
-			`Column '${column}' of source '${view}' has unknown type '${name}'. It can be one of the file's enums, or ${types.join(", ")}`,
-		);
-	}
-	return type;
 }
 
 // Every name in api, as a source that reads its view
@@ -152,8 +92,9 @@ function renameColumns(
 	return columns;
 }
 
-function rename(column: Column, newNames: Map<string, string>): Column {
-	return { ...column, name: newNames.get(column.from) ?? column.name };
+function rename(column: ViewColumn, newNames: Map<string, string>): Column {
+	const from = column.name;
+	return { ...column, name: newNames.get(from) ?? from, from };
 }
 
 // GraphQL allows fewer names than Postgres does, so this checks every one that callers use
@@ -238,12 +179,4 @@ function addRelationship(source: Source, relationship: Relationship): void {
 		);
 	}
 	source.relationships.set(name, relationship);
-}
-
-function lookup<T>(entries: Map<string, T>, name: string, problem: string): T {
-	const entry = entries.get(name);
-	if (entry === undefined) {
-		throw new Error(problem);
-	}
-	return entry;
 }

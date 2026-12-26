@@ -1,4 +1,5 @@
 // The GraphQL type for each Postgres type
+import { PostgresType } from "@tycoworks/colada-service";
 import {
 	GraphQLBoolean,
 	GraphQLFloat,
@@ -8,7 +9,7 @@ import {
 	isSpecifiedScalarType,
 } from "graphql";
 import { columnsOf } from "../config/sources.ts";
-import { PostgresType, type Source } from "../config/types.ts";
+import type { Source } from "../config/types.ts";
 
 // GraphQL's own types where they fit, and a type of the same meaning as Postgres's for the rest
 export const SCALARS: Record<PostgresType, GraphQLScalarType> = {

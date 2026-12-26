@@ -1,8 +1,14 @@
-// Reads schema.yaml, and checks its shape. sources.ts checks that its names match up.
+// Reads schema.yaml, and checks its shape. views.ts checks that the names in its sources match up.
 import { readFileSync } from "node:fs";
 import { parseDocument } from "yaml";
 import { z } from "zod";
-import { Operation } from "./types.ts";
+
+// How callers can read a view
+export const Operation = {
+	Query: "query",
+	Subscription: "subscription",
+} as const;
+export type Operation = (typeof Operation)[keyof typeof Operation];
 
 const Name = z.string().min(1);
 
