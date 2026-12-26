@@ -45,9 +45,15 @@ function scalar(name: string) {
 }
 
 // The connector gives int8 and numeric as text, which keeps every digit. Clients get a number, which keeps
-// about 15.
+// about 15. NaN and infinity stay as text, since JSON has no number for them.
 function numberFromText(name: string) {
-	return new GraphQLScalarType({ name, coerceOutputValue: Number });
+	return new GraphQLScalarType({
+		name,
+		coerceOutputValue: (text) => {
+			const value = Number(text);
+			return Number.isFinite(value) ? value : text;
+		},
+	});
 }
 
 // Postgres fills a bpchar out to its length with spaces, which mean nothing

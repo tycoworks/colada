@@ -35,6 +35,9 @@ const TABLES = [
 		'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '2026-01-01 09:30:00.5', '2026-01-01 07:30:00+00',
 		'2026-01-02', '09:30:00', '1 day 02:03:04', '{"side": "buy"}', '\\x0102'
 	)`,
+	`create view many as select generate_series(1, 200000) as id`,
+	`create view not_numbers as
+		select 1 as id, 'NaN'::numeric as "numeric", '-Infinity'::float8 as float8, 'NaN'::float4 as float4`,
 ];
 
 const SCHEMA = `
@@ -69,6 +72,17 @@ sources:
       interval: interval
       jsonb: jsonb
       bytea: bytea
+  many:
+    primary_key: id
+    columns:
+      id: int4
+  not_numbers:
+    primary_key: id
+    columns:
+      id: int4
+      numeric: numeric
+      float8: float8
+      float4: float4
   missing:
     primary_key: id
     columns:
@@ -89,6 +103,12 @@ api:
       position.id: positionId
   every_type:
     source: every_type
+    serve: [query]
+  many:
+    source: many
+    serve: [query]
+  not_numbers:
+    source: not_numbers
     serve: [query]
   missing:
     source: missing
@@ -228,6 +248,23 @@ await describe("a query", options, async () => {
 				},
 			]),
 		});
+	});
+
+	await test("gives NaN and infinity as text, which GraphQL's Float can't hold", async () => {
+		assert.partialDeepStrictEqual(
+			await query("{ not_numbers { numeric float8 float4 } }"),
+			{
+				data: {
+					not_numbers: [{ numeric: "NaN", float8: "-Infinity", float4: null }],
+				},
+				errors: [{ path: ["not_numbers", 0, "float4"] }],
+			},
+		);
+	});
+
+	await test("can give a lot of rows", async () => {
+		const { many } = await rowsOf("{ many { id } }");
+		assert.equal(many.size, 200_000);
 	});
 
 	await test("that fails tells the log why, and not the client", async () => {

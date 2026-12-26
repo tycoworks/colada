@@ -21,7 +21,9 @@ export function connectTo(url: string): Connector {
 		async query(sql, signal) {
 			const rows: Row[] = [];
 			for await (const response of client.query({ sql }, { signal })) {
-				rows.push(...response.rows.map(toRow));
+				for (const row of response.rows) {
+					rows.push(toRow(row));
+				}
 			}
 			return rows;
 		},
