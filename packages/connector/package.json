@@ -17,6 +17,7 @@
 		"@connectrpc/connect-node": "^2.4.2",
 		"@tycoworks/colada-protocol": "workspace:*",
 		"@tycoworks/colada-common": "workspace:*",
+		"drizzle-orm": "^0.45.4",
 		"pg": "^8.23.1"
 	},
 	"devDependencies": {

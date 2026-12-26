@@ -16,7 +16,7 @@ export interface Database {
 // A SELECT, which names its parameters $1, $2, and so on
 export interface Statement {
 	sql: string;
-	params: JsonValue[];
+	params: unknown[];
 }
 
 // What the SQL selects, in its order
@@ -45,6 +45,9 @@ export interface Batch {
 	// Rows as they were
 	deletes: Row[];
 }
+
+// A request that can't be answered as it is. The message says why, for the caller to fix it.
+export class InvalidRequestError extends Error {}
 
 // A statement, or a subscription's key, that can't be used. The message says why.
 export class InvalidStatementError extends Error {}

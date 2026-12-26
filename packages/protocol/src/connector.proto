@@ -4,17 +4,40 @@ package colada.connector.v1alpha1;
 
 import "google/protobuf/struct.proto";
 
-// Runs a caller's SQL. A query sends the rows it selects, then ends. A subscription sends them, then
+// Reads the app's database. A query sends the rows it selects, then ends. A subscription sends them, then
 // every change.
 service ConnectorService {
   rpc Query(QueryRequest) returns (stream QueryResponse);
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
 }
 
+// Names a view, or holds SQL until the gateway stops sending it
 message QueryRequest {
   // A SELECT, which names its parameters $1, $2, and so on
   string sql = 1;
   repeated google.protobuf.Value params = 2;
+  // The view to read, from the app's schema.yaml
+  string from = 3;
+  Selection selection = 4;
+}
+
+// Which of a view's columns and rows a caller wants, in what order, and which slice of them
+message Selection {
+  // At least one
+  repeated string columns = 1;
+  // What a row has to match, as comparisons on its columns, such as { quantity: { _gt: 0 } }. They can be
+  // combined with _and, _or, and _not.
+  google.protobuf.Struct where = 2;
+  // The columns to sort by, in turn
+  repeated OrderBy order_by = 3;
+  optional int32 limit = 4;
+  optional int32 offset = 5;
+}
+
+message OrderBy {
+  string column = 1;
+  // asc or desc, or either one with _nulls_first or _nulls_last after it
+  string direction = 2;
 }
 
 message SubscribeRequest {
@@ -32,7 +55,7 @@ message Column {
 }
 
 message QueryResponse {
-  // What the SQL selects, in its order. Only the first message has them.
+  // What was selected, in its order. Only the first message has them.
   repeated Column columns = 1;
   // Each row is a JSON list of its values, in the columns' order, such as ["AAPL", 600, "192.09"]
   repeated string rows = 2;

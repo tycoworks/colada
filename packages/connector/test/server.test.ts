@@ -166,3 +166,17 @@ await test(
 		stop();
 	},
 );
+
+await test(
+	"a view that schema.yaml doesn't list is refused",
+	TIMEOUT,
+	async () => {
+		const { client, stop } = await start(dummy);
+		const query = client.query({ from: "secrets" });
+		await assert.rejects(Array.fromAsync(query), {
+			code: Code.InvalidArgument,
+			rawMessage: "schema.yaml has no source 'secrets'",
+		});
+		stop();
+	},
+);

@@ -21,6 +21,6 @@ const database = materialize({
 	maxSubscriptions: envInteger("DATABASE_MAX_SUBSCRIPTIONS"),
 	connectionTimeoutMs: envInteger("DATABASE_CONNECTION_TIMEOUT_MS"),
 });
-const stop = await serve(port, database);
+const stop = await serve(port, views, database);
 log.info({ port, views: [...views.keys()] }, "Listening");
 stopOnSigterm(stop);

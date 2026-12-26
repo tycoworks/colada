@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { SCHEMA_PATH } from "./connector.ts";
 
 const SQL = "select $1::text";
 const PARAM = "private";
@@ -21,7 +22,7 @@ await test(
 			env: {
 				...process.env,
 				CONNECTOR_PORT: String(port),
-				SCHEMA_PATH: "test/schema.yaml",
+				SCHEMA_PATH,
 				DATABASE_HOST: "127.0.0.1",
 				DATABASE_PORT: "1",
 				DATABASE_USER: "materialize",

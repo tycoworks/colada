@@ -1,10 +1,58 @@
 # The views that the connector's tests read
+enums:
+  position_status: [Open, Closed]
+
 sources:
   positions:
     primary_key: id
     columns:
       id: int4
       symbol: text
+      quantity: int4
+      price: float8
+      status: position_status
+      details: jsonb
+  every_type:
+    primary_key: int4
+    columns:
+      int2: int2
+      int4: int4
+      int8: int8
+      float4: float4
+      float8: float8
+      numeric: numeric
+      not_a_number: numeric
+      bool: bool
+      text: text
+      uuid: uuid
+      timestamp: timestamp
+      timestamptz: timestamptz
+      date: date
+      time: time
+      interval: interval
+      jsonb: jsonb
+      bytea: bytea
+  numbers:
+    primary_key: n
+    columns:
+      n: int4
+  repeated:
+    primary_key: id
+    columns:
+      id: int4
+      n: int4
+  slow:
+    primary_key: id
+    columns:
+      id: int8
+  idle:
+    primary_key: id
+    columns:
+      id: int4
+  missing:
+    primary_key: id
+    columns:
+      id: int4
 
 api:
   positions:
