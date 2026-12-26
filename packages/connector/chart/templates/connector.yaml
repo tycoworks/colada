@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: connector
-          image: {{ required "Set connector.image, the connector's image" .Values.connector.image }}
+          image: {{ required "Set image, the connector's image" .Values.image }}
           ports:
             - name: grpc
               containerPort: {{ $port }}

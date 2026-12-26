@@ -1,0 +1,4 @@
+apiVersion: v2
+name: connector
+description: Runs queries and subscriptions on the app's database, for the app's own services
+version: 0.1.0

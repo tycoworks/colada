@@ -1,0 +1,7 @@
+# The worker's image, built from the Dockerfile that colada build writes
+image: ""
+# The port Restate calls the worker on, as the app names it
+port: 0
+restate:
+  # The RestateCluster the worker registers with
+  cluster: ""

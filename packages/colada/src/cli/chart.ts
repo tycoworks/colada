@@ -1,39 +1,70 @@
-// The app's Helm chart, which starts empty and gets one service at a time
-import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+// The app's Helm chart, which holds the chart of each service the app needs, and passes it its settings
+import { cp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { copyTemplate } from "./template.ts";
+import { stringify } from "yaml";
 
+// The services' own charts, which colada's build copies here from their packages
+const SERVICES = new URL("../charts/", import.meta.url);
 const CHART = "chart";
 // The names Helm looks for in a chart
 const ABOUT = "Chart.yaml";
 const VALUES = "values.yaml";
-const TEMPLATES = "templates";
-// The chart's version, which changes when the chart's own files do
-const CHART_VERSION = "0.1.0";
+const CHARTS = "charts";
+// Quotes all text, since Helm would read some of it as something else, such as 1_000 as a number
+const QUOTED = {
+	defaultStringType: "QUOTE_DOUBLE",
+	defaultKeyType: "PLAIN",
+} as const;
+// The chart's version, which changes when what's written here does
+const VERSION = "0.1.0";
 
-// Starts the chart, and returns its folder. The last build's chart goes first, so a service the app no longer
-// needs goes with it.
-export async function startChart(dir: string, name: string): Promise<string> {
+// The services that have a chart, each named after it
+export const ServiceName = {
+	Worker: "worker",
+	Connector: "connector",
+} as const;
+export type ServiceName = (typeof ServiceName)[keyof typeof ServiceName];
+
+export interface Service {
+	name: ServiceName;
+	settings: object;
+}
+
+// The last build's chart goes first, so a service the app no longer needs goes with it
+export async function writeChart(
+	dir: string,
+	name: string,
+	services: Service[],
+): Promise<void> {
 	const chart = join(dir, CHART);
 	await rm(chart, { recursive: true, force: true });
-	await mkdir(join(chart, TEMPLATES), { recursive: true });
-	await writeFile(join(chart, ABOUT), about(name));
-	return chart;
+	for (const service of services) {
+		await copyChart(service, join(chart, CHARTS));
+	}
+	await writeFile(join(chart, ABOUT), stringify(about(name, services), QUOTED));
+	await writeFile(join(chart, VALUES), stringify(values(services), QUOTED));
 }
 
-// Adds a service: the file that runs it on Kubernetes, and the values that file reads
-export async function addService(
-	chart: string,
-	file: string,
-	values: string,
-): Promise<void> {
-	await copyTemplate(file, join(chart, TEMPLATES));
-	await appendFile(join(chart, VALUES), values);
+async function copyChart({ name }: Service, charts: string): Promise<void> {
+	await cp(new URL(name, SERVICES), join(charts, name), { recursive: true });
 }
 
-function about(name: string): string {
-	return `apiVersion: v2
-name: ${name}
-version: ${CHART_VERSION}
-`;
+function about(name: string, services: Service[]): object {
+	return {
+		apiVersion: "v2",
+		name,
+		version: VERSION,
+		// Helm wants each chart inside this one listed. Its version is whichever was copied in.
+		dependencies: services.map((service) => ({
+			name: service.name,
+			version: "*",
+		})),
+	};
+}
+
+// Helm gives each service's chart the values under its name
+function values(services: Service[]): object {
+	return Object.fromEntries(
+		services.map(({ name, settings }) => [name, settings]),
+	);
 }

@@ -1,10 +1,10 @@
-// The worker, which runs the app's mutations: the files for its image, and its place in the chart
-import { mkdir, writeFile } from "node:fs/promises";
+// The files for the worker's image, which is the app's own since it holds the app's code
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { build as bundle } from "rolldown";
-import { addService } from "./chart.ts";
-import { copyTemplate } from "./template.ts";
 
+// The worker's Dockerfile, which colada's build copies here from the worker's package
+const DOCKERFILE = new URL("../Dockerfile", import.meta.url);
 const MAIN = "main.ts";
 // The Dockerfile copies the bundle by this name
 const BUNDLE = "main.mjs";
@@ -22,11 +22,7 @@ export async function bundleWorker(
 		platform: "node",
 		output: { file: join(dir, BUNDLE), format: "esm" },
 	});
-	await copyTemplate("Dockerfile", dir);
-}
-
-export async function addWorker(chart: string, port: number): Promise<void> {
-	await addService(chart, "worker.yaml", values(port));
+	await copyFile(DOCKERFILE, join(dir, "Dockerfile"));
 }
 
 // Starts the worker on the app, under its name
@@ -43,15 +39,4 @@ await start(${JSON.stringify(name)}, app);
 function importPath(app: string, dir: string): string {
 	const path = relative(dir, app).split(sep).join("/");
 	return path.startsWith("../") ? path : `./${path}`;
-}
-
-function values(port: number): string {
-	return `# The worker's image, built from the Dockerfile beside this chart
-image: ""
-# The port Restate calls the worker on
-port: ${port}
-restate:
-  # The RestateCluster the worker registers with
-  cluster: ""
-`;
 }

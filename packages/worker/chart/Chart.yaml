@@ -1,0 +1,4 @@
+apiVersion: v2
+name: worker
+description: Runs the app's mutations on Restate
+version: 0.1.0

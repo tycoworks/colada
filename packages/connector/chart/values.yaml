@@ -1,0 +1,4 @@
+# The connector's image
+image: ""
+# The database it reads, as the app names it
+database: {}

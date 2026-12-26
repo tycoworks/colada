@@ -2,4 +2,4 @@
 dist
 /pnpm-lock.yaml
 # Helm templates, which are Go templates rather than YAML
-/packages/colada/template/*.yaml
+/packages/*/chart/templates

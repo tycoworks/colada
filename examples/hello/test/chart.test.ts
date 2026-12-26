@@ -10,10 +10,15 @@ import { parseAllDocuments } from "yaml";
 const APP = "app.ts";
 // Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
+const TEXT = "build/text";
 const CHANGED = "build/changed";
 const WRONG = "build/wrong";
 
 const CONNECTOR = "../../packages/connector/dist/main.mjs";
+const SERVICE_CHARTS = [
+	"../../packages/worker/chart",
+	"../../packages/connector/chart",
+];
 
 function build(app: string, dir: string) {
 	execFileSync(
@@ -40,12 +45,12 @@ export default { ...app, database: ${database} };
 function manifests(dir: string, ...options: string[]): unknown[] {
 	const chart = join(dir, "chart");
 	const values = [
-		"--set=image=worker:1",
-		"--set=restate.cluster=restate",
+		"--set=worker.image=worker:1",
+		"--set=worker.restate.cluster=restate",
 		"--set=connector.image=connector:1",
 		...options,
 	];
-	execFileSync("helm", ["lint", "--strict", chart, ...values]);
+	execFileSync("helm", ["lint", chart, ...values]);
 	const yaml = execFileSync("helm", ["template", "hello", chart, ...values]);
 	return parseAllDocuments(yaml.toString()).map((document) => {
 		const manifest: unknown = document.toJS();
@@ -89,6 +94,10 @@ function connector(settings: typeof SETTINGS) {
 	};
 }
 
+await test("each service's chart stands on its own", () => {
+	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
+});
+
 await test("the chart runs a connector on the database the app names", () => {
 	build(APP, HELLO);
 	assert.partialDeepStrictEqual(manifests(HELLO), [
@@ -105,7 +114,10 @@ await test("the chart runs a connector on the database the app names", () => {
 await test("a deploy can change the app's settings", () => {
 	const changes = { host: "materialize.example.com", maxSubscriptions: 1e6 };
 	assert.partialDeepStrictEqual(
-		manifests(HELLO, `--set-json=database=${JSON.stringify(changes)}`),
+		manifests(
+			HELLO,
+			`--set-json=connector.database=${JSON.stringify(changes)}`,
+		),
 		[
 			connector({
 				...SETTINGS,
@@ -130,6 +142,14 @@ await test(
 		running.kill();
 	},
 );
+
+await test("a setting that looks like a number stays text", () => {
+	const user = "1_000";
+	build(changedApp(TEXT, `{ ...app.database, user: "${user}" }`), TEXT);
+	assert.partialDeepStrictEqual(manifests(TEXT), [
+		connector({ ...SETTINGS, DATABASE_USER: user }),
+	]);
+});
 
 await test("an app that drops its database loses its connector", () => {
 	build(APP, CHANGED);
