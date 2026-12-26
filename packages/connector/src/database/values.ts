@@ -21,15 +21,15 @@ const PARSERS = new Map<number, Parser>([
 	[builtins.JSONB, JSON.parse],
 ]);
 
-// Every other type stays as its text. INT8 and NUMERIC do, since a JavaScript number would round them after
+const TYPE_NAMES = new Map<number, string>(
+	Object.entries(builtins).map(([name, type]) => [type, name.toLowerCase()]),
+);
+
+// A type with no parser stays as its text. INT8 and NUMERIC do, since a JavaScript number would round them after
 // about 15 digits.
 export function parserOf(type: number): Parser {
 	return PARSERS.get(type) ?? ((text) => text);
 }
-
-const TYPE_NAMES = new Map<number, string>(
-	Object.entries(builtins).map(([name, type]) => [type, name.toLowerCase()]),
-);
 
 // The database's name for a type. node-postgres knows most of them, but not an array's, so the rest are
 // given by number.

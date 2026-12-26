@@ -26,7 +26,8 @@ await test(
 				DATABASE_USER: "materialize",
 				DATABASE_PASSWORD: "",
 				DATABASE_NAME: "materialize",
-				DATABASE_MAX_CONNECTIONS: "1",
+				DATABASE_MAX_QUERIES: "1",
+				DATABASE_MAX_SUBSCRIPTIONS: "1",
 				DATABASE_CONNECTION_TIMEOUT_MS: "1000",
 			},
 		});

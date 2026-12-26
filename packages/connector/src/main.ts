@@ -9,7 +9,8 @@ const database = materialize({
 	user: env("DATABASE_USER"),
 	password: env("DATABASE_PASSWORD"),
 	name: env("DATABASE_NAME"),
-	maxConnections: envInteger("DATABASE_MAX_CONNECTIONS"),
+	maxQueries: envInteger("DATABASE_MAX_QUERIES"),
+	maxSubscriptions: envInteger("DATABASE_MAX_SUBSCRIPTIONS"),
 	connectionTimeoutMs: envInteger("DATABASE_CONNECTION_TIMEOUT_MS"),
 });
 const stop = await serve(port, database);

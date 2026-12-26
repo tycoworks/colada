@@ -13,6 +13,7 @@ import { createServer } from "node:http2";
 import {
 	DatabaseUnavailableError,
 	InvalidStatementError,
+	TooManySubscriptionsError,
 	type Batch,
 	type Database,
 	type Result,
@@ -108,6 +109,9 @@ function toConnectError(
 	}
 	if (error instanceof DatabaseUnavailableError) {
 		return new ConnectError(error.message, Code.Unavailable);
+	}
+	if (error instanceof TooManySubscriptionsError) {
+		return new ConnectError(error.message, Code.ResourceExhausted);
 	}
 	return error;
 }

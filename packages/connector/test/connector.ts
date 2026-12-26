@@ -29,6 +29,8 @@ export async function freePort() {
 }
 
 // A row's values, out of the JSON that carries them
-export function valuesOf(row: string): unknown {
-	return JSON.parse(row);
+export function valuesOf(row: string): unknown[] {
+	const values: unknown = JSON.parse(row);
+	assert(Array.isArray(values));
+	return values;
 }

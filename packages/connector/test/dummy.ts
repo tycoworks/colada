@@ -1,6 +1,6 @@
 // A stand-in for a database, which answers any SQL with the same two positions
 import { setTimeout } from "node:timers/promises";
-import type { Database, Row } from "./types.ts";
+import type { Database, Row } from "../src/database/types.ts";
 
 const PRICE_INTERVAL_MS = 1000;
 

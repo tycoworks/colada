@@ -1,118 +1,83 @@
 // Reads Materialize, over Postgres's protocol
-import { log } from "@tycoworks/colada-service";
-import pg from "pg";
-import { dummy } from "./dummy.ts";
-import {
-	DatabaseUnavailableError,
-	InvalidStatementError,
-	type Database,
-	type Result,
-	type Row,
-	type Statement,
-} from "./types.ts";
-import { parserOf, typeNameOf } from "./values.ts";
+import type pg from "pg";
+import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
+import { openConnections, run, type DatabaseSettings } from "./connections.ts";
+import type { Database, Result, Row, Statement } from "./types.ts";
+import { typeNameOf } from "./values.ts";
 
-export interface DatabaseSettings {
-	host: string;
-	port: number;
-	user: string;
-	// Empty for a database that doesn't ask for one
-	password: string;
-	name: string;
-	// The most connections open at once
-	maxConnections: number;
-	// How long a call waits for a connection, whether a new one or a free one
-	connectionTimeoutMs: number;
-}
+const CURSOR = "changes";
 
-// How node-postgres runs a caller's statement
-const STATEMENT_OPTIONS = {
-	// Gives each row as a list of values, in the order the SQL selects them
-	rowMode: "array",
-	// Refuses more than one statement
-	queryMode: "extended",
-} as const;
+// Most fetches give only a few rows, since each gives what's there. The limit is for the first rows.
+const FETCH_SIZE = 1000;
 
-export function materialize({
-	host,
-	port,
-	user,
-	password,
-	name,
-	maxConnections,
-	connectionTimeoutMs,
-}: DatabaseSettings): Database {
-	const pool = new pg.Pool({
-		host,
-		port,
-		user,
-		password,
-		database: name,
-		max: maxConnections,
-		connectionTimeoutMillis: connectionTimeoutMs,
-		types: { getTypeParser: parserOf },
-		// Idle connections don't hold the process open once the server has stopped
-		allowExitOnIdle: true,
-	});
-	// A connection that fails while idle leaves the pool. One in use also fails its statement, which is
-	// where that error is handled.
-	pool.on("error", (error) => {
-		log.warn({ err: error }, "Lost an idle connection");
-	});
-	pool.on("connect", (connection) => connection.on("error", () => undefined));
+// Leaves each value as text, for toBatches to parse the ones it sends
+const AS_TEXT = { getTypeParser: () => (text: string) => text };
 
+export function materialize(settings: DatabaseSettings): Database {
+	const connections = openConnections(settings);
 	return {
-		// Subscriptions are fake until SUBSCRIBE is built
-		...dummy,
-
-		async query(statement, signal) {
-			const connection = await connect(pool);
-			// Closing the connection fails its statement, so the caller isn't kept waiting. Materialize
-			// may still run the statement to its end.
-			const cancel = () => void connection.end();
-			signal.addEventListener("abort", cancel);
-			try {
-				signal.throwIfAborted();
-				const result = await read(connection, statement);
-				connection.release();
-				return result;
-			} catch (error) {
-				// Its transaction may still be open, so the connection isn't used again
-				connection.release(true);
-				// The database sent the error, or the connection did
-				throw error instanceof pg.DatabaseError
-					? new InvalidStatementError(error.message)
-					: new DatabaseUnavailableError({ cause: error });
-			} finally {
-				signal.removeEventListener("abort", cancel);
-			}
-		},
+		query: (statement, signal) =>
+			connections.forQuery(signal, (connection) =>
+				readRows(connection, statement),
+			),
+		subscribe: (statement, key, signal) =>
+			connections.forSubscription(signal, (connection) =>
+				toBatches(readChanges(connection, statement), key),
+			),
 	};
 }
 
-async function connect(pool: pg.Pool): Promise<pg.PoolClient> {
-	try {
-		return await pool.connect();
-	} catch (error) {
-		throw new DatabaseUnavailableError({ cause: error });
-	}
-}
-
 // Runs a statement in a transaction that refuses to write
-async function read(
+async function readRows(
 	connection: pg.ClientBase,
 	{ sql, params }: Statement,
 ): Promise<Result> {
-	await connection.query("BEGIN READ ONLY");
-	const { fields, rows } = await connection.query<Row>({
-		...STATEMENT_OPTIONS,
+	await run(connection, { text: "BEGIN READ ONLY" });
+	const { fields, rows } = await run<Row>(connection, {
 		text: sql,
 		values: params,
 	});
-	await connection.query("COMMIT");
+	await run(connection, { text: "COMMIT" });
 	const columns = fields.map(({ name, dataTypeID }) => ({
 		name,
 		type: typeNameOf(dataTypeID),
 	}));
 	return { columns, rows };
+}
+
+// Runs a statement in SUBSCRIBE, which sends its rows, and then every change to them. It's read through a
+// cursor, so a slow caller's changes wait in Materialize.
+async function* readChanges(
+	connection: pg.ClientBase,
+	statement: Statement,
+): AsyncGenerator<Fetched> {
+	await openCursor(connection, statement);
+	while (true) {
+		// Waits until there's at least one row
+		const fetched = await run<SubscribeRow>(connection, {
+			text: `FETCH ${String(FETCH_SIZE)} ${CURSOR}`,
+			types: AS_TEXT,
+		});
+		// There are none once the subscription has ended, as it does when its rows can never change
+		if (fetched.rows.length === 0) {
+			return;
+		}
+		yield fetched;
+	}
+}
+
+async function openCursor(
+	connection: pg.ClientBase,
+	{ sql, params }: Statement,
+) {
+	// A cursor needs a transaction. It's idle while the caller works through a batch, and mustn't end for that.
+	await run(connection, {
+		text: "SET idle_in_transaction_session_timeout = 0",
+	});
+	await run(connection, { text: "BEGIN" });
+	await run(connection, {
+		// The new line is for SQL that ends in a comment
+		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT, PROGRESS)`,
+		values: params,
+	});
 }

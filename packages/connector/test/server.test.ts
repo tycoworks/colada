@@ -4,7 +4,7 @@ import { Code } from "@connectrpc/connect";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
-import { dummy } from "../src/database/dummy.ts";
+import { dummy } from "./dummy.ts";
 import type { Database } from "../src/database/types.ts";
 import { start, valuesOf } from "./connector.ts";
 

@@ -55,3 +55,10 @@ export class DatabaseUnavailableError extends Error {
 		super("The database is unavailable", options);
 	}
 }
+
+// Every subscription the settings allow is open
+export class TooManySubscriptionsError extends Error {
+	constructor(limit: number) {
+		super(`All ${String(limit)} subscriptions are in use`);
+	}
+}
