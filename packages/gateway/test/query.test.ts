@@ -1,24 +1,8 @@
 // Queries, through a gateway and a connector to Materialize
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { Client } from "pg";
 import { z } from "zod";
-import { freePort, startGateway, startService } from "./gateway.ts";
-
-const {
-	DATABASE_HOST = "",
-	DATABASE_PORT = "",
-	DATABASE_USER = "",
-	DATABASE_PASSWORD = "",
-	DATABASE_NAME = "",
-} = process.env;
-const options = {
-	skip: DATABASE_HOST === "" && "DATABASE_HOST isn't set",
-	timeout: 20_000,
-};
-
-// The tests' tables go in a database of their own, which goes when they end
-const TEST_DATABASE = `gateway_test_${String(process.pid)}`;
+import { options, startOnTables } from "./database.ts";
 
 const TABLES = [
 	`create table trades (id int, symbol text, "position.id" bigint, status text)`,
@@ -118,50 +102,13 @@ api:
     serve: [subscription]
 `;
 
-const connection = {
-	host: DATABASE_HOST,
-	port: Number(DATABASE_PORT),
-	user: DATABASE_USER,
-	password: DATABASE_PASSWORD,
-};
-
-// Runs SQL on a database, apart from the gateway
-async function run(database: string, statements: string[]) {
-	const client = new Client({ ...connection, database });
-	await client.connect();
-	for (const statement of statements) {
-		await client.query(statement);
-	}
-	await client.end();
-}
-
 // The gateway's log, and what it answers to a query
 let log: unknown[];
 let query: (query: string) => Promise<unknown>;
 let stop: () => Promise<void>;
 
 async function start() {
-	await run(DATABASE_NAME, [`create database ${TEST_DATABASE}`]);
-	await run(TEST_DATABASE, TABLES);
-	const port = String(await freePort());
-	const connector = await startService("../connector/src/main.ts", {
-		CONNECTOR_PORT: port,
-		DATABASE_HOST,
-		DATABASE_PORT,
-		DATABASE_USER,
-		DATABASE_PASSWORD,
-		DATABASE_NAME: TEST_DATABASE,
-		DATABASE_MAX_QUERIES: "4",
-		DATABASE_MAX_SUBSCRIPTIONS: "4",
-		DATABASE_CONNECTION_TIMEOUT_MS: "5000",
-	});
-	const gateway = await startGateway(SCHEMA, `http://localhost:${port}`);
-	({ log, query } = gateway);
-	stop = async () => {
-		await gateway.stop();
-		await connector.stop();
-		await run(DATABASE_NAME, [`drop database ${TEST_DATABASE}`]);
-	};
+	({ log, query, stop } = await startOnTables(TABLES, SCHEMA));
 }
 
 const Answer = z.object({

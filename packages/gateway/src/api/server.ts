@@ -3,13 +3,13 @@ import { Logger } from "@graphql-hive/logger";
 import { PinoLogWriter } from "@graphql-hive/logger/writers/pino";
 import { createDefaultExecutor } from "@graphql-mesh/transport-common";
 import { makeExecutableSchema } from "@graphql-tools/schema";
+import type { IResolvers } from "@graphql-tools/utils";
 import { composeServices } from "@theguild/federation-composition";
 import { log } from "@tycoworks/colada-service";
 import { parse } from "graphql";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import type { Resolvers } from "./resolvers.ts";
 
 // The app's views, as one of the APIs the gateway puts together, and as the way it calls that one
 const VIEWS = "views";
@@ -19,7 +19,7 @@ const VIEWS = "views";
 export async function serve(
 	port: number,
 	schema: string,
-	resolvers: Resolvers,
+	resolvers: IResolvers,
 ): Promise<() => void> {
 	const views = makeExecutableSchema({ typeDefs: schema, resolvers });
 	const gateway = createGatewayRuntime({

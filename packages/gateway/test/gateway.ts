@@ -1,4 +1,5 @@
 // Runs the gateway as its container does, and sends it GraphQL
+import { createClient } from "graphql-sse";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -19,14 +20,26 @@ export async function startGateway(schema: string, connectorUrl: string) {
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,
 	});
+	const url = `http://localhost:${String(port)}/graphql`;
+	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		log: gateway.log,
-		query: (query: string, signal?: AbortSignal) => ask(port, query, signal),
+		query: (query: string, signal?: AbortSignal) => ask(url, query, signal),
+		subscribe: (query: string) => client.iterate({ query }),
 		stop: async () => {
 			rmSync(directory, { recursive: true });
 			return gateway.stop();
 		},
 	};
+}
+
+// The messages of a subscription that ends by itself
+export async function allOf(messages: AsyncIterable<unknown>) {
+	const all = [];
+	for await (const message of messages) {
+		all.push(message);
+	}
+	return all;
 }
 
 // Starts a service with only these settings, and waits until it's listening
@@ -65,11 +78,11 @@ export async function freePort() {
 }
 
 async function ask(
-	port: number,
+	url: string,
 	query: string,
 	signal?: AbortSignal,
 ): Promise<unknown> {
-	const response = await fetch(`http://localhost:${String(port)}/graphql`, {
+	const response = await fetch(url, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ query }),

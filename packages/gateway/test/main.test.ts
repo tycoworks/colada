@@ -1,49 +1,71 @@
-// Runs the gateway with a connector that never answers, so no database is needed
+// Runs the gateway with a stand-in for the connector, so no database is needed
+import { Code, ConnectError } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http2";
-import { test } from "node:test";
-import { freePort, startGateway } from "./gateway.ts";
+import { after, before, describe, test } from "node:test";
+import { allOf, freePort, startGateway } from "./gateway.ts";
 
 const SCHEMA = `
 sources:
   positions:
     primary_key: id
     columns: { id: int4 }
+  unlucky:
+    primary_key: id
+    columns: { id: int4 }
 
 api:
   positions:
     source: positions
-    serve: [query]
+    serve: [query, subscription]
+  unlucky:
+    source: unlucky
+    serve: [subscription]
 `;
+const options = { timeout: 10_000 };
 
-await test(
-	"a client that leaves ends its call to the connector, and the gateway stops when it's told to",
-	{ timeout: 10_000 },
-	async () => {
-		const calls = new EventEmitter();
-		const connector = createServer(
-			connectNodeAdapter({
-				routes: (router) =>
-					router.service(ConnectorService, {
-						async *query(_request, { signal }) {
-							calls.emit("started");
-							await once(signal, "abort");
-							calls.emit("ended");
-							yield {};
-						},
-					}),
+// The stand-in never answers a query. A subscription has one row, which never changes, and an unlucky one
+// then loses its database.
+const calls = new EventEmitter();
+const connector = createServer(
+	connectNodeAdapter({
+		routes: (router) =>
+			router.service(ConnectorService, {
+				async *query(_request, { signal }) {
+					calls.emit("started");
+					await once(signal, "abort");
+					calls.emit("ended");
+					yield {};
+				},
+				async *subscribe({ sql }, { signal }) {
+					yield { inserts: ["[1]"] };
+					if (sql.includes("unlucky")) {
+						throw new ConnectError("The database is gone", Code.Unavailable);
+					}
+					await once(signal, "abort");
+					calls.emit("ended");
+				},
 			}),
-		);
-		const port = await freePort();
-		connector.listen(port);
-		const gateway = await startGateway(
-			SCHEMA,
-			`http://localhost:${String(port)}`,
-		);
+	}),
+);
 
+// The gateway's log, and how to ask it for rows
+let gateway: Awaited<ReturnType<typeof startGateway>>;
+
+async function start() {
+	const port = await freePort();
+	connector.listen(port);
+	gateway = await startGateway(SCHEMA, `http://localhost:${String(port)}`);
+}
+
+await describe("a gateway", options, async () => {
+	before(start);
+	after(() => connector.close());
+
+	await test("ends a query when its client leaves", async () => {
 		const client = new AbortController();
 		const started = once(calls, "started");
 		const ended = once(calls, "ended");
@@ -52,12 +74,43 @@ await test(
 		client.abort();
 		await assert.rejects(answer, { name: "AbortError" });
 		await ended;
+	});
 
+	await test("ends a subscription when its client leaves, even when no row is changing", async () => {
+		const ended = once(calls, "ended");
+		const messages = gateway.subscribe("subscription { positions { key } }");
+		assert.deepEqual((await messages.next()).value, {
+			data: { positions: [{ key: 1 }] },
+		});
+		await messages.return?.();
+		await ended;
+	});
+
+	await test("ends a subscription that fails with an error, and its log says why", async () => {
+		const messages = await allOf(
+			gateway.subscribe("subscription { unlucky { key } }"),
+		);
+		assert.partialDeepStrictEqual(messages, [
+			{ data: { unlucky: [{ key: 1 }] } },
+			{ errors: [{ message: "Unexpected error." }] },
+		]);
+		assert.partialDeepStrictEqual(gateway.log, [
+			{ msg: "[unavailable] The database is gone" },
+		]);
+	});
+
+	await test("stops when it's told to, and ends the open subscriptions", async () => {
+		const ended = once(calls, "ended");
+		const messages = gateway.subscribe("subscription { positions { key } }");
+		await messages.next();
+		const cutOff = assert.rejects(messages.next());
 		assert.equal(await gateway.stop(), 0);
-		connector.close();
+		await Promise.all([cutOff, ended]);
 		assert.partialDeepStrictEqual(gateway.log, [
 			{ msg: "Listening" },
 			{ msg: "Stopping" },
 		]);
-	},
-);
+		// The clients that left their subscriptions aren't in it as failures
+		assert.doesNotMatch(JSON.stringify(gateway.log), /canceled/);
+	});
+});

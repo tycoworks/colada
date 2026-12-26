@@ -1,52 +1,111 @@
 // Answers what clients ask of the app's GraphQL schema, through the connector
-import type { GraphQLFieldResolver, GraphQLScalarType } from "graphql";
+import type {
+	IFieldResolver,
+	IFieldResolverOptions,
+	IResolvers,
+} from "@graphql-tools/utils";
+import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
-import { Operation, type Column, type Source } from "../config/types.ts";
-import type { Connector, Row } from "../connector.ts";
-import { selectRows } from "../sql.ts";
+import { Operation, type Source } from "../config/types.ts";
+import type { Changes, Connector, Row } from "../connector.ts";
 import { customScalars } from "./scalars.ts";
-import { RootType } from "./schema.ts";
-import { selectedColumns } from "./selection.ts";
+import {
+	ROOT_TYPES,
+	RowOperation,
+	UpdateField,
+	updateTypeName,
+} from "./schema.ts";
+import { KEY, select, subfields, type Selection } from "./selection.ts";
 
-type Resolver = GraphQLFieldResolver<unknown, unknown>;
-
-// By the schema's types, and then by their fields
-export type Resolvers = Record<
-	string,
-	GraphQLScalarType | Record<string, Resolver>
->;
+type QueryResolver = IFieldResolver<unknown, unknown>;
+type SubscriptionResolver = IFieldResolverOptions<unknown, unknown>;
 
 export function buildResolvers(
 	sources: Source[],
 	connector: Connector,
-): Resolvers {
-	const resolvers: Resolvers = {
-		[RootType.Query]: queryResolvers(sources, connector),
+): IResolvers {
+	return {
+		...scalarResolvers(sources),
+		...rootResolvers(Operation.Query, sources, (source) =>
+			queryResolver(source, connector),
+		),
+		...rootResolvers(Operation.Subscription, sources, (source) =>
+			subscriptionResolver(source, connector),
+		),
 	};
-	for (const scalar of customScalars(sources)) {
-		resolvers[scalar.name] = scalar;
-	}
-	return resolvers;
 }
 
-function queryResolvers(sources: Source[], connector: Connector) {
-	const resolvers: Record<string, Resolver> = {};
-	for (const source of servedWith(Operation.Query, sources)) {
-		resolvers[source.name] = queryResolver(source, connector);
+function scalarResolvers(sources: Source[]): IResolvers {
+	return Object.fromEntries(
+		customScalars(sources).map((scalar) => [scalar.name, scalar]),
+	);
+}
+
+// An operation's resolvers, one for each source that serves it. The schema has no type for one that none do.
+function rootResolvers(
+	operation: Operation,
+	sources: Source[],
+	resolverOf: (source: Source) => QueryResolver | SubscriptionResolver,
+): IResolvers {
+	const served = servedWith(operation, sources);
+	if (served.length === 0) {
+		return {};
 	}
-	return resolvers;
+	const resolvers = Object.fromEntries(
+		served.map((source) => [source.name, resolverOf(source)]),
+	);
+	return { [ROOT_TYPES[operation]]: resolvers };
 }
 
 // Gives a source's rows, as they are now
-function queryResolver(source: Source, connector: Connector): Resolver {
+function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, _args, _context, info) => {
-		const columns = selectedColumns(source, info);
-		const sql = selectRows(source, columns);
+		const { sql, toObject } = select(source, info, info.fieldNodes);
 		const rows = await connector.query(sql, info.getAbortSignal());
-		return rows.map((row) => toObject(columns, row));
+		return rows.map(toObject);
 	};
 }
 
-function toObject(columns: Column[], row: Row): Record<string, unknown> {
-	return Object.fromEntries(columns.map(({ name }, at) => [name, row[at]]));
+// Gives a source's rows, then every change to them
+function subscriptionResolver(
+	source: Source,
+	connector: Connector,
+): SubscriptionResolver {
+	return {
+		async *subscribe(_parent, _args, _context, info) {
+			const selection = select(source, info, dataFields(source, info));
+			const signal = info.getAbortSignal();
+			const messages = connector.subscribe(selection.sql, [KEY], signal);
+			for await (const changes of messages) {
+				yield toUpdates(changes, selection);
+			}
+		},
+		// What subscribe yields is what clients get
+		resolve: (updates) => updates,
+	};
+}
+
+// A subscription selects its columns one level down from a query, in each update's data
+function dataFields(source: Source, info: GraphQLResolveInfo): FieldNode[] {
+	return subfields(info, updateTypeName(source.name), info.fieldNodes).filter(
+		(field) => field.name.value === UpdateField.Data,
+	);
+}
+
+function toUpdates(
+	{ inserts, updates, deletes }: Changes,
+	{ toObject }: Selection,
+) {
+	const updatesOf = (operation: RowOperation, rows: Row[]) =>
+		rows.map((row) => ({
+			[UpdateField.Operation]: operation,
+			[UpdateField.Key]: row[KEY],
+			[UpdateField.Data]:
+				operation === RowOperation.Delete ? null : toObject(row),
+		}));
+	return [
+		...updatesOf(RowOperation.Insert, inserts),
+		...updatesOf(RowOperation.Update, updates),
+		...updatesOf(RowOperation.Delete, deletes),
+	];
 }
