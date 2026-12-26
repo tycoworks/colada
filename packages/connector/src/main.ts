@@ -1,6 +1,6 @@
+import { env, envInteger, log } from "@tycoworks/colada-service";
 import { serve } from "./api/server.ts";
 import { materialize } from "./database/materialize.ts";
-import { env, envInteger } from "./env.ts";
 
 const port = envInteger("CONNECTOR_PORT");
 const database = materialize({
@@ -13,8 +13,11 @@ const database = materialize({
 	connectionTimeoutMs: envInteger("DATABASE_CONNECTION_TIMEOUT_MS"),
 });
 const stop = await serve(port, database);
-console.log(`Listening on ${String(port)}`);
+log.info({ port }, "Listening");
 
 // A container's first process ignores SIGTERM unless it handles it. The process exits once the server has
 // stopped.
-process.on("SIGTERM", stop);
+process.on("SIGTERM", () => {
+	log.info("Stopping");
+	stop();
+});

@@ -7,6 +7,7 @@ import {
 	type QueryRequest,
 	type SubscribeRequest,
 } from "@tycoworks/colada-protocol";
+import { log } from "@tycoworks/colada-service";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import {
@@ -36,7 +37,7 @@ export async function serve(
 							const statement = toStatement(request);
 							yield toQueryResponse(await database.query(statement, signal));
 						} catch (error) {
-							throw toConnectError(error, signal);
+							throw toConnectError(error, request.sql, signal);
 						}
 					},
 					async *subscribe(request, { signal }) {
@@ -50,7 +51,7 @@ export async function serve(
 								yield toSubscribeResponse(batch);
 							}
 						} catch (error) {
-							throw toConnectError(error, signal);
+							throw toConnectError(error, request.sql, signal);
 						}
 					},
 				}),
@@ -91,12 +92,17 @@ function toJsonRows(rows: Row[]) {
 	return rows.map((row) => JSON.stringify(row));
 }
 
-// Why a call failed, in gRPC's terms
-function toConnectError(error: unknown, signal: AbortSignal): unknown {
+// Logs why a call failed, and returns the reason in gRPC's terms
+function toConnectError(
+	error: unknown,
+	sql: string,
+	signal: AbortSignal,
+): unknown {
 	// A call that was stopped fails with why it was stopped
 	if (signal.aborted) {
 		return signal.reason;
 	}
+	log.error({ err: error, sql }, "A call failed");
 	if (error instanceof InvalidStatementError) {
 		return new ConnectError(error.message, Code.InvalidArgument);
 	}

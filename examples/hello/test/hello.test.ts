@@ -5,6 +5,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -54,6 +55,10 @@ await test(
 		const worker = spawn("node", [join(BUILD, "main.mjs")], {
 			env: { ...process.env, PORT: WORKER_PORT },
 		});
+		const entries: unknown[] = [];
+		createInterface(worker.stdout).on("line", (line) =>
+			entries.push(JSON.parse(line)),
+		);
 		t.after(() => {
 			worker.kill();
 			restate.kill();
@@ -65,6 +70,10 @@ await test(
 			method: "POST",
 		});
 		assert.equal(await response.json(), "hello world");
+		// Restate's SDK logs that it's listening, and it goes to the worker's log as JSON
+		assert.partialDeepStrictEqual(entries, [
+			{ msg: `Restate SDK started listening on ${WORKER_PORT}...` },
+		]);
 	},
 );
 

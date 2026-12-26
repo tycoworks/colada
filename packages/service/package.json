@@ -1,0 +1,29 @@
+{
+	"name": "@tycoworks/colada-service",
+	"version": "0.0.0",
+	"description": "What each of colada's services shares: its settings and its log.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/tycoworks/colada.git"
+	},
+	"license": "MIT OR Apache-2.0",
+	"author": "tycoworks",
+	"sideEffects": false,
+	"type": "module",
+	"exports": {
+		".": "./dist/index.mjs"
+	},
+	"files": [
+		"dist/"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"pino": "^10.4.0"
+	},
+	"engines": {
+		"node": "^22.13.0 || ^24.11.0 || >=26.0.0"
+	}
+}

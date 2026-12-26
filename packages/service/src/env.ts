@@ -1,5 +1,5 @@
-// Reads the connector's settings from its environment, the one place that does, and stops the connector if
-// one is missing or wrong
+// Reads a service's settings from its environment, the one place that does, and stops the service if one is
+// missing or wrong
 import assert from "node:assert/strict";
 
 export function env(name: string): string {

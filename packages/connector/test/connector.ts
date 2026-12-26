@@ -18,7 +18,7 @@ export async function start(database: Database) {
 	return { stop, client: createClient(ConnectorService, transport) };
 }
 
-async function freePort() {
+export async function freePort() {
 	const server = createServer().listen(0);
 	await once(server, "listening");
 	const address = server.address();

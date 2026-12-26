@@ -1,14 +1,13 @@
 // The worker, which serves an app's mutations on Restate. App code never imports it.
-import assert from "node:assert/strict";
+import { format } from "node:util";
 import * as restate from "@restatedev/restate-sdk";
 import type { App } from "@tycoworks/colada";
-import { env } from "./env.ts";
+import { envInteger, log } from "@tycoworks/colada-service";
 
 // Serves the app's mutations as one Restate service, named after the app, so a client calls each at
 // /<app>/<mutation>. Restate calls the worker on PORT.
 export async function start(name: string, app: App): Promise<void> {
-	const port = Number(env("PORT"));
-	assert(Number.isInteger(port), "PORT must be a whole number");
+	const port = envInteger("PORT");
 	const handlers = Object.fromEntries(
 		Object.entries(app.mutations).map(([key, mutation]) => [
 			key,
@@ -18,5 +17,21 @@ export async function start(name: string, app: App): Promise<void> {
 	await restate.serve({
 		services: [restate.service({ name, handlers })],
 		port,
+		logger,
 	});
 }
+
+// Sends what Restate's SDK logs to the worker's own log
+const logger: restate.LoggerTransport = (
+	{ level, replaying, context },
+	message: unknown,
+	...details: unknown[]
+) => {
+	// Restate runs a handler again to recover it, and its entries were logged the first time
+	if (!replaying) {
+		log[level](
+			{ invocationId: context?.invocationId },
+			format(message, ...details),
+		);
+	}
+};

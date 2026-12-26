@@ -16,6 +16,7 @@
 		"@connectrpc/connect": "^2.4.2",
 		"@connectrpc/connect-node": "^2.4.2",
 		"@tycoworks/colada-protocol": "workspace:*",
+		"@tycoworks/colada-service": "workspace:*",
 		"pg": "^8.23.1"
 	},
 	"devDependencies": {

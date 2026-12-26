@@ -1,4 +1,5 @@
 // Reads Materialize, over Postgres's protocol
+import { log } from "@tycoworks/colada-service";
 import pg from "pg";
 import { dummy } from "./dummy.ts";
 import {
@@ -56,7 +57,7 @@ export function materialize({
 	// A connection that fails while idle leaves the pool. One in use also fails its statement, which is
 	// where that error is handled.
 	pool.on("error", (error) => {
-		console.warn(`Lost an idle connection: ${error.message}`);
+		log.warn({ err: error }, "Lost an idle connection");
 	});
 	pool.on("connect", (connection) => connection.on("error", () => undefined));
 
