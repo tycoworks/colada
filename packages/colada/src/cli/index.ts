@@ -15,7 +15,7 @@ program
 		"Bundle an app into one file, with a Dockerfile and a Helm chart to run it on Kubernetes",
 	)
 	.argument("<app>", "the file that exports the app")
-	.argument("<dir>", "the folder to write them to")
+	.argument("<dir>", "the folder to write them to, whose chart is replaced")
 	.requiredOption("--name <name>", "the app's name, which names its chart")
 	.action((app: string, dir: string, options: BuildOptions) =>
 		build(app, dir, options.name),

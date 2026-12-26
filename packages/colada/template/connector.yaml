@@ -1,0 +1,65 @@
+{{- $port := 50051 }}
+# Runs the connector, which reads the app's database. Only the app's own services call it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-connector
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: connector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: connector
+    spec:
+      containers:
+        - name: connector
+          image: {{ required "Set connector.image, the connector's image" .Values.connector.image }}
+          ports:
+            - name: grpc
+              containerPort: {{ $port }}
+          env:
+            - name: CONNECTOR_PORT
+              value: {{ $port | quote }}
+            {{- with .Values.database }}
+            - name: DATABASE_HOST
+              value: {{ .host | quote }}
+            - name: DATABASE_PORT
+              value: {{ .port | int64 | quote }}
+            - name: DATABASE_USER
+              value: {{ .user | quote }}
+            - name: DATABASE_NAME
+              value: {{ .name | quote }}
+            # Helm reads a number as a float, and would write a large one as 1e+06
+            - name: DATABASE_MAX_QUERIES
+              value: {{ .maxQueries | int64 | quote }}
+            - name: DATABASE_MAX_SUBSCRIPTIONS
+              value: {{ .maxSubscriptions | int64 | quote }}
+            - name: DATABASE_CONNECTION_TIMEOUT_MS
+              value: {{ .connectionTimeoutMs | int64 | quote }}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .passwordSecret | quote }}
+                  key: password
+            {{- end }}
+---
+# The connector's address, which is this Service's name and port
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-connector
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: connector
+  ports:
+    - name: grpc
+      port: {{ $port }}
+      targetPort: grpc

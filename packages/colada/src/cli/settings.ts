@@ -1,0 +1,43 @@
+// The settings an app declares, checked as they're read from its file
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { z } from "zod";
+import type { Database } from "../core/database.ts";
+
+// What the build takes from the app
+export interface Settings {
+	port: number;
+	database?: Database;
+}
+
+const PORT = z.int().min(1).max(65535);
+const LIMIT = z.int().positive();
+
+// The app's file, whose types nothing has checked by the time it's built
+const APP_FILE: z.ZodType<{ default: Settings }> = z.object({
+	default: z.object({
+		port: PORT,
+		database: z
+			.strictObject({
+				host: z.string().min(1),
+				port: PORT,
+				user: z.string().min(1),
+				name: z.string().min(1),
+				passwordSecret: z.string().min(1),
+				maxQueries: LIMIT,
+				maxSubscriptions: LIMIT,
+				connectionTimeoutMs: LIMIT,
+			})
+			.optional(),
+	}),
+});
+
+// Reads the settings, or stops with an error that names each wrong one
+export async function readSettings(app: string): Promise<Settings> {
+	const file: unknown = await import(pathToFileURL(resolve(app)).href);
+	const { success, data, error } = APP_FILE.safeParse(file);
+	if (!success) {
+		throw new Error(`${app} has a wrong setting\n${z.prettifyError(error)}`);
+	}
+	return data.default;
+}
