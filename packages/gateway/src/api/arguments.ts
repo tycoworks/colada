@@ -38,7 +38,7 @@ export type Filter = {
 	[Logic.And]?: Filter[];
 	[Logic.Or]?: Filter[];
 	[Logic.Not]?: Filter;
-} & Record<string, Comparisons | undefined>;
+} & Record<string, Comparisons>;
 
 // What to compare a column with, by each operator's name
 export type Comparisons = Record<string, unknown>;

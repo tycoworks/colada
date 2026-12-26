@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { PostgresType, type Column } from "../config/types.ts";
 import { identifier, rank } from "./columns.ts";
 
-export interface Operator {
+interface Operator {
 	name: string;
 	// The GraphQL type of what a client gives it, from the column's own
 	takes: (type: string) => string;

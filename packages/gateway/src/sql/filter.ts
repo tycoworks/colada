@@ -16,7 +16,7 @@ export function toCondition(source: Source, filter: Filter): SQL {
 		...columns
 	} = filter;
 	return allOf([
-		...Object.entries(columns).map(([name, comparisons = {}]) =>
+		...Object.entries(columns).map(([name, comparisons]) =>
 			compare(columnOf(source, name), comparisons),
 		),
 		...every.map((part) => toCondition(source, part)),

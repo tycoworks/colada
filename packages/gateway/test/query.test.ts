@@ -201,13 +201,8 @@ await describe("a query", options, async () => {
 	});
 
 	await test("gives each type of value as JSON", async () => {
-		const request = `{
-			every_type {
-				int2 int8 float4 float8 numeric varchar bpchar bool uuid timestamp timestamptz date time interval
-				jsonb bytea
-			}
-		}`;
-		assert.deepEqual(await rowsOf(request), {
+		const columns = Object.keys(EVERY_VALUE).join(" ");
+		assert.deepEqual(await rowsOf(`{ every_type { ${columns} } }`), {
 			every_type: new Set([EVERY_VALUE]),
 		});
 	});

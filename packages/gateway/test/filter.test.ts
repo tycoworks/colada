@@ -103,6 +103,10 @@ const Answer = z.object({
 	data: z.object({ rows: z.array(z.object({ id: z.number() })) }),
 });
 
+function idsIn(answer: unknown) {
+	return Answer.parse(answer).data.rows.map(({ id }) => id);
+}
+
 // The ids of a source's rows that match a filter
 async function idsOf(source: string, where: unknown) {
 	const answer = await gateway.query(
@@ -111,7 +115,7 @@ async function idsOf(source: string, where: unknown) {
 		}`,
 		{ variables: { where } },
 	);
-	return Answer.parse(answer).data.rows.map(({ id }) => id);
+	return idsIn(answer);
 }
 
 await describe("a filter", options, async () => {
@@ -123,10 +127,7 @@ await describe("a filter", options, async () => {
 			const answer = await gateway.query(
 				`{ rows: trades(where: ${filter}, order_by: [{ id: asc }]) { id } }`,
 			);
-			assert.deepEqual(
-				Answer.parse(answer).data.rows.map(({ id }) => id),
-				ids,
-			);
+			assert.deepEqual(idsIn(answer), ids);
 		});
 	}
 

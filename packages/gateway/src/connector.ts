@@ -44,14 +44,10 @@ export function connectTo(url: string): Connector {
 	);
 	return {
 		async query(statement, signal) {
-			const rows: Row[] = [];
-			const responses = client.query(toRequest(statement), { signal });
-			for await (const response of responses) {
-				for (const row of response.rows) {
-					rows.push(toRow(row));
-				}
-			}
-			return rows;
+			const responses = await Array.fromAsync(
+				client.query(toRequest(statement), { signal }),
+			);
+			return responses.flatMap(({ rows }) => rows.map(toRow));
 		},
 		async *subscribe(statement, key, signal) {
 			const request = { ...toRequest(statement), key };
