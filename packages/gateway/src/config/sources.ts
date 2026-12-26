@@ -3,9 +3,14 @@ import { readSchema, type Schema } from "./schema.ts";
 import {
 	PostgresType,
 	type Column,
+	type Enum,
+	type Operation,
 	type Relationship,
 	type Source,
 } from "./types.ts";
+
+// GraphQL allows fewer names than Postgres does
+const GRAPHQL_NAME = /^[_a-zA-Z][_a-zA-Z0-9]*$/;
 
 // A table or view, before api names it. Its columns still have the view's own names.
 interface View {
@@ -14,14 +19,24 @@ interface View {
 	columns: Map<string, Column>;
 }
 
-// The app's sources, by the names callers use. Throws if the file has a mistake.
-export function loadSources(path: string): Map<string, Source> {
+// Throws if the file has a mistake
+export function loadSources(path: string): Source[] {
 	const schema = readSchema(path);
 	checkForeignKeys(schema);
 	const views = readViews(schema);
 	const sources = nameSources(schema, views);
+	checkNames(sources);
 	relateSources(schema, sources);
 	return sources;
+}
+
+// The sources callers can read with an operation
+export function servedWith(operation: Operation, sources: Source[]): Source[] {
+	return sources.filter(({ serve }) => serve.includes(operation));
+}
+
+export function columnsOf(sources: Source[]): Column[] {
+	return sources.flatMap(({ columns }) => [...columns.values()]);
 }
 
 function checkForeignKeys({ sources: views }: Schema): void {
@@ -79,11 +94,8 @@ function readType(name: string, column: string, view: string): PostgresType {
 }
 
 // Every name in api, as a source that reads its view
-function nameSources(
-	{ api }: Schema,
-	views: Map<string, View>,
-): Map<string, Source> {
-	const sources = new Map<string, Source>();
+function nameSources({ api }: Schema, views: Map<string, View>): Source[] {
+	const sources: Source[] = [];
 	for (const [name, { source, serve, columns: newNames }] of api) {
 		const view = lookup(
 			views,
@@ -91,7 +103,7 @@ function nameSources(
 			`API name '${name}' reads unknown source '${source}'`,
 		);
 		checkNewNames(name, view, newNames);
-		sources.set(name, {
+		sources.push({
 			name,
 			view: view.name,
 			serve,
@@ -141,14 +153,42 @@ function rename(column: Column, newNames: Map<string, string>): Column {
 	return { ...column, name: newNames.get(column.from) ?? column.name };
 }
 
+// Every name that callers use has to be one GraphQL allows. A view's own names can be anything.
+function checkNames(sources: Source[]): void {
+	for (const { name, columns } of sources) {
+		checkName(name, `API name '${name}' isn't allowed`);
+		for (const column of columns.values()) {
+			checkName(
+				column.name,
+				`API name '${name}' needs a new name for column '${column.name}'`,
+			);
+			if (column.enum) {
+				checkEnum(column.enum);
+			}
+		}
+	}
+}
+
+function checkEnum({ name, values }: Enum): void {
+	checkName(name, `Enum '${name}' isn't allowed`);
+	for (const value of values) {
+		checkName(value, `Enum '${name}' can't have the value '${value}'`);
+	}
+}
+
+function checkName(name: string, problem: string): void {
+	if (!GRAPHQL_NAME.test(name)) {
+		throw new Error(
+			`${problem}. A GraphQL name has only letters, digits, and underscores, and doesn't start with a digit`,
+		);
+	}
+}
+
 // Follows each foreign key from every source that reads its view to every source that reads the view
 // it references
-function relateSources(
-	{ sources: views }: Schema,
-	sources: Map<string, Source>,
-): void {
+function relateSources({ sources: views }: Schema, sources: Source[]): void {
 	const reading = (view: string) =>
-		[...sources.values()].filter((source) => source.view === view);
+		sources.filter((source) => source.view === view);
 	for (const [view, { foreign_keys }] of views) {
 		for (const [column, referenced] of foreign_keys) {
 			for (const source of reading(view)) {

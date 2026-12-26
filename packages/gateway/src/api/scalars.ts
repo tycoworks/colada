@@ -5,8 +5,10 @@ import {
 	GraphQLInt,
 	GraphQLScalarType,
 	GraphQLString,
+	isSpecifiedScalarType,
 } from "graphql";
-import { PostgresType } from "../config/types.ts";
+import { columnsOf } from "../config/sources.ts";
+import { PostgresType, type Source } from "../config/types.ts";
 
 // GraphQL's own types where they fit, and a type of the same meaning as Postgres's for the rest
 export const SCALARS: Record<PostgresType, GraphQLScalarType> = {
@@ -30,6 +32,12 @@ export const SCALARS: Record<PostgresType, GraphQLScalarType> = {
 	[PostgresType.Jsonb]: scalar("jsonb"),
 	[PostgresType.Bytea]: scalar("bytea"),
 };
+
+// The types that aren't GraphQL's own, of the sources' columns
+export function customScalars(sources: Source[]): GraphQLScalarType[] {
+	const scalars = new Set(columnsOf(sources).map(({ type }) => SCALARS[type]));
+	return [...scalars].filter((scalar) => !isSpecifiedScalarType(scalar));
+}
 
 // Sends each value as the connector gives it
 function scalar(name: string) {

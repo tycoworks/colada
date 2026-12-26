@@ -19,10 +19,14 @@ function load(file: object) {
 	return loadYaml(JSON.stringify(file));
 }
 
-function sourceNamed(sources: Map<string, Source>, name: string) {
-	const source = sources.get(name);
+function sourceNamed(sources: Source[], name: string) {
+	const source = sources.find((source) => source.name === name);
 	assert(source, `No source named ${name}`);
 	return source;
+}
+
+function namesOf(sources: Source[]) {
+	return sources.map(({ name }) => name);
 }
 
 const positions = {
@@ -73,7 +77,7 @@ api:
 `);
 	const loadedPositions = sourceNamed(loaded, "positions");
 	const loadedTrades = sourceNamed(loaded, "open_trades");
-	assert.deepEqual([...loaded.keys()], ["positions", "open_trades"]);
+	assert.deepEqual(namesOf(loaded), ["positions", "open_trades"]);
 
 	const instrument = {
 		name: "instrument_id",
@@ -127,7 +131,7 @@ api:
 
 await test("only the views api names are served or related", () => {
 	const loaded = load({ sources, api: { positions: api.positions } });
-	assert.deepEqual([...loaded.keys()], ["positions"]);
+	assert.deepEqual(namesOf(loaded), ["positions"]);
 	assert.equal(sourceNamed(loaded, "positions").relationships.size, 0);
 });
 
@@ -267,6 +271,30 @@ const mistakes: [string, object, string][] = [
 			api: { p: { source: "positions", serve, columns: { id: "symbol" } } },
 		},
 		"API name 'p' has two columns named 'symbol', from 'id' and 'symbol'",
+	],
+	[
+		"an API name that GraphQL doesn't allow",
+		{ sources, api: { "my-trades": api.trades } },
+		"API name 'my-trades' isn't allowed. A GraphQL name has only letters,",
+	],
+	[
+		"a column that needs a new name for GraphQL",
+		{
+			sources: {
+				p: { primary_key: "id", columns: { id: "int4", "a.b": "text" } },
+			},
+			api: { p: { source: "p", serve } },
+		},
+		"API name 'p' needs a new name for column 'a.b'",
+	],
+	[
+		"an enum value that GraphQL doesn't allow",
+		{
+			enums: { status: ["In progress"] },
+			sources: { p: { primary_key: "id", columns: { id: "status" } } },
+			api: { p: { source: "p", serve } },
+		},
+		"Enum 'status' can't have the value 'In progress'",
 	],
 	[
 		"two foreign keys between the same sources",

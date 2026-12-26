@@ -16,6 +16,7 @@
 		"@graphql-hive/gateway-runtime": "3.1.1",
 		"@graphql-hive/logger": "^2.0.0",
 		"@graphql-mesh/transport-common": "^2.0.7",
+		"@graphql-tools/schema": "^11.0.11",
 		"@graphql-tools/utils": "^13.2.4",
 		"@theguild/federation-composition": "^0.30.0",
 		"@tycoworks/colada-protocol": "workspace:*",
