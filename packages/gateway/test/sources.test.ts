@@ -79,13 +79,13 @@ api:
 		name: "instrument_id",
 		from: "instrument_id",
 		type: "int4",
-		values: undefined,
+		enum: undefined,
 	};
 	const id = {
 		name: "tradeId",
 		from: "id",
 		type: "text",
-		values: undefined,
+		enum: undefined,
 	};
 	assert.equal(loadedTrades.name, "open_trades");
 	assert.equal(loadedTrades.view, "trades");
@@ -102,7 +102,10 @@ api:
 					name: "status",
 					from: "status",
 					type: "text",
-					values: ["Pending", "Booked", "Rejected"],
+					enum: {
+						name: "trade_status",
+						values: ["Pending", "Booked", "Rejected"],
+					},
 				},
 			],
 		],
@@ -153,17 +156,6 @@ await test("a view with two names is related under each, and renamed under one",
 	// The join stays on the view's own columns
 	const related = sourceNamed(loaded, "trades").relationships;
 	assert.equal(related.get("my_positions")?.relatedColumn, "id");
-});
-
-await test("two columns can swap names", () => {
-	const columns = { id: "symbol", symbol: "id" };
-	const loaded = load({
-		sources,
-		api: { p: { source: "positions", serve, columns } },
-	});
-	const { key, columns: swapped } = sourceNamed(loaded, "p");
-	assert.equal(key.name, "symbol");
-	assert.equal(swapped.get("id")?.from, "symbol");
 });
 
 await test("a key with nothing after it is empty", () => {

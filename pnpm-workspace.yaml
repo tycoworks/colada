@@ -11,3 +11,5 @@ allowBuilds:
   # Its binary comes in a package of its own for each platform, so its install script, which only checks
   # that binary, needn't run
   "@bufbuild/buf": false
+  # Its install script only warns about the version range that names it
+  "@apollo/protobufjs": false

@@ -2,7 +2,7 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    # The connector's tests only read, so an empty Materialize is all they need
+    # The tests make any tables they need, so it starts empty
     services:
       materialize:
         image: materialize/materialized:v26.49.0
@@ -57,7 +57,8 @@ jobs:
         with:
           cache: pnpm
           node-version: 22.13.0
-      - run: pnpm install --prod --engine-strict --ignore-scripts
+      # The gateway ships as an image with its own Node, so it isn't held to the oldest one an app can use
+      - run: pnpm --filter "!@tycoworks/colada-gateway" install --prod --engine-strict --ignore-scripts
 
 name: CI
 

@@ -6,11 +6,27 @@
 	"license": "MIT OR Apache-2.0",
 	"type": "module",
 	"scripts": {
+		"start": "node src/main.ts",
 		"test": "node --test \"test/**/*.test.ts\"",
 		"typecheck": "tsc"
 	},
 	"dependencies": {
+		"@connectrpc/connect": "^2.4.2",
+		"@connectrpc/connect-node": "^2.4.2",
+		"@graphql-hive/gateway-runtime": "3.1.1",
+		"@graphql-hive/logger": "^2.0.0",
+		"@graphql-mesh/transport-common": "^2.0.5",
+		"@graphql-tools/utils": "^13.2.3",
+		"@theguild/federation-composition": "^0.30.0",
+		"@tycoworks/colada-protocol": "workspace:*",
+		"@tycoworks/colada-service": "workspace:*",
+		"drizzle-orm": "^0.45.4",
+		"graphql": "^17.1.0",
 		"yaml": "^2.9.1",
 		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@types/pg": "^8.23.1",
+		"pg": "^8.23.1"
 	}
 }

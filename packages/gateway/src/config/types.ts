@@ -24,8 +24,14 @@ export interface Column {
 	// The view's name for it
 	from: string;
 	type: PostgresType;
-	// An enum's values, lowest first, for filters to check and compare. The view holds them as text.
-	values?: string[];
+	// Its enum, if it has one. The view holds its values as text.
+	enum?: Enum;
+}
+
+export interface Enum {
+	name: string;
+	// Lowest first
+	values: string[];
 }
 
 // The rows of another source that match a row of this one, by a foreign key between their views. From

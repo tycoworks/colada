@@ -1,0 +1,35 @@
+// Runs SQL on the app's database, through the connector
+import { createClient } from "@connectrpc/connect";
+import { createGrpcTransport } from "@connectrpc/connect-node";
+import { ConnectorService } from "@tycoworks/colada-protocol";
+import assert from "node:assert/strict";
+
+export interface Connector {
+	// Aborting the signal ends the call
+	query(sql: string, signal?: AbortSignal): Promise<Row[]>;
+}
+
+// A row's values, in the order the SQL selects them
+export type Row = unknown[];
+
+export function connectTo(url: string): Connector {
+	const client = createClient(
+		ConnectorService,
+		createGrpcTransport({ baseUrl: url }),
+	);
+	return {
+		async query(sql, signal) {
+			const rows: Row[] = [];
+			for await (const response of client.query({ sql }, { signal })) {
+				rows.push(...response.rows.map(toRow));
+			}
+			return rows;
+		},
+	};
+}
+
+function toRow(json: string): Row {
+	const values: unknown = JSON.parse(json);
+	assert(Array.isArray(values), "The connector sent a row that isn't a list");
+	return values;
+}

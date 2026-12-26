@@ -57,8 +57,12 @@ function readColumns(
 	const columns = new Map<string, Column>();
 	for (const [name, typeName] of types) {
 		const values = enums.get(typeName);
-		const type = values ? PostgresType.Text : readType(typeName, name, view);
-		columns.set(name, { name, from: name, type, values });
+		columns.set(name, {
+			name,
+			from: name,
+			type: values ? PostgresType.Text : readType(typeName, name, view),
+			enum: values && { name: typeName, values },
+		});
 	}
 	return columns;
 }
