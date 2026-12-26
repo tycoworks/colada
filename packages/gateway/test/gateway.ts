@@ -1,10 +1,9 @@
 // Runs the gateway as its container does, and sends it GraphQL
+import getPort from "get-port";
 import { createClient } from "graphql-sse";
-import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -14,7 +13,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const directory = mkdtempSync(join(tmpdir(), "gateway-"));
 	const path = join(directory, "schema.yaml");
 	writeFileSync(path, schema);
-	const port = await freePort();
+	const port = await getPort();
 	const gateway = await startService("src/main.ts", {
 		GATEWAY_PORT: String(port),
 		CONNECTOR_URL: connectorUrl,
@@ -31,15 +30,6 @@ export async function startGateway(schema: string, connectorUrl: string) {
 			return gateway.stop();
 		},
 	};
-}
-
-// The messages of a subscription that ends by itself
-export async function allOf(messages: AsyncIterable<unknown>) {
-	const all = [];
-	for await (const message of messages) {
-		all.push(message);
-	}
-	return all;
 }
 
 // Starts a service with only these settings, and waits until it's listening
@@ -65,16 +55,6 @@ export async function startService(
 			return service.exitCode;
 		},
 	};
-}
-
-export async function freePort() {
-	const server = createServer().listen(0);
-	await once(server, "listening");
-	const address = server.address();
-	server.close();
-	await once(server, "close");
-	assert(address !== null && typeof address === "object");
-	return address.port;
 }
 
 async function ask(

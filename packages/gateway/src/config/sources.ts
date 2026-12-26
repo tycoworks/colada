@@ -1,4 +1,5 @@
 // Turns schema.yaml into the sources callers read
+import { assertEnumValueName, assertName } from "graphql";
 import { readSchema, type Schema } from "./schema.ts";
 import {
 	PostgresType,
@@ -8,9 +9,6 @@ import {
 	type Relationship,
 	type Source,
 } from "./types.ts";
-
-// GraphQL allows fewer names than Postgres does
-const GRAPHQL_NAME = /^[_a-zA-Z][_a-zA-Z0-9]*$/;
 
 // A table or view, before api names it. Its columns still have the view's own names.
 interface View {
@@ -153,7 +151,7 @@ function rename(column: Column, newNames: Map<string, string>): Column {
 	return { ...column, name: newNames.get(column.from) ?? column.name };
 }
 
-// Every name that callers use has to be one GraphQL allows. A view's own names can be anything.
+// GraphQL allows fewer names than Postgres does, so this checks every one that callers use
 function checkNames(sources: Source[]): void {
 	for (const { name, columns } of sources) {
 		checkName(name, `API name '${name}' isn't allowed`);
@@ -172,15 +170,24 @@ function checkNames(sources: Source[]): void {
 function checkEnum({ name, values }: Enum): void {
 	checkName(name, `Enum '${name}' isn't allowed`);
 	for (const value of values) {
-		checkName(value, `Enum '${name}' can't have the value '${value}'`);
+		checkName(
+			value,
+			`Enum '${name}' can't have the value '${value}'`,
+			assertEnumValueName,
+		);
 	}
 }
 
-function checkName(name: string, problem: string): void {
-	if (!GRAPHQL_NAME.test(name)) {
-		throw new Error(
-			`${problem}. A GraphQL name has only letters, digits, and underscores, and doesn't start with a digit`,
-		);
+// GraphQL's own reason is the error's cause
+function checkName(
+	name: string,
+	problem: string,
+	assertAllowed = assertName,
+): void {
+	try {
+		assertAllowed(name);
+	} catch (cause) {
+		throw new Error(problem, { cause });
 	}
 }
 

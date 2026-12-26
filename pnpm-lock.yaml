@@ -188,6 +188,9 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
+      '@tsconfig/node26':
+        specifier: 26.0.2
+        version: 26.0.2
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -274,6 +277,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      get-port:
+        specifier: ^7.2.0
+        version: 7.2.0
 
   packages/gateway:
     dependencies:
@@ -323,6 +329,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      get-port:
+        specifier: ^7.2.0
+        version: 7.2.0
       graphql-sse:
         specifier: ^2.6.4
         version: 2.6.4(graphql@17.1.0)
@@ -1370,6 +1379,9 @@ packages:
     peerDependencies:
       graphql: ^16.0.0 || ^17.0.0
 
+  '@tsconfig/node26@26.0.2':
+    resolution: {integrity: sha512-RIBSoNGQxUQ8r4hSrEzS6TrUneoKaCuX6BjL4zF3wqttGq2w06zCea4d8P1gRvM/HZyDT1FQJ8trZSyy/63oMg==}
+
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -1847,6 +1859,10 @@ packages:
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
+
+  get-port@7.2.0:
+    resolution: {integrity: sha512-afP4W205ONCuMoPBqcR6PSXnzX35KTcJygfJfcp+QY+uwm3p20p1YczWXhlICIzGMCxYBQcySEcOgsJcrkyobg==}
+    engines: {node: '>=16'}
 
   get-proto@1.0.1:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
@@ -3638,6 +3654,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@tsconfig/node26@26.0.2': {}
+
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -4099,6 +4117,8 @@ snapshots:
       has-symbols: 1.1.0
       hasown: 2.0.4
       math-intrinsics: 1.1.0
+
+  get-port@7.2.0: {}
 
   get-proto@1.0.1:
     dependencies:

@@ -275,7 +275,7 @@ const mistakes: [string, object, string][] = [
 	[
 		"an API name that GraphQL doesn't allow",
 		{ sources, api: { "my-trades": api.trades } },
-		"API name 'my-trades' isn't allowed. A GraphQL name has only letters,",
+		"API name 'my-trades' isn't allowed",
 	],
 	[
 		"a column that needs a new name for GraphQL",

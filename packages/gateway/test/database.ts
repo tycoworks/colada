@@ -1,6 +1,7 @@
 // Runs a gateway and a connector on tables of a test's own, in the Materialize that DATABASE_HOST names
+import getPort from "get-port";
 import { Client } from "pg";
-import { freePort, startGateway, startService } from "./gateway.ts";
+import { startGateway, startService } from "./gateway.ts";
 
 const {
 	DATABASE_HOST = "",
@@ -20,7 +21,7 @@ const TEST_DATABASE = `gateway_test_${String(process.pid)}`;
 export async function startOnTables(tables: string[], schema: string) {
 	await run(DATABASE_NAME, [`create database ${TEST_DATABASE}`]);
 	await run(TEST_DATABASE, tables);
-	const port = String(await freePort());
+	const port = String(await getPort());
 	const connector = await startService("../connector/src/main.ts", {
 		CONNECTOR_PORT: port,
 		DATABASE_HOST,

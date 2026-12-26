@@ -28,6 +28,7 @@
 	},
 	"devDependencies": {
 		"@types/pg": "^8.23.1",
+		"get-port": "^7.2.0",
 		"graphql-sse": "^2.6.4",
 		"pg": "^8.23.1"
 	}

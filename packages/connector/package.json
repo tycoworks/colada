@@ -20,6 +20,7 @@
 		"pg": "^8.23.1"
 	},
 	"devDependencies": {
-		"@types/pg": "^8.23.1"
+		"@types/pg": "^8.23.1",
+		"get-port": "^7.2.0"
 	}
 }

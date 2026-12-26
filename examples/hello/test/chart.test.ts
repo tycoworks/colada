@@ -133,8 +133,10 @@ await test(
 	{ timeout: 10_000 },
 	async () => {
 		const { PATH } = process.env;
+		// Any free port, since another program may have the chart's
+		const settings = { ...SETTINGS, CONNECTOR_PORT: "0" };
 		const running = spawn("node", [CONNECTOR], {
-			env: { PATH, ...SETTINGS, DATABASE_PASSWORD: "" },
+			env: { PATH, ...settings, DATABASE_PASSWORD: "" },
 			stdio: ["ignore", "pipe", "inherit"],
 		});
 		const output: unknown[] = await once(running.stdout, "data");

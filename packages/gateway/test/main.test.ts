@@ -2,11 +2,12 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
+import getPort from "get-port";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http2";
 import { after, before, describe, test } from "node:test";
-import { allOf, freePort, startGateway } from "./gateway.ts";
+import { startGateway } from "./gateway.ts";
 
 const SCHEMA = `
 sources:
@@ -56,7 +57,7 @@ const connector = createServer(
 let gateway: Awaited<ReturnType<typeof startGateway>>;
 
 async function start() {
-	const port = await freePort();
+	const port = await getPort();
 	connector.listen(port);
 	gateway = await startGateway(SCHEMA, `http://localhost:${String(port)}`);
 }
@@ -87,7 +88,7 @@ await describe("a gateway", options, async () => {
 	});
 
 	await test("ends a subscription that fails with an error, and its log says why", async () => {
-		const messages = await allOf(
+		const messages = await Array.fromAsync(
 			gateway.subscribe("subscription { unlucky { key } }"),
 		);
 		assert.partialDeepStrictEqual(messages, [

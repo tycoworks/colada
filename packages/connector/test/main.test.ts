@@ -2,12 +2,12 @@
 import { Code, createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
+import getPort from "get-port";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { freePort } from "./connector.ts";
 
 const SQL = "select $1::text";
 const PARAM = "private";
@@ -16,7 +16,7 @@ await test(
 	"the log says when the connector starts and stops, and why a call failed",
 	{ timeout: 10_000 },
 	async () => {
-		const port = await freePort();
+		const port = await getPort();
 		const connector = spawn("node", ["src/main.ts"], {
 			env: {
 				...process.env,

@@ -1,15 +1,12 @@
 {
+	"extends": "@tsconfig/node26/tsconfig.json",
 	"compilerOptions": {
 		"declaration": true,
 		"erasableSyntaxOnly": true,
-		"module": "nodenext",
-		"moduleResolution": "nodenext",
+		// The standard one, and Array.fromAsync, which it leaves out
+		"lib": ["ES2025", "ESNext.Array"],
 		"noEmit": true,
 		"resolveJsonModule": true,
-		"rewriteRelativeImportExtensions": true,
-		"skipLibCheck": true,
-		"strict": true,
-		"target": "ES2023",
-		"types": ["node"]
+		"rewriteRelativeImportExtensions": true
 	}
 }

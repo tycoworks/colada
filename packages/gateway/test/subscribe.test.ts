@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { z } from "zod";
 import { options, startOnTables } from "./database.ts";
-import { allOf } from "./gateway.ts";
 
 const TABLES = [
 	"create table trades (id int, symbol text, quantity bigint)",
@@ -126,7 +125,7 @@ await describe("a subscription", options, async () => {
 	});
 
 	await test("that fails tells the log why, and not the client", async () => {
-		const messages = await allOf(
+		const messages = await Array.fromAsync(
 			gateway.subscribe("subscription { missing { key } }"),
 		);
 		assert.partialDeepStrictEqual(messages, [

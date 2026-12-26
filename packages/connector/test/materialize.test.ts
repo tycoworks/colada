@@ -1,13 +1,14 @@
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, type CallOptions } from "@connectrpc/connect";
+import getPort from "get-port";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { connect, createServer, type Socket } from "node:net";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { materialize } from "../src/database/materialize.ts";
-import { freePort, start, valuesOf } from "./connector.ts";
+import { start, valuesOf } from "./connector.ts";
 
 // These only read, and need no tables
 const {
@@ -345,7 +346,7 @@ await test(
 	async () => {
 		// Stands between the connector and Materialize, so the connection can be cut
 		const sockets: Socket[] = [];
-		const port = await freePort();
+		const port = await getPort();
 		const proxy = createServer((socket) => {
 			const database = connect(settings.port, settings.host);
 			sockets.push(socket, database);
