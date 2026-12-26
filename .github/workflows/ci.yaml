@@ -20,8 +20,6 @@ jobs:
       - uses: ./.github/actions/prepare
       - run: pnpm build
       - parallel:
-          - name: Build
-            run: node packages/colada/dist/index.mjs
           - name: Connector Image
             run: docker build packages/connector
           - name: Worker Image
