@@ -2,10 +2,12 @@
 import { asc, desc, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { GraphQLError } from "graphql";
-import assert from "node:assert/strict";
-import { Argument, Direction, type Arguments } from "./api/arguments.ts";
-import type { Column, Source } from "./config/types.ts";
-import type { Statement } from "./connector.ts";
+import { Argument, Direction, type Arguments } from "../api/arguments.ts";
+import { columnOf } from "../config/sources.ts";
+import type { Column, Source } from "../config/types.ts";
+import type { Statement } from "../connector.ts";
+import { identifier } from "./columns.ts";
+import { toCondition } from "./filter.ts";
 
 // How SQL writes each direction
 const SORTS: Record<Direction, (column: SQL) => SQL> = {
@@ -23,9 +25,11 @@ export function selectRows(
 	columns: Column[],
 	args: Arguments,
 ): Statement {
+	const where = args[Argument.Where];
 	const rows = new QueryBuilder()
 		.select(fieldsOf(columns))
 		.from(identifier(source.view))
+		.where(where ? toCondition(source, where) : undefined)
 		.orderBy(...sortsOf(source, args))
 		.$dynamic();
 	const limit = countOf(Argument.Limit, args);
@@ -45,15 +49,13 @@ function fieldsOf(columns: Column[]): Record<string, SQL> {
 	);
 }
 
-function sortsOf({ columns }: Source, args: Arguments): SQL[] {
+function sortsOf(source: Source, args: Arguments): SQL[] {
 	const sorts = args[Argument.OrderBy] ?? [];
 	return sorts
 		.flatMap((sort) => Object.entries(sort))
-		.map(([name, direction]) => {
-			const column = columns.get(name);
-			assert(column, `There's no column '${name}' to sort by`);
-			return SORTS[direction](identifier(column.from));
-		});
+		.map(([name, direction]) =>
+			SORTS[direction](identifier(columnOf(source, name).from)),
+		);
 }
 
 // How many rows to give, or to skip. Drizzle would leave out a negative limit, and so give every row.
@@ -66,8 +68,4 @@ function countOf(
 		throw new GraphQLError(`'${argument}' can't be negative`);
 	}
 	return count;
-}
-
-function identifier(name: string): SQL {
-	return sql`${sql.identifier(name)}`;
 }

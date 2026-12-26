@@ -28,8 +28,8 @@ export const SCALARS: Record<PostgresType, GraphQLScalarType> = {
 	[PostgresType.Date]: scalar("date"),
 	[PostgresType.Time]: scalar("time"),
 	[PostgresType.Interval]: scalar("interval"),
-	[PostgresType.Json]: scalar("json"),
-	[PostgresType.Jsonb]: scalar("jsonb"),
+	[PostgresType.Json]: json("json"),
+	[PostgresType.Jsonb]: json("jsonb"),
 	[PostgresType.Bytea]: scalar("bytea"),
 };
 
@@ -42,6 +42,14 @@ export function customScalars(sources: Source[]): GraphQLScalarType[] {
 // Sends each value as the connector gives it
 function scalar(name: string) {
 	return new GraphQLScalarType({ name });
+}
+
+// The database reads JSON as text, so a filter's value is sent as that
+function json(name: string) {
+	return new GraphQLScalarType({
+		name,
+		coerceInputValue: (value) => JSON.stringify(value),
+	});
 }
 
 // The connector gives int8 and numeric as text, which keeps every digit. Clients get a number, which keeps

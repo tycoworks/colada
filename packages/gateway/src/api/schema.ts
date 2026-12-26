@@ -1,7 +1,8 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
 import { columnsOf, servedWith } from "../config/sources.ts";
 import { Operation, type Column, type Source } from "../config/types.ts";
-import { Argument, Direction } from "./arguments.ts";
+import { operatorsOf } from "../sql/operators.ts";
+import { Argument, Direction, Logic } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
 // The type that holds each operation's fields
@@ -39,6 +40,12 @@ export function generateSchema(sources: Source[]): string {
 
 		# What happened to a row
 		enum ${ROW_OPERATION} { ${Object.values(RowOperation).join(" ")} }
+
+		# The ways to compare each type of column
+		${comparisonTypes(sources)}
+
+		# What each source's rows can be filtered by
+		${filterTypes(sources)}
 
 		# Which way a column sorts, and where its nulls go
 		enum ${DIRECTION} { ${Object.values(Direction).join(" ")} }
@@ -80,6 +87,43 @@ function rowTypes(sources: Source[]): string {
 			}`,
 		),
 	);
+}
+
+function comparisonTypes(sources: Source[]): string {
+	const types = columnsOf(sources).map((column) => {
+		const type = typeName(column);
+		const fields = operatorsOf(column).map(
+			({ name, takes }) => `${name}: ${takes(type)}`,
+		);
+		return `input ${comparisonTypeName(type)} { ${lines(fields)} }`;
+	});
+	// Columns can share a type
+	return lines([...new Set(types)]);
+}
+
+function comparisonTypeName(type: string): string {
+	return `${type}_comparison_exp`;
+}
+
+function filterTypes(sources: Source[]): string {
+	return lines(
+		sources.map(({ name, columns }) => {
+			const filter = filterTypeName(name);
+			const comparisons = [...columns.values()].map(
+				(column) => `${column.name}: ${comparisonTypeName(typeName(column))}`,
+			);
+			return `input ${filter} {
+				${lines(comparisons)}
+				${Logic.And}: [${filter}!]
+				${Logic.Or}: [${filter}!]
+				${Logic.Not}: ${filter}
+			}`;
+		}),
+	);
+}
+
+function filterTypeName(source: string): string {
+	return `${source}_bool_exp`;
 }
 
 // Each one takes a single column, since GraphQL wouldn't keep the order of several
@@ -145,6 +189,7 @@ function rootType(
 
 function argumentsOf(source: string): string {
 	return lines([
+		`${Argument.Where}: ${filterTypeName(source)}`,
 		`${Argument.OrderBy}: [${orderTypeName(source)}!]`,
 		`${Argument.Limit}: Int`,
 		`${Argument.Offset}: Int`,

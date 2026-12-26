@@ -23,7 +23,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		log: gateway.log,
-		query: (query: string, signal?: AbortSignal) => ask(url, query, signal),
+		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string) => client.iterate({ query }),
 		stop: async () => {
 			rmSync(directory, { recursive: true });
@@ -57,15 +57,20 @@ export async function startService(
 	};
 }
 
+export interface QueryOptions {
+	variables?: Record<string, unknown>;
+	signal?: AbortSignal;
+}
+
 async function ask(
 	url: string,
 	query: string,
-	signal?: AbortSignal,
+	{ variables = {}, signal }: QueryOptions = {},
 ): Promise<unknown> {
 	const response = await fetch(url, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ query }),
+		body: JSON.stringify({ query, variables }),
 		signal: signal ?? null,
 	});
 	return response.json();

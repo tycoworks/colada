@@ -152,6 +152,24 @@ await describe("a subscription", options, async () => {
 		await leave();
 	});
 
+	await test("sends an insert for a row that starts to match a filter, and a delete when it stops", async () => {
+		const { next, leave } = subscribe(`subscription {
+			positions(where: { quantity: { _gt: 100 } }) { operation key }
+		}`);
+		assert.deepEqual(await next(), { positions: [] });
+
+		await gateway.change("update positions set quantity = 200 where id = 2");
+		assert.deepEqual(await next(), {
+			positions: [{ operation: "INSERT", key: 2 }],
+		});
+
+		await gateway.change("update positions set quantity = 20 where id = 2");
+		assert.deepEqual(await next(), {
+			positions: [{ operation: "DELETE", key: 2 }],
+		});
+		await leave();
+	});
+
 	await test("ends after its first message when its rows can never change", async () => {
 		const messages = await Array.fromAsync(
 			gateway.subscribe("subscription { positions(limit: 0) { key } }"),

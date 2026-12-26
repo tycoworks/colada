@@ -70,7 +70,9 @@ await describe("a gateway", options, async () => {
 		const client = new AbortController();
 		const started = once(calls, "started");
 		const ended = once(calls, "ended");
-		const answer = gateway.query("{ positions { id } }", client.signal);
+		const answer = gateway.query("{ positions { id } }", {
+			signal: client.signal,
+		});
 		await started;
 		client.abort();
 		await assert.rejects(answer, { name: "AbortError" });

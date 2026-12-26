@@ -37,6 +37,11 @@ export function columnsOf(sources: Source[]): Column[] {
 	return sources.flatMap(({ columns }) => [...columns.values()]);
 }
 
+// By the name callers use, which GraphQL has checked
+export function columnOf({ name, columns }: Source, column: string): Column {
+	return lookup(columns, column, `'${name}' has no column '${column}'`);
+}
+
 function checkForeignKeys({ sources: views }: Schema): void {
 	for (const [view, { columns, foreign_keys }] of views) {
 		const use = `Source '${view}' has a foreign key`;

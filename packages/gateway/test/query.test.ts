@@ -116,9 +116,29 @@ api:
     serve: [subscription]
 `;
 
+// The row of every type, as clients get it
+const EVERY_VALUE = {
+	int2: 7,
+	int8: 9007199254740991,
+	float4: 1.5,
+	float8: 2.25,
+	numeric: 1234.5678,
+	varchar: "hello",
+	bpchar: "ab",
+	bool: true,
+	uuid: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+	timestamp: "2026-01-01T09:30:00.5",
+	timestamptz: "2026-01-01T07:30:00+00:00",
+	date: "2026-01-02",
+	time: "09:30:00",
+	interval: "1 day 02:03:04",
+	jsonb: { side: "buy" },
+	bytea: "\\x0102",
+};
+
 // The gateway's log, and what it answers to a query
 let log: unknown[];
-let query: (query: string) => Promise<unknown>;
+let query: Awaited<ReturnType<typeof startOnTables>>["query"];
 let stop: () => Promise<void>;
 
 async function start() {
@@ -188,27 +208,26 @@ await describe("a query", options, async () => {
 			}
 		}`;
 		assert.deepEqual(await rowsOf(request), {
-			every_type: new Set([
-				{
-					int2: 7,
-					int8: 9007199254740991,
-					float4: 1.5,
-					float8: 2.25,
-					numeric: 1234.5678,
-					varchar: "hello",
-					bpchar: "ab",
-					bool: true,
-					uuid: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-					timestamp: "2026-01-01T09:30:00.5",
-					timestamptz: "2026-01-01T07:30:00+00:00",
-					date: "2026-01-02",
-					time: "09:30:00",
-					interval: "1 day 02:03:04",
-					jsonb: { side: "buy" },
-					bytea: "\\x0102",
-				},
-			]),
+			every_type: new Set([EVERY_VALUE]),
 		});
+	});
+
+	await test("can find a row by each type of value, as it's given", async () => {
+		const request = `query ($same: every_type_bool_exp, $different: every_type_bool_exp) {
+			same: every_type(where: $same) { id }
+			different: every_type(where: $different) { id }
+		}`;
+		for (const [column, value] of Object.entries(EVERY_VALUE)) {
+			const variables = {
+				same: { [column]: { _eq: value } },
+				different: { [column]: { _neq: value } },
+			};
+			assert.deepEqual(
+				await query(request, { variables }),
+				{ data: { same: [{ id: 1 }], different: [] } },
+				column,
+			);
+		}
 	});
 
 	await test("gives NaN and infinity as text, which GraphQL's Float can't hold", async () => {

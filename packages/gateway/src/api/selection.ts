@@ -7,7 +7,7 @@ import {
 } from "graphql";
 import type { Column, Source } from "../config/types.ts";
 import type { Row, Statement } from "../connector.ts";
-import { selectRows } from "../sql.ts";
+import { selectRows } from "../sql/select.ts";
 import type { Arguments } from "./arguments.ts";
 
 export interface Selection {
