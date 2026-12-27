@@ -1,5 +1,5 @@
 // The app's Helm chart, which holds the chart of each service the app needs, and passes it its settings
-import { cp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 
@@ -38,6 +38,7 @@ export async function writeChart(
 ): Promise<void> {
 	const chart = join(dir, CHART);
 	await rm(chart, { recursive: true, force: true });
+	await mkdir(chart, { recursive: true });
 	for (const service of services) {
 		await copyChart(service, join(chart, CHARTS));
 	}

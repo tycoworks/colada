@@ -12,7 +12,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
 - [x] CI builds every image, and checks the chart that `colada build` writes.
 - [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows.
-- [ ] An app with only reads, whose chart has no worker and needs no Restate.
+- [x] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] Health checks for the connector and the gateway.
 - [ ] Encrypted connections to the database.
 - [ ] Only the gateway and the app's own services can reach the connector, since it gives any view the app lists to whoever asks.

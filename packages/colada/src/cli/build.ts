@@ -1,7 +1,7 @@
 // colada build: writes what Kubernetes needs to run an app
 import { type Service, ServiceName, writeChart } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
-import { type Settings, readSettings } from "./settings.ts";
+import { readSettings } from "./settings.ts";
 import { bundleWorker } from "./worker.ts";
 
 export async function build(
@@ -9,22 +9,19 @@ export async function build(
 	dir: string,
 	name: string,
 ): Promise<void> {
-	const settings = await readSettings(app);
-	await bundleWorker(app, dir, name);
-	await writeChart(dir, name, servicesFor(settings));
-}
-
-// The services the app needs, each with the settings its own chart takes
-function servicesFor(settings: Settings): Service[] {
-	const { port, database, queries, subscriptions } = settings;
-	const services: Service[] = [
-		{ name: ServiceName.Worker, settings: { port } },
-	];
+	const { port, database, queries, subscriptions } = await readSettings(app);
+	// The services the app needs, each with the settings its own chart takes
+	const services: Service[] = [];
+	if (port !== undefined) {
+		await bundleWorker(app, dir, name);
+		services.push({ name: ServiceName.Worker, settings: { port } });
+	}
 	if (database !== undefined) {
+		const schema = writeSchema({ queries, subscriptions });
 		services.push({
 			name: ServiceName.Connector,
-			settings: { database, schema: writeSchema({ queries, subscriptions }) },
+			settings: { database, schema },
 		});
 	}
-	return services;
+	await writeChart(dir, name, services);
 }

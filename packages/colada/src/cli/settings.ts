@@ -8,7 +8,8 @@ import type { Views } from "./schema.ts";
 
 // What the build takes from the app
 export interface Settings extends Views {
-	port: number;
+	// The port a worker listens on, for Restate. Without one, there's no worker.
+	port?: number;
 	database?: Database;
 }
 
@@ -19,7 +20,7 @@ const VIEWS = z.record(z.string(), z.instanceof(PgView)).default({});
 // The app's file, whose types nothing has checked by the time it's built
 const APP_FILE: z.ZodType<{ default: Settings }> = z.object({
 	default: z.object({
-		port: PORT,
+		port: PORT.optional(),
 		database: z
 			.strictObject({
 				host: z.string().min(1),

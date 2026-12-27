@@ -3,6 +3,7 @@ export interface Mutation {
 	handler: () => unknown;
 }
 
-export function mutation(definition: Mutation): Mutation {
-	return definition;
-}
+// Apps can't have mutations yet
+// export function mutation(definition: Mutation): Mutation {
+// 	return definition;
+// }

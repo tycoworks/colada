@@ -1,9 +1,8 @@
-// Says hello when a client calls it, and serves the greetings in the database
-import { app, mutation } from "@tycoworks/colada";
+// Serves the greetings in the database
+import { app } from "@tycoworks/colada";
 import { greetings } from "./views.ts";
 
 export default app({
-	port: 9080,
 	database: {
 		host: "materialize",
 		port: 6875,
@@ -16,7 +15,4 @@ export default app({
 	},
 	queries: { greetings },
 	subscriptions: { greetings },
-	mutations: {
-		hello: mutation({ handler: () => "hello world" }),
-	},
 });

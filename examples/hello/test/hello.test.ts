@@ -1,5 +1,5 @@
-// Builds the hello example with the colada command, runs its worker behind a Restate server on this machine, and calls its
-// mutation through Restate
+// Builds the hello example's worker with the colada command, runs it behind a Restate server on this machine, and calls
+// its mutation through Restate
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -27,7 +27,7 @@ await test(
 	async (t) => {
 		execFileSync("node_modules/.bin/colada", [
 			"build",
-			"app.ts",
+			"test/worker.ts",
 			BUILD,
 			"--name",
 			"hello",

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { parseAllDocuments, stringify } from "yaml";
 
 const APP = "app.ts";
+const APP_WITH_WORKER = "test/worker.ts";
 // Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
 const TEXT = "build/text";
@@ -120,7 +121,8 @@ await test("each service's chart stands on its own", () => {
 
 await test("the chart runs a connector on the app's database and views", () => {
 	build(APP, HELLO);
-	assert.partialDeepStrictEqual(manifests(HELLO), [
+	const installed = manifests(HELLO);
+	assert.partialDeepStrictEqual(installed, [
 		{
 			kind: "ConfigMap",
 			metadata: { name: "hello-connector" },
@@ -132,8 +134,9 @@ await test("the chart runs a connector on the app's database and views", () => {
 			spec: { ports: [{ port: 50051, targetPort: "grpc" }] },
 		},
 		connector(SETTINGS),
-		{ kind: "RestateDeployment", metadata: { name: "hello" } },
 	]);
+	// No worker, since the app has no mutations
+	assert.equal(installed.length, 3);
 });
 
 await test("a deploy can change the app's settings", () => {
@@ -187,10 +190,13 @@ await test("a setting that looks like a number stays text", () => {
 });
 
 await test("an app that drops its database loses its connector", () => {
-	build(APP, CHANGED);
-	build(changedApp(CHANGED, "database: undefined"), CHANGED);
+	build(APP_WITH_WORKER, CHANGED);
+	build(changedApp(CHANGED, "port: 9080, database: undefined"), CHANGED);
 	const [worker, ...others] = manifests(CHANGED);
-	assert.partialDeepStrictEqual(worker, { kind: "RestateDeployment" });
+	assert.partialDeepStrictEqual(worker, {
+		kind: "RestateDeployment",
+		metadata: { name: "hello" },
+	});
 	assert.deepEqual(others, []);
 });
 
