@@ -318,8 +318,8 @@ importers:
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
       '@graphql-hive/gateway-runtime':
-        specifier: 3.1.1
-        version: 3.1.1(graphql@17.1.0)(pino@10.4.0)
+        specifier: ^3.3.0
+        version: 3.3.0(graphql@17.1.0)(pino@10.4.0)
       '@graphql-hive/logger':
         specifier: ^2.0.0
         version: 2.0.0(pino@10.4.0)
@@ -633,20 +633,14 @@ packages:
   '@fastify/busboy@3.2.7':
     resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
 
-  '@graphql-hive/core@0.25.1':
-    resolution: {integrity: sha512-HbYFuEceXuYxl7grTNjYvvcRM+gOrHI2+lP1EI0fczAq4mk6ofbpGRpnqqqXfbq/6zFOyOaeAvbZSyb5y4nZNQ==}
-    engines: {node: '>=22.23.5'}
-    peerDependencies:
-      graphql: ^16.0.0 || ^17.0.0
-
   '@graphql-hive/core@0.26.1':
     resolution: {integrity: sha512-4zy+R93DzPAr2BkmkKZU/ThJC6wUdYdZadsziS3J6tagp4JYeTiUu60RcxBgKtJ3BawEGzrdJUfxy/T68HuHWA==}
     engines: {node: '>=22.23.5'}
     peerDependencies:
       graphql: ^16.0.0 || ^17.0.0
 
-  '@graphql-hive/gateway-runtime@3.1.1':
-    resolution: {integrity: sha512-kSDGVYlO7C9SYCp/90o/UC5k6Ekvs+bZPleU08SD0r8Igsdt9/a8dZYuv3S+m8hB0hkhH9fu/8i9cvn9HJravw==}
+  '@graphql-hive/gateway-runtime@3.3.0':
+    resolution: {integrity: sha512-VwQwtkX+22lrt7YTmJLuc0s0FwgD4wH3HNujloqmTbzsXOJxzuvYBw89sV+ztUOY6ZaJ3wibjczCsXMU0V7rCQ==}
     engines: {node: '>=22.18.0'}
     peerDependencies:
       graphql: ^16.9.0 || ^17.0.0
@@ -725,8 +719,8 @@ packages:
     peerDependencies:
       graphql: ^16.0.0 || ^17.0.0
 
-  '@graphql-mesh/hmac-upstream-signature@3.1.1':
-    resolution: {integrity: sha512-3AyjRseegl4uuMKFukoWhKGXzHOOUHbGsqJDc2y7JMVznAsjamhZnSXf9tS9sJn4cqplrglCShKwVSu2ho0Zqg==}
+  '@graphql-mesh/hmac-upstream-signature@3.1.2':
+    resolution: {integrity: sha512-L5T0w6+k1MRj4s7oThcWz6TEEpkhUBBZ7tW84z7SgoPRBKBF9k26EBzBJuCe/eyB3ijQT8RExmkjLhlUKm6wkQ==}
     engines: {node: '>=22.18.0'}
     peerDependencies:
       graphql: ^16.9.0 || ^17.0.0
@@ -2858,24 +2852,6 @@ snapshots:
 
   '@fastify/busboy@3.2.7': {}
 
-  '@graphql-hive/core@0.25.1(graphql@17.1.0)(pino@10.4.0)':
-    dependencies:
-      '@graphql-hive/logger': 1.2.0(pino@10.4.0)
-      '@graphql-hive/signal': 3.1.0
-      '@graphql-tools/utils': 13.2.4(graphql@17.1.0)
-      '@whatwg-node/fetch': 0.12.1
-      async-retry: 1.3.3
-      events: 3.3.0
-      graphql: 17.1.0
-      js-md5: 0.8.3
-      lodash.sortby: 4.7.0
-      tiny-lru: 11.4.7
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - '@logtape/logtape'
-      - pino
-      - winston
-
   '@graphql-hive/core@0.26.1(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@graphql-hive/logger': 1.2.0(pino@10.4.0)
@@ -2894,20 +2870,20 @@ snapshots:
       - pino
       - winston
 
-  '@graphql-hive/gateway-runtime@3.1.1(graphql@17.1.0)(pino@10.4.0)':
+  '@graphql-hive/gateway-runtime@3.3.0(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@envelop/core': 6.0.2
       '@envelop/disable-introspection': 10.0.2(@envelop/core@6.0.2)(graphql@17.1.0)
       '@envelop/generic-auth': 12.0.3(@envelop/core@6.0.2)(graphql@17.1.0)
       '@envelop/instrumentation': 2.0.1
-      '@graphql-hive/core': 0.25.1(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-hive/core': 0.26.1(graphql@17.1.0)(pino@10.4.0)
       '@graphql-hive/logger': 2.0.0(pino@10.4.0)
       '@graphql-hive/pubsub': 3.0.1
       '@graphql-hive/signal': 3.1.0
       '@graphql-hive/yoga': 0.52.2(graphql-yoga@6.2.1(graphql@17.1.0)(pino@10.4.0))(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
       '@graphql-mesh/fusion-runtime': 3.0.17(@types/node@26.6.12)(graphql@17.1.0)(pino@10.4.0)
-      '@graphql-mesh/hmac-upstream-signature': 3.1.1(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/hmac-upstream-signature': 3.1.2(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/plugin-response-cache': 0.108.2(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/subgraph': 0.1.8(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
@@ -3023,7 +2999,7 @@ snapshots:
       graphql: 17.1.0
       tslib: 2.9.1
 
-  '@graphql-mesh/hmac-upstream-signature@3.1.1(graphql@17.1.0)(pino@10.4.0)':
+  '@graphql-mesh/hmac-upstream-signature@3.1.2(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
