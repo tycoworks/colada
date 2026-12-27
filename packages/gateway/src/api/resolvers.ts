@@ -9,7 +9,6 @@ import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import type { Changes, Connector, Row } from "../connector.ts";
-import type { Arguments } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import {
 	ROOT_TYPES,
@@ -17,7 +16,13 @@ import {
 	UpdateField,
 	updateTypeName,
 } from "./schema.ts";
-import { KEY, select, subfields, type Selection } from "./selection.ts";
+import {
+	KEY,
+	select,
+	subfields,
+	type Arguments,
+	type Selection,
+} from "./selection.ts";
 
 type QueryResolver = IFieldResolver<unknown, unknown, Arguments>;
 type SubscriptionResolver = IFieldResolverOptions<unknown, unknown, Arguments>;
