@@ -6,19 +6,11 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 2, so until then anyone who can reach the gateway sees everything.
 
-- [x] The connector, which runs queries and subscriptions on Materialize.
-- [x] Materialize in CI, so the connector's tests run there.
-- [x] The database, defined once in `app.ts` and passed down through the chart to the connector, which gets a Dockerfile.
-- [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
-- [x] CI builds every image, and checks the chart that `colada build` writes.
 - [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows. A row related to another works, and lists of them are left.
 - [ ] The gateway's image and chart. Its chart takes over `schema.yaml`, which the connector's chart holds until then.
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
-- [x] The gateway's tests check what a client gets, and not the log. One of them sometimes failed, because it read the log too early.
-- [x] A filter with a part missing is refused, since GraphQL would drop that part and match more rows than the client meant. A filter's variables need a type that ends in `!`, or a default.
 - [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
 - [ ] Enums and relationships in `views.ts`, which positions-app's reads need.
-- [x] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
@@ -49,12 +41,12 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
 
 ### The SDK's shape, and its docs
 
-- [x] Views the database already has, written in TypeScript, from which `colada build` writes `schema.yaml`.
 - [ ] The rest of what a view can be in TypeScript: tables, materialized views, and columns that hold a list. The build refuses a list today.
 - [ ] Two foreign keys between the same two views, such as a buyer and a seller, and one from a view to itself. Both are refused today, because each relationship takes the other view's name.
 - [ ] Views that an app defines itself, made at deploy and private unless clients are given them. To settle first:
   - How a view says its key when it groups rows, or when its key is two columns. A key is one column today.
   - How a view that an app defines gets its relationships, since Drizzle only takes them on a view the database already has.
+  - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
   - How a view changes while the old version of the app is still reading it.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand.
 - [ ] Make clear what the SDK exposes and how it works.
