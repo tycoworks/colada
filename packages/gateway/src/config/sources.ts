@@ -28,7 +28,7 @@ export function servedWith(operation: Operation, sources: Source[]): Source[] {
 }
 
 export function columnsOf(sources: Source[]): Column[] {
-	return sources.flatMap(({ columns }) => [...columns.values()]);
+	return sources.flatMap(({ view }) => [...view.columns.values()]);
 }
 
 // Every name in api, as a source that reads its view
@@ -40,26 +40,19 @@ function nameSources({ api }: Schema, views: Map<string, View>): Source[] {
 			source,
 			`API name '${name}' reads unknown source '${source}'`,
 		);
-		sources.push({
-			name,
-			view: view.name,
-			serve,
-			key: view.key,
-			columns: view.columns,
-			relationships: new Map(),
-		});
+		sources.push({ name, view, serve, relationships: new Map() });
 	}
 	return sources;
 }
 
 // GraphQL allows fewer names than Postgres does, so this checks every one that callers use
 function checkNames(sources: Source[]): void {
-	for (const { name, view, columns } of sources) {
+	for (const { name, view } of sources) {
 		checkName(name, `API name '${name}' isn't allowed`);
-		for (const column of columns.values()) {
+		for (const column of view.columns.values()) {
 			checkName(
 				column.name,
-				`Column '${column.name}' of source '${view}' isn't allowed. The view has to give it another name`,
+				`Column '${column.name}' of source '${view.name}' isn't allowed. The view has to give it another name`,
 			);
 			if (column.enum) {
 				checkEnum(column.enum);
@@ -96,7 +89,7 @@ function checkName(
 // it references
 function relateSources({ sources: views }: Schema, sources: Source[]): void {
 	const reading = (view: string) =>
-		sources.filter((source) => source.view === view);
+		sources.filter((source) => source.view.name === view);
 	for (const [view, { foreign_keys }] of views) {
 		for (const [column, referenced] of foreign_keys) {
 			for (const source of reading(view)) {
@@ -110,7 +103,7 @@ function relateSources({ sources: views }: Schema, sources: Source[]): void {
 
 // Relates a source to the one its column references, and that one back to it
 function relate(source: Source, column: string, target: Source): void {
-	const key = target.key.name;
+	const key = target.view.key.name;
 	addRelationship(source, {
 		source: target,
 		column,

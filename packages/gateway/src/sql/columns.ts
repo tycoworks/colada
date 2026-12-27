@@ -1,9 +1,8 @@
-// Finds a source's columns, and writes them in SQL
-import { lookup, type Column } from "@tycoworks/colada-common";
+// Finds a view's columns, and writes them in SQL
+import { lookup, type Column, type View } from "@tycoworks/colada-common";
 import { sql, type SQL } from "drizzle-orm";
-import type { Source } from "../config/types.ts";
 
-export function columnOf({ name, columns }: Source, column: string): Column {
+export function columnOf({ name, columns }: View, column: string): Column {
 	return lookup(columns, column, `'${name}' has no column '${column}'`);
 }
 

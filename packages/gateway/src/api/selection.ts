@@ -1,6 +1,6 @@
 // What a request selects of a source, whether it's a query or a subscription
 import { collectSubFields } from "@graphql-tools/utils";
-import type { Column } from "@tycoworks/colada-common";
+import type { Column, View } from "@tycoworks/colada-common";
 import {
 	assertObjectType,
 	getArgumentValues,
@@ -42,10 +42,10 @@ function selectionInRows(
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
 ): SelectionSet {
-	const { name, relationships } = source;
+	const { name, view, relationships } = source;
 	const selected = subfields(name, info, fields);
 	return {
-		columns: selectedColumns(source, selected),
+		columns: selectedColumns(view, selected),
 		related: selectedRelated(
 			name,
 			relationships,
@@ -93,13 +93,13 @@ function refuseLists(related: Related[]): void {
 }
 
 // The key is always the first, whether or not it's selected, since it tells rows apart
-function selectedColumns(source: Source, fields: FieldNode[]): Column[] {
+function selectedColumns(view: View, fields: FieldNode[]): Column[] {
 	const names = new Set(fields.map((field) => field.name.value));
-	names.delete(source.key.name);
-	const others = [...source.columns.values()].filter(({ name }) =>
+	names.delete(view.key.name);
+	const others = [...view.columns.values()].filter(({ name }) =>
 		names.has(name),
 	);
-	return [source.key, ...others];
+	return [view.key, ...others];
 }
 
 // Which of the relationships the fields select. The fields are all of the type.

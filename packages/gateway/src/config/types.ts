@@ -1,15 +1,13 @@
-import type { Column, Operation } from "@tycoworks/colada-common";
+import type { Operation, View } from "@tycoworks/colada-common";
 
 // What callers read
 export interface Source {
 	// The name callers use for it
 	name: string;
 	// The view it reads in the database
-	view: string;
+	view: View;
 	// How callers can read it by itself. They can also read any source nested in another.
 	serve: Operation[];
-	key: Column;
-	columns: Map<string, Column>;
 	// By the related source's name
 	relationships: Map<string, Relationship>;
 }

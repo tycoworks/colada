@@ -1,5 +1,5 @@
 // Turns a request's filter into a condition in SQL
-import type { Column } from "@tycoworks/colada-common";
+import type { Column, View } from "@tycoworks/colada-common";
 import { and, not, or, sql, type SQL } from "drizzle-orm";
 import { GraphQLError } from "graphql";
 import {
@@ -9,12 +9,11 @@ import {
 	type Comparisons,
 	type Filter,
 } from "../api/arguments.ts";
-import type { Source } from "../config/types.ts";
 import { columnOf } from "./columns.ts";
 import { COMPARISONS } from "./operators.ts";
 
 // A row matches when it matches every part of the filter
-export function toCondition(source: Source, filter: Filter): SQL {
+export function toCondition(view: View, filter: Filter): SQL {
 	refuseNulls(filter);
 	const {
 		[Logic.And]: every = [],
@@ -24,20 +23,16 @@ export function toCondition(source: Source, filter: Filter): SQL {
 	} = filter;
 	return allOf([
 		...Object.entries(columns).map(([name, comparisons]) =>
-			compare(source, columnOf(source, name), comparisons),
+			compare(view, columnOf(view, name), comparisons),
 		),
-		...every.map((part) => toCondition(source, part)),
-		some && anyOf(some.map((part) => toCondition(source, part))),
-		none && not(toCondition(source, none)),
+		...every.map((part) => toCondition(view, part)),
+		some && anyOf(some.map((part) => toCondition(view, part))),
+		none && not(toCondition(view, none)),
 	]);
 }
 
 // A column matches when it matches every comparison
-function compare(
-	source: Source,
-	column: Column,
-	comparisons: Comparisons,
-): SQL {
+function compare(view: View, column: Column, comparisons: Comparisons): SQL {
 	refuseNulls(comparisons);
 	if (Object.keys(comparisons).length === 0) {
 		throw new GraphQLError(
@@ -48,7 +43,7 @@ function compare(
 		operatorsOf(column)
 			.filter((operator) => operator in comparisons)
 			.map((operator) =>
-				COMPARISONS[operator](source, column, comparisons[operator]),
+				COMPARISONS[operator](view, column, comparisons[operator]),
 			),
 	);
 }

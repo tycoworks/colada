@@ -122,7 +122,7 @@ function toObject(
 		}
 		const relatedRow = toObject(inner, selection, values, listIn);
 		// Every row has a key, so no key means that none matched
-		const key = relatedRow[relationship.source.key.name];
+		const key = relatedRow[relationship.source.view.key.name];
 		object[name] = key === null ? null : relatedRow;
 	}
 	return object;

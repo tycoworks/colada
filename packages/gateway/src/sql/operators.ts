@@ -1,5 +1,5 @@
 // How SQL writes each way to compare a column
-import { PostgresType, type Column } from "@tycoworks/colada-common";
+import { PostgresType, type Column, type View } from "@tycoworks/colada-common";
 import {
 	eq,
 	gt,
@@ -20,11 +20,10 @@ import {
 } from "drizzle-orm";
 import assert from "node:assert/strict";
 import { Operator } from "../api/arguments.ts";
-import type { Source } from "../config/types.ts";
 import { qualified, rank } from "./columns.ts";
 
-// The condition on a source's column, for what the client gave
-type Comparison = (source: Source, column: Column, given: unknown) => SQL;
+// The condition on a view's column, for what the client gave
+type Comparison = (view: View, column: Column, given: unknown) => SQL;
 
 const JSON_TYPES: PostgresType[] = [PostgresType.Json, PostgresType.Jsonb];
 
@@ -37,10 +36,10 @@ export const COMPARISONS: Record<Operator, Comparison> = {
 	[Operator.Lte]: ordering(lte),
 	[Operator.In]: listing(inArray),
 	[Operator.Nin]: listing(notInArray),
-	[Operator.IsNull]: (source, column, given) =>
+	[Operator.IsNull]: (view, column, given) =>
 		given === true
-			? isNull(qualified(source.view, column.name))
-			: isNotNull(qualified(source.view, column.name)),
+			? isNull(qualified(view.name, column.name))
+			: isNotNull(qualified(view.name, column.name)),
 	[Operator.Like]: comparing(like),
 	[Operator.Nlike]: comparing(notLike),
 	[Operator.Ilike]: comparing(ilike),
@@ -59,28 +58,25 @@ export const COMPARISONS: Record<Operator, Comparison> = {
 
 // Compares a column with one value
 function comparing(compare: (column: SQL, value: SQL) => SQL): Comparison {
-	return (source, column, given) =>
-		compare(
-			qualified(source.view, column.name),
-			sql`${valueOf(column, given)}`,
-		);
+	return (view, column, given) =>
+		compare(qualified(view.name, column.name), sql`${valueOf(column, given)}`);
 }
 
 // Compares where a column and one value come in order
 function ordering(compare: (column: SQL, value: SQL) => SQL): Comparison {
-	return (source, column, given) =>
+	return (view, column, given) =>
 		compare(
-			rank(column, qualified(source.view, column.name)),
+			rank(column, qualified(view.name, column.name)),
 			rank(column, sql`${valueOf(column, given)}`),
 		);
 }
 
 // Compares a column with a list of values, which can be empty
 function listing(compare: (column: SQL, values: unknown[]) => SQL): Comparison {
-	return (source, column, given) => {
+	return (view, column, given) => {
 		assert(Array.isArray(given));
 		return compare(
-			qualified(source.view, column.name),
+			qualified(view.name, column.name),
 			given.map((value) => valueOf(column, value)),
 		);
 	};

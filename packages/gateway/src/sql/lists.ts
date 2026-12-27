@@ -1,6 +1,6 @@
 // Writes the SQL for a request that can have lists in its rows, at any depth. Every list's rows are rows of their
 // own in the result, stacked under the request's own.
-import { Operation, PostgresType } from "@tycoworks/colada-common";
+import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Arguments } from "../api/arguments.ts";
@@ -27,7 +27,7 @@ import {
 export interface List {
 	// What its rows are called in the SQL, such as "__rows.trades"
 	table: string;
-	source: Source;
+	view: View;
 	args: Arguments;
 	selection: SelectionSet;
 	// The request's own list has none
@@ -56,7 +56,7 @@ export function toLists(
 	selection: SelectionSet,
 	args: Arguments,
 ): Lists {
-	const own = { table: ROWS, source, args, selection };
+	const own = { table: ROWS, view: source.view, args, selection };
 	return [own, ...listsIn(own, ROWS, selection.related)];
 }
 
@@ -67,9 +67,9 @@ function listsIn(list: List, holder: string, related: Related[]): List[] {
 		if (!relationship.many) {
 			return listsIn(list, table, selection.related);
 		}
-		const { source } = relationship;
+		const { view } = relationship.source;
 		const parent = { list, holder, relationship };
-		const found = { table, source, args, selection, parent };
+		const found = { table, view, args, selection, parent };
 		return [found, ...listsIn(found, table, selection.related)];
 	});
 }
@@ -83,8 +83,8 @@ function isStacked(lists: Lists): boolean {
 // its row number.
 export function selectLists(lists: Lists, operation: Operation): Statement {
 	if (!isStacked(lists)) {
-		const [{ source, selection, args }] = lists;
-		return selectRows(source, selection, args);
+		const [{ view, selection, args }] = lists;
+		return selectRows(view, selection, args);
 	}
 	const tables = lists.map((list) =>
 		new QueryBuilder().$with(list.table).as(rowsOf(list, operation)),
@@ -104,11 +104,11 @@ export function selectLists(lists: Lists, operation: Operation): Statement {
 // A list's rows, read for each row of the list it's in. Each has its related rows, and the keys of the rows
 // it's inside.
 function rowsOf(list: List, operation: Operation) {
-	const { table, source, args, selection, parent } = list;
+	const { table, view, args, selection, parent } = list;
 	const selected = new QueryBuilder().select({
 		...parentKeyFields(list),
 		...toAliasedFields(columnsIn(list)),
-		[ROW_NUMBER]: rowNumber(toSorts(source, table, args), operation).as(
+		[ROW_NUMBER]: rowNumber(toSorts(view, table, args), operation).as(
 			ROW_NUMBER,
 		),
 	});
@@ -116,10 +116,10 @@ function rowsOf(list: List, operation: Operation) {
 		? selected
 				.from(identifier(parent.list.table))
 				.crossJoinLateral(
-					wholeRows(source, args, parentCondition(source, parent)).as(table),
+					wholeRows(view, args, parentCondition(view, parent)).as(table),
 				)
 				.$dynamic()
-		: selected.from(wholeRows(source, args).as(table)).$dynamic();
+		: selected.from(wholeRows(view, args).as(table)).$dynamic();
 	joinRelated(rows, toJoins(table, selection.related));
 	return rows;
 }
@@ -132,14 +132,14 @@ function parentKeyFields(list: List): Record<string, SQL.Aliased> {
 	);
 }
 
-// Matches the source's rows with the row they're in
+// Matches the view's rows with the row they're in
 function parentCondition(
-	source: Source,
+	view: View,
 	{ list, holder, relationship }: Parent,
 ): SQL {
 	const { column, relatedColumn } = relationship;
 	return eq(
-		qualified(source.view, relatedColumn),
+		qualified(view.name, relatedColumn),
 		qualified(list.table, aliasOf(holder, column)),
 	);
 }
@@ -221,7 +221,7 @@ export function keyColumns(lists: Lists): string[] {
 	const [own] = lists;
 	return isStacked(lists)
 		? [LIST, ...lists.map(keyAlias)]
-		: [own.source.key.name];
+		: [own.view.key.name];
 }
 
 // The lists that a list is inside, from the request's own down
@@ -229,6 +229,6 @@ export function parentsOf({ parent }: List): List[] {
 	return parent ? [...parentsOf(parent.list), parent.list] : [];
 }
 
-function keyAlias({ table, source }: List): string {
-	return aliasOf(table, source.key.name);
+function keyAlias({ table, view }: List): string {
+	return aliasOf(table, view.key.name);
 }

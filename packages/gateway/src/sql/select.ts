@@ -1,15 +1,15 @@
-// Writes the SQL for what a request selects from a source
-import type { Column, PostgresType } from "@tycoworks/colada-common";
+// Writes the SQL for what a request selects from a view
+import type { Column, PostgresType, View } from "@tycoworks/colada-common";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
 import { GraphQLError } from "graphql";
 import { Argument, Direction, type Arguments } from "../api/arguments.ts";
-import type { Relationship, Source } from "../config/types.ts";
+import type { Relationship } from "../config/types.ts";
 import type { Statement } from "../connector.ts";
 import { columnOf, identifier, qualified, rank } from "./columns.ts";
 import { toCondition } from "./filter.ts";
 
-// What a request selects in each of a source's rows
+// What a request selects in each of a view's rows
 export interface SelectionSet {
 	columns: Column[];
 	related: Related[];
@@ -55,31 +55,26 @@ const SORTS: Record<Direction, (column: SQL) => SQL> = {
 // For a request with no lists in it. A row's values are its own columns', in order, and then those of each
 // related row, which has its own first too.
 export function selectRows(
-	source: Source,
+	view: View,
 	selection: SelectionSet,
 	args: Arguments,
 ): Statement {
 	const rows =
 		selection.related.length > 0
-			? joinedRows(source, selection, args)
-			: sourceRows(source, selection.columns, args);
+			? joinedRows(view, selection, args)
+			: viewRows(view, selection.columns, args);
 	return rows.toSQL();
 }
 
-// The source's rows that the request asks for, with nothing joined to them. A list's also match the row they're
+// The view's rows that the request asks for, with nothing joined to them. A list's also match the row they're
 // inside.
-function sourceRows(
-	source: Source,
-	columns: Column[],
-	args: Arguments,
-	match?: SQL,
-) {
+function viewRows(view: View, columns: Column[], args: Arguments, match?: SQL) {
 	const where = args[Argument.Where];
 	const rows = new QueryBuilder()
-		.select(toFields(source.view, columns))
-		.from(identifier(source.view))
-		.where(and(match, where ? toCondition(source, where) : undefined))
-		.orderBy(...toSorts(source, source.view, args))
+		.select(toFields(view.name, columns))
+		.from(identifier(view.name))
+		.where(and(match, where ? toCondition(view, where) : undefined))
+		.orderBy(...toSorts(view, view.name, args))
 		.$dynamic();
 	const limit = countOf(Argument.Limit, args);
 	if (limit !== undefined) {
@@ -93,21 +88,21 @@ function sourceRows(
 }
 
 // The same rows with every column, since joins and sorts can need ones that aren't selected
-export function wholeRows(source: Source, args: Arguments, match?: SQL) {
-	return sourceRows(source, [...source.columns.values()], args, match);
+export function wholeRows(view: View, args: Arguments, match?: SQL) {
+	return viewRows(view, [...view.columns.values()], args, match);
 }
 
 // The same rows, each with its related rows. They're joined after the limit, so only the rows that are left get
 // joined, and sorted again, since a join doesn't keep the order.
-function joinedRows(source: Source, selection: SelectionSet, args: Arguments) {
+function joinedRows(view: View, selection: SelectionSet, args: Arguments) {
 	const joins = toJoins(ROWS, selection.related);
 	const joined = new QueryBuilder()
 		.select({
 			...toFields(ROWS, selection.columns),
 			...toAliasedFields(aliasedColumns(joins)),
 		})
-		.from(wholeRows(source, args).as(ROWS))
-		.orderBy(...toSorts(source, ROWS, args))
+		.from(wholeRows(view, args).as(ROWS))
+		.orderBy(...toSorts(view, ROWS, args))
 		.$dynamic();
 	joinRelated(joined, joins);
 	return joined;
@@ -117,7 +112,7 @@ export function joinRelated(rows: PgSelectQueryBuilder, joins: Join[]): void {
 	for (const { table, holder, relationship } of joins) {
 		const { source, column, relatedColumn } = relationship;
 		rows.leftJoin(
-			sql`${identifier(source.view)} as ${identifier(table)}`,
+			sql`${identifier(source.view.name)} as ${identifier(table)}`,
 			eq(qualified(table, relatedColumn), qualified(holder, column)),
 		);
 	}
@@ -168,12 +163,12 @@ export function aliasOf(table: string, name: string): string {
 	return `${table}.${name}`;
 }
 
-export function toSorts(source: Source, table: string, args: Arguments): SQL[] {
+export function toSorts(view: View, table: string, args: Arguments): SQL[] {
 	const sorts = args[Argument.OrderBy] ?? [];
 	return sorts
 		.flatMap((sort) => Object.entries(sort))
 		.map(([name, direction]) => {
-			const column = columnOf(source, name);
+			const column = columnOf(view, name);
 			return SORTS[direction](rank(column, qualified(table, name)));
 		});
 }

@@ -1,5 +1,5 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
-import { Operation, type Column } from "@tycoworks/colada-common";
+import { Operation, type Column, type View } from "@tycoworks/colada-common";
 import {
 	GraphQLBoolean,
 	isInputObjectType,
@@ -134,9 +134,9 @@ function comparisonTypeName(type: string): string {
 
 function filterTypes(sources: Source[]): string {
 	return lines(
-		sources.map(({ name, columns }) => {
+		sources.map(({ name, view }) => {
 			const filter = filterTypeName(name);
-			const comparisons = [...columns.values()].map(
+			const comparisons = [...view.columns.values()].map(
 				(column) => `${column.name}: ${comparisonTypeName(typeName(column))}`,
 			);
 			return `input ${filter} {
@@ -164,8 +164,8 @@ export function isFilterType(type?: GraphQLNamedType): boolean {
 // Each one takes a single column, since GraphQL wouldn't keep the order of several
 function orderTypes(sources: Source[]): string {
 	return lines(
-		sources.map(({ name, columns }) => {
-			const fields = [...columns.keys()].map(
+		sources.map(({ name, view }) => {
+			const fields = [...view.columns.keys()].map(
 				(column) => `${column}: ${DIRECTION}`,
 			);
 			return `input ${orderTypeName(name)} @oneOf { ${lines(fields)} }`;
@@ -179,14 +179,14 @@ function orderTypeName(source: string): string {
 
 function rowFields(source: Source): string {
 	return lines([
-		...columnFields(source),
+		...columnFields(source.view),
 		...relatedFields(source),
 		...listFields(source, (name) => name),
 	]);
 }
 
 // Any column can be null but the key
-function columnFields({ key, columns }: Source): string[] {
+function columnFields({ key, columns }: View): string[] {
 	return [...columns.values()].map((column) => {
 		const required = column.name === key.name ? "!" : "";
 		return `${column.name}: ${typeName(column)}${required}`;
@@ -223,7 +223,7 @@ function updateTypes(sources: Source[]): string {
 		sources.map(
 			(source) => `type ${updateTypeName(source.name)} {
 				${UpdateField.Operation}: ${ROW_OPERATION}!
-				${UpdateField.Key}: ${typeName(source.key)}!
+				${UpdateField.Key}: ${typeName(source.view.key)}!
 				${UpdateField.Data}: ${source.name}
 				${lines(listFields(source, updateTypeName))}
 			}`,

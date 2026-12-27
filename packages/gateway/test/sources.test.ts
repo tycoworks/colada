@@ -88,11 +88,11 @@ api:
 		enum: undefined,
 	};
 	assert.equal(loadedTrades.name, "open_trades");
-	assert.equal(loadedTrades.view, "trades");
+	assert.equal(loadedTrades.view.name, "trades");
 	assert.deepEqual(loadedTrades.serve, ["subscription"]);
-	assert.deepEqual(loadedTrades.key, id);
+	assert.deepEqual(loadedTrades.view.key, id);
 	assert.deepEqual(
-		[...loadedTrades.columns],
+		[...loadedTrades.view.columns],
 		[
 			["id", id],
 			["instrument_id", instrument],
@@ -158,7 +158,7 @@ api:
     source: positions
     serve: [query]
 `);
-	assert.equal(sourceNamed(loaded, "positions").columns.size, 1);
+	assert.equal(sourceNamed(loaded, "positions").view.columns.size, 1);
 });
 
 // Each mistake in a file, and what the error says about it
