@@ -52,6 +52,29 @@ pnpm run lint --fix
 
 Note that you'll need to run `pnpm build` before `pnpm lint` so that lint rules which check the file system can pick up on any built files.
 
+## Testing
+
+Run each package's tests, once everything is built:
+
+```shell
+pnpm test
+```
+
+The hello example's tests need [Helm](https://helm.sh).
+
+The tests that read a database are skipped unless you name one.
+They create a database of their own and drop it at the end, so give them a Materialize that holds nothing you need:
+
+```shell
+docker run --detach --name colada-tests --publish 127.0.0.1:6875:6875 materialize/materialized:v26.49.0
+```
+
+Once it has started, which takes a few seconds, run the tests on it:
+
+```shell
+DATABASE_HOST=127.0.0.1 DATABASE_PORT=6875 DATABASE_USER=materialize DATABASE_NAME=materialize pnpm test
+```
+
 ## Type Checking
 
 You should be able to see suggestions from [TypeScript](https://typescriptlang.org) in your editor for all open files.
