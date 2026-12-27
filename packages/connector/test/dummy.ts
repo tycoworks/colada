@@ -1,4 +1,4 @@
-// A stand-in for a database, which answers any SQL with the same two positions
+// A stand-in for a database, which answers any request with the same two positions
 import { setTimeout } from "node:timers/promises";
 import type { Database, Row } from "../src/database/types.ts";
 
@@ -19,7 +19,7 @@ export const dummy: Database = {
 	query: () => Promise.resolve({ columns: COLUMNS, rows: ROWS }),
 
 	// A new price for Apple every second
-	async *subscribe(_statement, _key, signal) {
+	async *subscribe(_view, _selection, signal) {
 		yield {
 			columns: COLUMNS,
 			timestamp: now(),

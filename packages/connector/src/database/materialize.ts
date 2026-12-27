@@ -1,8 +1,9 @@
 // Reads Materialize, over Postgres's protocol
 import type pg from "pg";
+import { placeOfKey, selectRows, type Statement } from "../sql/select.ts";
 import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
 import { openConnections, run, type DatabaseSettings } from "./connections.ts";
-import type { Database, Result, Row, Statement } from "./types.ts";
+import type { Database, Result, Row } from "./types.ts";
 import { typeNameOf } from "./values.ts";
 
 const CURSOR = "changes";
@@ -16,14 +17,19 @@ const AS_TEXT = { getTypeParser: () => (text: string) => text };
 export function materialize(settings: DatabaseSettings): Database {
 	const connections = openConnections(settings);
 	return {
-		query: (statement, signal) =>
-			connections.forQuery(signal, (connection) =>
+		query: (view, selection, signal) => {
+			const statement = selectRows(view, selection);
+			return connections.forQuery(signal, (connection) =>
 				readRows(connection, statement),
-			),
-		subscribe: (statement, key, signal) =>
-			connections.forSubscription(signal, (connection) =>
-				toBatches(readChanges(connection, statement), key),
-			),
+			);
+		},
+		subscribe: (view, selection, signal) => {
+			const statement = selectRows(view, selection);
+			const key = placeOfKey(view, selection);
+			return connections.forSubscription(signal, (connection) =>
+				toBatches(readChanges(connection, statement), [key]),
+			);
+		},
 	};
 }
 
@@ -76,8 +82,7 @@ async function openCursor(
 	});
 	await run(connection, { text: "BEGIN" });
 	await run(connection, {
-		// The new line is for SQL that ends in a comment
-		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT, PROGRESS)`,
+		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}) WITH (SNAPSHOT, PROGRESS)`,
 		values: params,
 	});
 }

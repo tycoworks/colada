@@ -1,13 +1,7 @@
-import { create, toJson } from "@bufbuild/protobuf";
-import { ValueSchema } from "@bufbuild/protobuf/wkt";
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import {
-	ConnectorService,
-	SelectionSchema,
-	type QueryRequest,
-	type SubscribeRequest,
-} from "@tycoworks/colada-protocol";
+import { ConnectorService, SelectionSchema } from "@tycoworks/colada-protocol";
 import { log, type View } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
@@ -20,14 +14,12 @@ import {
 	type Database,
 	type Result,
 	type Row,
-	type Statement,
 } from "../database/types.ts";
-import { placeOfKey, selectRows } from "../sql/select.ts";
 
 // What a request selects when it doesn't say
 const NOTHING = create(SelectionSchema);
 
-// Serves a database over gRPC on a port, and returns the function that stops it. Stopping ends the open
+// Serves a database's views over gRPC on a port, and returns the function that stops it. Stopping ends the open
 // calls, since a subscription never ends by itself.
 export async function serve(
 	port: number,
@@ -40,24 +32,24 @@ export async function serve(
 			shutdownSignal: shutdown.signal,
 			routes: (router) =>
 				router.service(ConnectorService, {
-					async *query(request, { signal }) {
+					async *query({ from, selection = NOTHING }, { signal }) {
 						try {
-							const statement = toStatement(request, views);
-							yield toQueryResponse(await database.query(statement, signal));
+							const view = viewNamed(from, views);
+							const result = await database.query(view, selection, signal);
+							yield toQueryResponse(result);
 						} catch (error) {
-							throw toConnectError(error, request, signal);
+							throw toConnectError(error, from, signal);
 						}
 					},
-					async *subscribe(request, { signal }) {
+					async *subscribe({ from, selection = NOTHING }, { signal }) {
 						try {
-							const statement = toStatement(request, views);
-							const key = toKey(request, views);
-							const batches = database.subscribe(statement, key, signal);
+							const view = viewNamed(from, views);
+							const batches = database.subscribe(view, selection, signal);
 							for await (const batch of batches) {
 								yield toSubscribeResponse(batch);
 							}
 						} catch (error) {
-							throw toConnectError(error, request, signal);
+							throw toConnectError(error, from, signal);
 						}
 					},
 				}),
@@ -71,24 +63,6 @@ export async function serve(
 		);
 		server.close();
 	};
-}
-
-// A request names a view, or holds SQL until the gateway stops sending it
-function toStatement(
-	{ from, selection = NOTHING, sql, params }: QueryRequest | SubscribeRequest,
-	views: Map<string, View>,
-): Statement {
-	return from === ""
-		? { sql, params: params.map((value) => toJson(ValueSchema, value)) }
-		: selectRows(viewNamed(from, views), selection);
-}
-
-// The columns that identify a row, by their places in what's selected
-function toKey(
-	{ from, selection = NOTHING, key }: SubscribeRequest,
-	views: Map<string, View>,
-): number[] {
-	return from === "" ? key : [placeOfKey(viewNamed(from, views), selection)];
 }
 
 function viewNamed(name: string, views: Map<string, View>): View {
@@ -120,14 +94,14 @@ function toJsonRows(rows: Row[]) {
 // Logs why a call failed, and returns the reason in gRPC's terms
 function toConnectError(
 	error: unknown,
-	{ from: view, sql }: QueryRequest | SubscribeRequest,
+	view: string,
 	signal: AbortSignal,
 ): unknown {
 	// A call that was stopped fails with why it was stopped
 	if (signal.aborted) {
 		return signal.reason;
 	}
-	log.error({ err: error, view, sql }, "A call failed");
+	log.error({ err: error, view }, "A call failed");
 	if (error instanceof InvalidRequestError) {
 		return new ConnectError(error.message, Code.InvalidArgument);
 	}

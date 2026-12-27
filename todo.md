@@ -15,7 +15,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [ ] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] Health checks for the connector and the gateway.
 - [ ] Encrypted connections to the database.
-- [ ] Only the gateway and the app's own services can reach the connector, since it runs any SQL its login allows.
+- [ ] Only the gateway and the app's own services can reach the connector, since it gives any view the app lists to whoever asks.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] positions-app's reads run on colada.
@@ -27,7 +27,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 ## Phase 2: App code that reads and writes
 
-- [ ] Query and subscribe from app code, taking SQL, its parameters, and a key, through one client library that the gateway shares. A small app streams a query written in Drizzle.
+- [ ] Query and subscribe from app code, with the same requests the gateway sends, through one client library that the gateway shares. A small app streams a view.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.

@@ -2,7 +2,7 @@
 	"name": "@tycoworks/colada-connector",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Runs queries and subscriptions on a database.",
+	"description": "Reads a database's views, for queries and subscriptions.",
 	"license": "MIT OR Apache-2.0",
 	"type": "module",
 	"scripts": {

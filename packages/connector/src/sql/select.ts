@@ -3,9 +3,15 @@ import type { OrderBy, Selection } from "@tycoworks/colada-protocol";
 import { Direction, type View } from "@tycoworks/colada-common";
 import { asc, desc, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
-import { InvalidRequestError, type Statement } from "../database/types.ts";
+import { InvalidRequestError } from "../database/types.ts";
 import { columnOf, identifier, rank } from "./columns.ts";
 import { toCondition } from "./filter.ts";
+
+// A SELECT, which names its parameters $1, $2, and so on
+export interface Statement {
+	sql: string;
+	params: unknown[];
+}
 
 const DIRECTIONS = Object.values(Direction);
 
