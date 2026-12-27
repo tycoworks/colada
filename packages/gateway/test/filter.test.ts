@@ -170,6 +170,47 @@ await describe("a filter", options, async () => {
 		}
 	});
 
+	await test("is refused when a part of it could be left out, which would match more rows", async () => {
+		const message =
+			"The filter's variable '$given' needs a type that ends in '!', or a default";
+		for (const [type, filter] of [
+			["String", "{ symbol: { _eq: $given } }"],
+			["Int", "{ quantity: { _gt: 5, _lt: $given } }"],
+			["trades_bool_exp", "{ _or: [{ _not: $given }] }"],
+		]) {
+			const query = `query ($given: ${type}) { trades(where: ${filter}) { id } }`;
+			assert.partialDeepStrictEqual(await gateway.query(query), {
+				errors: [{ message }],
+			});
+		}
+	});
+
+	await test("is refused for a column with nothing to compare it with", async () => {
+		const message = "The filter has nothing to compare 'symbol' with";
+		assert.partialDeepStrictEqual(
+			await gateway.query("{ trades(where: { symbol: {} }) { id } }"),
+			{ errors: [{ message }] },
+		);
+	});
+
+	await test("can be left out whole, or have a variable that always has a value", async () => {
+		const answer = await gateway.query(
+			`query ($filter: trades_bool_exp, $symbol: String = "AAPL", $id: Int!) {
+				all: trades(where: $filter, order_by: [{ id: asc }]) { id }
+				default: trades(where: { symbol: { _eq: $symbol } }) { id }
+				given: trades(where: { id: { _eq: $id } }) { id }
+			}`,
+			{ variables: { id: 2 } },
+		);
+		assert.deepEqual(answer, {
+			data: {
+				all: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+				default: [{ id: 1 }],
+				given: [{ id: 2 }],
+			},
+		});
+	});
+
 	await test("is refused for a value that doesn't fit, before the database is asked", async () => {
 		for (const [query, message] of [
 			["{ trades(where: { status: { _eq: Lost } }) { id } }", /"Lost"/],

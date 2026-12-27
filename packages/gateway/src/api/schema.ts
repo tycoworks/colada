@@ -1,6 +1,10 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
 import { Operation, type Column } from "@tycoworks/colada-common";
-import { GraphQLBoolean } from "graphql";
+import {
+	GraphQLBoolean,
+	isInputObjectType,
+	type GraphQLNamedType,
+} from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import {
@@ -34,6 +38,9 @@ export type RowOperation = (typeof RowOperation)[keyof typeof RowOperation];
 
 const ROW_OPERATION = "row_operation";
 const DIRECTION = "order_by";
+// How the names of a filter's types end
+const COMPARISON = "_comparison_exp";
+const FILTER = "_bool_exp";
 // GraphQL needs at least one query, even when the app has none
 const NO_QUERIES = `type ${ROOT_TYPES[Operation.Query]} { no_queries_available: String }`;
 
@@ -122,7 +129,7 @@ function givenType(operator: Operator, type: string): string {
 }
 
 function comparisonTypeName(type: string): string {
-	return `${type}_comparison_exp`;
+	return `${type}${COMPARISON}`;
 }
 
 function filterTypes(sources: Source[]): string {
@@ -143,7 +150,15 @@ function filterTypes(sources: Source[]): string {
 }
 
 function filterTypeName(source: string): string {
-	return `${source}_bool_exp`;
+	return `${source}${FILTER}`;
+}
+
+// Whether it's a filter, or a part of one
+export function isFilterType(type?: GraphQLNamedType): boolean {
+	return (
+		isInputObjectType(type) &&
+		(type.name.endsWith(FILTER) || type.name.endsWith(COMPARISON))
+	);
 }
 
 // Each one takes a single column, since GraphQL wouldn't keep the order of several

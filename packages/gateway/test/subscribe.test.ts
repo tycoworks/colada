@@ -184,6 +184,17 @@ await describe("a subscription", options, async () => {
 		]);
 	});
 
+	await test("is refused when a part of its filter could be left out", async () => {
+		const message =
+			"The filter's variable '$id' needs a type that ends in '!', or a default";
+		const messages = await Array.fromAsync(
+			gateway.subscribe(
+				"subscription ($id: Int) { quotes(where: { id: { _gt: 0, _lt: $id } }) { key } }",
+			),
+		);
+		assert.partialDeepStrictEqual(messages, [{ errors: [{ message }] }]);
+	});
+
 	await test("can be all an app serves, with a placeholder for its queries", async () => {
 		assert.deepEqual(await gateway.query("{ no_queries_available }"), {
 			data: { no_queries_available: null },

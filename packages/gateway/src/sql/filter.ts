@@ -39,6 +39,11 @@ function compare(
 	comparisons: Comparisons,
 ): SQL {
 	refuseNulls(comparisons);
+	if (Object.keys(comparisons).length === 0) {
+		throw new GraphQLError(
+			`The filter has nothing to compare '${column.name}' with`,
+		);
+	}
 	return allOf(
 		operatorsOf(column)
 			.filter((operator) => operator in comparisons)

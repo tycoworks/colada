@@ -10,6 +10,7 @@ import { parse } from "graphql";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { checkVariables } from "./validation.ts";
 
 // The app's views, as one of the APIs the gateway puts together, and as the way it calls that one
 const VIEWS = "views";
@@ -24,6 +25,7 @@ export async function serve(
 	const views = makeExecutableSchema({ typeDefs: schema, resolvers });
 	const gateway = createGatewayRuntime({
 		logging: new Logger({ writers: [new PinoLogWriter(log)] }),
+		plugins: () => [checkVariables],
 		supergraph: toSupergraph(schema),
 		transportEntries: { [VIEWS]: { kind: VIEWS } },
 		transports: {
