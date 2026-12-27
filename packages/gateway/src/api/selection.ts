@@ -3,44 +3,33 @@ import { collectSubFields } from "@graphql-tools/utils";
 import type { Column } from "@tycoworks/colada-common";
 import {
 	assertObjectType,
+	getArgumentValues,
+	GraphQLError,
 	type FieldNode,
 	type GraphQLResolveInfo,
 } from "graphql";
+import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import type { Source } from "../config/types.ts";
-import type { Row, Statement } from "../connector.ts";
-import { selectRows, type Related, type RowFields } from "../sql/select.ts";
+import { toLists, type Lists } from "../sql/lists.ts";
+import type { Related, SelectionSet } from "../sql/select.ts";
 import type { Arguments } from "./arguments.ts";
 
-export interface Selection {
-	statement: Statement;
-	// Turns a row that the statement gives into an object, by the columns' names, with its related rows inside
-	toObject: (row: Row) => RowObject;
-}
-
-type RowObject = Record<string, unknown>;
-
-// The key is always the first column, whether or not it's selected, since it tells rows apart
-export const KEY = 0;
-
 // The fields are the ones in the request that hold the source's columns
-export function select(
+export function selectedLists(
 	source: Source,
 	args: Arguments,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): Selection {
-	const rowFields = rowFieldsOf(source, info, fields);
-	return {
-		statement: selectRows(source, rowFields, args),
-		toObject: (row) => toObject(rowFields, row.values()),
-	};
+): Lists {
+	return toLists(source, selectionSetOf(source, info, fields), args);
 }
 
-function rowFieldsOf(
+function selectionSetOf(
 	source: Source,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): RowFields {
+): SelectionSet {
 	const selected = subfields(info, source.name, fields);
 	return {
 		columns: selectedColumns(source, selected),
@@ -48,6 +37,7 @@ function rowFieldsOf(
 	};
 }
 
+// The key is always the first, whether or not it's selected, since it tells rows apart
 function selectedColumns(source: Source, fields: FieldNode[]): Column[] {
 	const names = new Set(fields.map((field) => field.name.value));
 	names.delete(source.key.name);
@@ -58,34 +48,40 @@ function selectedColumns(source: Source, fields: FieldNode[]): Column[] {
 }
 
 function selectedRelated(
-	{ relationships }: Source,
+	{ name: holder, relationships }: Source,
 	info: GraphQLResolveInfo,
 	fields: FieldNode[],
 ): Related[] {
 	return [...relationships].flatMap(([name, relationship]) => {
 		const named = fields.filter((field) => field.name.value === name);
 		const { source } = relationship;
-		return named.length > 0
-			? [{ name, relationship, fields: rowFieldsOf(source, info, named) }]
-			: [];
+		if (named.length === 0) {
+			return [];
+		}
+		const args = argumentValues(holder, name, info, named);
+		const selection = selectionSetOf(source, info, named);
+		return [{ name, relationship, args, selection }];
 	});
 }
 
-// Takes the values in the order that selectRows gives them
-function toObject(
-	{ columns, related }: RowFields,
-	values: ArrayIterator<unknown>,
-): RowObject {
-	const object: RowObject = Object.fromEntries(
-		columns.map(({ name }) => [name, values.next().value]),
+// What the request asks of a list. It can ask for the same one twice, but only gets it once.
+function argumentValues(
+	type: string,
+	name: string,
+	info: GraphQLResolveInfo,
+	fields: FieldNode[],
+): Arguments {
+	const field = assertObjectType(info.schema.getType(type)).getFields()[name];
+	assert(field);
+	const [args, ...others] = fields.map((node) =>
+		getArgumentValues(field, node, info.variableValues),
 	);
-	for (const { name, relationship, fields } of related) {
-		const relatedRow = toObject(fields, values);
-		// Every row has a key, so no key means that none matched
-		const key = relatedRow[relationship.source.key.name];
-		object[name] = key === null ? null : relatedRow;
+	if (others.some((other) => !isDeepStrictEqual(other, args))) {
+		throw new GraphQLError(
+			`'${type}' can't have '${name}' twice with different arguments`,
+		);
 	}
-	return object;
+	return args;
 }
 
 // What the given fields, which are all of the type, select within it

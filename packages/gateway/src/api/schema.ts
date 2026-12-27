@@ -189,11 +189,18 @@ function columnFields({ key, columns }: Source): string[] {
 	});
 }
 
-// The row of another source that matches this one, or null if none does. Clients can't ask for lists of them yet.
+// The rows of another source that match this one. When there's one at most, it's null if none does.
 function relatedFields({ relationships }: Source): string[] {
-	return [...relationships]
-		.filter(([, { many }]) => !many)
-		.map(([name, { source }]) => `${name}: ${source.name}`);
+	return [...relationships].map(([name, { source, many }]) =>
+		many
+			? listField(name, source.name, source.name)
+			: `${name}: ${source.name}`,
+	);
+}
+
+// A list with something of the type for each of a source's rows
+function listField(name: string, source: string, type: string): string {
+	return `${name}(${argumentsOf(source)}): [${type}!]!`;
 }
 
 // A deleted row has no data
@@ -223,8 +230,8 @@ function rootType(
 	sources: Source[],
 	typeOf: (source: string) => string,
 ): string {
-	const fields = servedWith(operation, sources).map(
-		({ name }) => `${name}(${argumentsOf(name)}): [${typeOf(name)}!]!`,
+	const fields = servedWith(operation, sources).map(({ name }) =>
+		listField(name, name, typeOf(name)),
 	);
 	return fields.length > 0
 		? `type ${ROOT_TYPES[operation]} { ${lines(fields)} }`
