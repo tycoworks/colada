@@ -27,7 +27,7 @@ export function materialize(settings: DatabaseSettings): Database {
 			const statement = selectRows(view, selection);
 			const key = placeOfKey(view, selection);
 			return connections.forSubscription(signal, (connection) =>
-				toBatches(readChanges(connection, statement), [key]),
+				toBatches(readChanges(connection, statement), key),
 			);
 		},
 	};

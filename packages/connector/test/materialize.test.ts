@@ -209,7 +209,7 @@ await describe("a connector to Materialize", options, async () => {
 	await test("refuses a subscription whose key isn't unique", async () => {
 		await assert.rejects(subscribe("repeated", { columns: ["id", "n"] }), {
 			code: Code.FailedPrecondition,
-			rawMessage: "The key (id) isn't unique",
+			rawMessage: "The key 'id' isn't unique",
 		});
 		await stillWorks();
 	});

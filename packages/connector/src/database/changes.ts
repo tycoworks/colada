@@ -32,18 +32,15 @@ const VALUES = 3;
 const ADDED = "1";
 const REMOVED = "-1";
 
-// The first batch is the rows the subscription starts with. The key is the columns that identify a row, by
-// their places in the statement.
+// The first batch is the rows the subscription starts with. The key is the column that identifies a row, by its
+// place in the statement.
 export async function* toBatches(
 	fetches: AsyncIterable<Fetched>,
-	key: number[],
+	key: number,
 ): AsyncGenerator<Batch> {
 	let first = true;
 	for await (const { timestamp, fields, rows } of byTimestamp(fetches)) {
 		const columns = fields.slice(VALUES);
-		if (first) {
-			checkKey(key, columns);
-		}
 		// The first is sent even when it's empty, so the caller knows there are no rows yet
 		if (first || rows.length > 0) {
 			yield {
@@ -90,7 +87,7 @@ async function* byTimestamp(
 }
 
 // Materialize sends a changed row as the old one removed and the new one added, and the key pairs them
-function toChanges(rows: SubscribeRow[], columns: Field[], key: number[]) {
+function toChanges(rows: SubscribeRow[], columns: Field[], key: number) {
 	const { added, removed } = byKey(rows, columns, key);
 	const parsers = columns.map(({ dataTypeID }) => parserOf(dataTypeID));
 	const inserts: Row[] = [];
@@ -108,18 +105,19 @@ function toChanges(rows: SubscribeRow[], columns: Field[], key: number[]) {
 	return { inserts, updates, deletes };
 }
 
-// The rows added and the rows removed, each by its key's values. Materialize cancels out identical rows
+// The rows added and the rows removed, each by its key. Materialize cancels out identical rows
 // itself, so a key with more than one of either isn't unique.
-function byKey(rows: SubscribeRow[], columns: Field[], key: number[]) {
-	const added = new Map<string, SubscribeRow>();
-	const removed = new Map<string, SubscribeRow>();
+function byKey(rows: SubscribeRow[], columns: Field[], key: number) {
+	const added = new Map<string | null, SubscribeRow>();
+	const removed = new Map<string | null, SubscribeRow>();
 	for (const row of rows) {
 		const [, , diff] = row;
 		const side = diff === ADDED ? added : removed;
-		const id = JSON.stringify(key.map((place) => row[VALUES + place]));
+		const id = row[VALUES + key];
 		if ((diff !== ADDED && diff !== REMOVED) || side.has(id)) {
-			const names = key.map((place) => columns[place].name).join(", ");
-			throw new InvalidStatementError(`The key (${names}) isn't unique`);
+			throw new InvalidStatementError(
+				`The key '${columns[key].name}' isn't unique`,
+			);
 		}
 		side.set(id, row);
 	}
@@ -131,16 +129,6 @@ function toRow(row: SubscribeRow, parsers: Parser[]): Row {
 		const text = row[VALUES + place];
 		return text === null ? null : parser(text);
 	});
-}
-
-function checkKey(key: number[], columns: Field[]) {
-	for (const place of key) {
-		if (place >= columns.length) {
-			throw new InvalidStatementError(
-				`The key has column ${String(place)}, but the statement's last is ${String(columns.length - 1)}`,
-			);
-		}
-	}
 }
 
 function toColumn({ name, dataTypeID }: Field) {

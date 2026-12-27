@@ -34,7 +34,8 @@ function progress(timestamp: number): SubscribeRow {
 	return [String(timestamp), "t", null, null, null, null];
 }
 
-const ID = [0];
+// The key's place
+const ID = 0;
 
 // The batches that come of some fetches, one list of rows for each
 async function batchesOf(
@@ -219,28 +220,11 @@ for (const [name, rows, changes] of cases) {
 	});
 }
 
-await test("a key can be several columns", async () => {
-	const rows = [
-		removed(2, "1", "AAPL", "100"),
-		added(2, "1", "AAPL", "150"),
-		added(2, "1", "MSFT", "50"),
-	];
-	const [{ inserts, updates }] = await changesOf(rows, [0, 1]);
-	assert.deepEqual(inserts, [[1, "MSFT", 50]]);
-	assert.deepEqual(updates, [[1, "AAPL", 150]]);
-});
-
-await test("a null in a key isn't the text null", async () => {
+await test("a key that's null isn't the text null", async () => {
 	const rows = [removed(2, "1", null, "100"), added(2, "1", "null", "100")];
-	const [{ inserts, deletes }] = await changesOf(rows, [1]);
+	const [{ inserts, deletes }] = await changesOf(rows, 1);
 	assert.deepEqual(inserts, [[1, "null", 100]]);
 	assert.deepEqual(deletes, [[1, null, 100]]);
-});
-
-await test("a statement with one row, such as a total, needs no key", async () => {
-	const rows = [removed(2, "1", "AAPL", "100"), added(2, "2", "AAPL", "150")];
-	const [{ updates }] = await changesOf(rows, []);
-	assert.deepEqual(updates, [[2, "AAPL", 150]]);
 });
 
 const notUnique: [string, SubscribeRow[]][] = [
@@ -259,16 +243,7 @@ for (const [name, rows] of notUnique) {
 	await test(`${name} with one key means it isn't unique`, async () => {
 		await assert.rejects(
 			changesOf(rows),
-			new InvalidStatementError("The key (id) isn't unique"),
+			new InvalidStatementError("The key 'id' isn't unique"),
 		);
 	});
 }
-
-await test("a key can't name a column the statement doesn't have", async () => {
-	await assert.rejects(
-		batchesOf([[progress(1), progress(2)]], [0, 3]),
-		new InvalidStatementError(
-			"The key has column 3, but the statement's last is 2",
-		),
-	);
-});
