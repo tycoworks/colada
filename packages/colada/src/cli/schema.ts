@@ -82,9 +82,10 @@ function columnTypes(view: PgView) {
 	);
 }
 
+// Drizzle gives a list the type of what's in it, and how many dimensions it has
 function typeOf(column: PgColumn): string {
 	const name = column.getSQLType().replace(PRECISION, "");
-	return CATALOG_NAMES.get(name) ?? name;
+	return `${CATALOG_NAMES.get(name) ?? name}${"[]".repeat(column.dimensions)}`;
 }
 
 function keyOf(view: PgView): string {

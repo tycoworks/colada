@@ -1,9 +1,9 @@
 // An app: the views it lets clients read, and the database that holds them
-import type { PgView } from "drizzle-orm/pg-core";
+import type { AnyPgView } from "drizzle-orm/pg-core";
 import type { Database } from "./database.ts";
 
 // A view that the database already has, as Drizzle describes it
-export type View = PgView<string, true>;
+export type View = AnyPgView<{ existing: true }>;
 
 export interface App {
 	// The database that holds the views. Without one, the chart has no connector.
