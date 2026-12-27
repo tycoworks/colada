@@ -5,18 +5,24 @@ import type {
 	IResolvers,
 } from "@graphql-tools/utils";
 import { Operation } from "@tycoworks/colada-common";
+import { GraphQLError } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import type { Connector } from "../connector.ts";
+import { InvalidArgumentsError } from "../sql/arguments.ts";
 import { keyColumns, selectLists } from "../sql/lists.ts";
-import type { Arguments } from "./arguments.ts";
+import type { ArgumentValues } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import { ROOT_TYPES } from "./schema.ts";
 import { queriedLists, subscribedLists } from "./selection.ts";
 import { toObjects, toUpdates } from "./tree.ts";
 
-type QueryResolver = IFieldResolver<unknown, unknown, Arguments>;
-type SubscriptionResolver = IFieldResolverOptions<unknown, unknown, Arguments>;
+type QueryResolver = IFieldResolver<unknown, unknown, ArgumentValues>;
+type SubscriptionResolver = IFieldResolverOptions<
+	unknown,
+	unknown,
+	ArgumentValues
+>;
 
 export function buildResolvers(
 	sources: Source[],
@@ -58,11 +64,15 @@ function rootResolvers(
 // Gives a source's rows, as they are now
 function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, args, _context, info) => {
-		const lists = queriedLists(source, args, info);
-		const statement = selectLists(lists, Operation.Query);
-		const signal = info.getAbortSignal();
-		const rows = await connector.query(statement, signal);
-		return toObjects(lists, rows);
+		try {
+			const lists = queriedLists(source, args, info);
+			const statement = selectLists(lists, Operation.Query);
+			const signal = info.getAbortSignal();
+			const rows = await connector.query(statement, signal);
+			return toObjects(lists, rows);
+		} catch (error) {
+			throw toGraphQLError(error);
+		}
 	};
 }
 
@@ -73,19 +83,30 @@ function subscriptionResolver(
 ): SubscriptionResolver {
 	return {
 		async *subscribe(_parent, args, _context, info) {
-			const lists = subscribedLists(source, args, info);
-			const statement = selectLists(lists, Operation.Subscription);
-			const signal = info.getAbortSignal();
-			const messages = connector.subscribe(
-				statement,
-				keyColumns(lists),
-				signal,
-			);
-			for await (const changes of messages) {
-				yield toUpdates(lists, changes);
+			try {
+				const lists = subscribedLists(source, args, info);
+				const statement = selectLists(lists, Operation.Subscription);
+				const signal = info.getAbortSignal();
+				const messages = connector.subscribe(
+					statement,
+					keyColumns(lists),
+					signal,
+				);
+				for await (const changes of messages) {
+					yield toUpdates(lists, changes);
+				}
+			} catch (error) {
+				throw toGraphQLError(error);
 			}
 		},
 		// What subscribe yields is what clients get
 		resolve: (updates) => updates,
 	};
+}
+
+// Tells the client why its arguments can't be used. Any other failure stays as it is.
+function toGraphQLError(error: unknown): unknown {
+	return error instanceof InvalidArgumentsError
+		? new GraphQLError(error.message)
+		: error;
 }

@@ -13,26 +13,30 @@ import { isDeepStrictEqual } from "node:util";
 import type { Relationship, Source } from "../config/types.ts";
 import { toLists, type Lists } from "../sql/lists.ts";
 import type { Related, SelectionSet } from "../sql/select.ts";
-import type { Arguments } from "./arguments.ts";
+import { toArguments, type ArgumentValues } from "./arguments.ts";
 import { UpdateField, updateTypeName } from "./schema.ts";
 
 export function queriedLists(
 	source: Source,
-	args: Arguments,
+	args: ArgumentValues,
 	info: GraphQLResolveInfo,
 ): Lists {
-	return toLists(source, selectionInRows(source, info, info.fieldNodes), args);
+	return toLists(
+		source,
+		selectionInRows(source, info, info.fieldNodes),
+		toArguments(args),
+	);
 }
 
 export function subscribedLists(
 	source: Source,
-	args: Arguments,
+	args: ArgumentValues,
 	info: GraphQLResolveInfo,
 ): Lists {
 	return toLists(
 		source,
 		selectionInUpdates(source, info, info.fieldNodes),
-		args,
+		toArguments(args),
 	);
 }
 
@@ -115,7 +119,7 @@ function selectedRelated(
 		if (named.length === 0) {
 			return [];
 		}
-		const args = argumentValues(type, name, info, named);
+		const args = toArguments(argumentValues(type, name, info, named));
 		const selection = selectionOf(relationship.source, info, named);
 		return [{ name, relationship, args, selection }];
 	});
@@ -127,7 +131,7 @@ function argumentValues(
 	name: string,
 	info: GraphQLResolveInfo,
 	fields: FieldNode[],
-): Arguments {
+): ArgumentValues {
 	const field = assertObjectType(info.schema.getType(type)).getFields()[name];
 	assert(field);
 	const [args, ...others] = fields.map((node) =>

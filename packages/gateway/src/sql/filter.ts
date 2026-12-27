@@ -1,14 +1,14 @@
 // Turns a request's filter into a condition in SQL
 import type { Column, View } from "@tycoworks/colada-common";
 import { and, not, or, sql, type SQL } from "drizzle-orm";
-import { GraphQLError } from "graphql";
 import {
+	InvalidArgumentsError,
 	Logic,
 	Operator,
 	operatorsOf,
 	type Comparisons,
 	type Filter,
-} from "../api/arguments.ts";
+} from "./arguments.ts";
 import { columnOf } from "./columns.ts";
 import { COMPARISONS } from "./operators.ts";
 
@@ -35,7 +35,7 @@ export function toCondition(view: View, filter: Filter): SQL {
 function compare(view: View, column: Column, comparisons: Comparisons): SQL {
 	refuseNulls(comparisons);
 	if (Object.keys(comparisons).length === 0) {
-		throw new GraphQLError(
+		throw new InvalidArgumentsError(
 			`The filter has nothing to compare '${column.name}' with`,
 		);
 	}
@@ -58,10 +58,11 @@ function anyOf(conditions: SQL[]): SQL {
 	return or(...conditions) ?? sql`false`;
 }
 
-// GraphQL lets any part be null. SQL would match no rows with it, which looks the same as finding none.
+// A client's filter can have a null for any part, whatever its type says. SQL would match no rows with it, which
+// looks the same as finding none.
 function refuseNulls(parts: object): void {
 	if (Object.values(parts).includes(null)) {
-		throw new GraphQLError(
+		throw new InvalidArgumentsError(
 			`A filter can't have a null in it. To find nulls, use '${Operator.IsNull}'`,
 		);
 	}

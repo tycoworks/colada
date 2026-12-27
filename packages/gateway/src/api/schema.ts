@@ -7,13 +7,8 @@ import {
 } from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
-import {
-	Argument,
-	Direction,
-	Logic,
-	Operator,
-	operatorsOf,
-} from "./arguments.ts";
+import { Direction, Logic, Operator, operatorsOf } from "../sql/arguments.ts";
+import { Argument } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
 // The type that holds each operation's fields

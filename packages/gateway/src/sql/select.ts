@@ -2,10 +2,13 @@
 import type { Column, PostgresType, View } from "@tycoworks/colada-common";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
-import { GraphQLError } from "graphql";
-import { Argument, Direction, type Arguments } from "../api/arguments.ts";
 import type { Relationship } from "../config/types.ts";
 import type { Statement } from "../connector.ts";
+import {
+	Direction,
+	InvalidArgumentsError,
+	type Arguments,
+} from "./arguments.ts";
 import { columnOf, identifier, qualified, rank } from "./columns.ts";
 import { toCondition } from "./filter.ts";
 
@@ -69,18 +72,17 @@ export function selectRows(
 // The view's rows that the request asks for, with nothing joined to them. A list's also match the row they're
 // inside.
 function viewRows(view: View, columns: Column[], args: Arguments, match?: SQL) {
-	const where = args[Argument.Where];
+	const { where, limit, offset } = args;
 	const rows = new QueryBuilder()
 		.select(toFields(view.name, columns))
 		.from(identifier(view.name))
 		.where(and(match, where ? toCondition(view, where) : undefined))
 		.orderBy(...toSorts(view, view.name, args))
 		.$dynamic();
-	const limit = countOf(Argument.Limit, args);
+	refuseNegative({ limit, offset });
 	if (limit !== undefined) {
 		rows.limit(limit);
 	}
-	const offset = countOf(Argument.Offset, args);
 	if (offset !== undefined) {
 		rows.offset(offset);
 	}
@@ -164,23 +166,18 @@ export function aliasOf(table: string, name: string): string {
 }
 
 export function toSorts(view: View, table: string, args: Arguments): SQL[] {
-	const sorts = args[Argument.OrderBy] ?? [];
-	return sorts
-		.flatMap((sort) => Object.entries(sort))
-		.map(([name, direction]) => {
-			const column = columnOf(view, name);
-			return SORTS[direction](rank(column, qualified(table, name)));
-		});
+	return args.sorts.map(({ column: name, direction }) => {
+		const column = columnOf(view, name);
+		return SORTS[direction](rank(column, qualified(table, name)));
+	});
 }
 
-// How many rows to give, or to skip. The database refuses a negative one too, but clients wouldn't see why.
-function countOf(
-	argument: typeof Argument.Limit | typeof Argument.Offset,
-	args: Arguments,
-): number | undefined {
-	const count = args[argument] ?? undefined;
-	if (count !== undefined && count < 0) {
-		throw new GraphQLError(`'${argument}' can't be negative`);
+// Each is how many rows to give, or to skip, by its name. The database refuses a negative one too, but callers
+// wouldn't see why.
+function refuseNegative(counts: Record<string, number | undefined>): void {
+	for (const [name, count] of Object.entries(counts)) {
+		if (count !== undefined && count < 0) {
+			throw new InvalidArgumentsError(`'${name}' can't be negative`);
+		}
 	}
-	return count;
 }

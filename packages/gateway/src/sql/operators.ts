@@ -19,10 +19,10 @@ import {
 	type SQL,
 } from "drizzle-orm";
 import assert from "node:assert/strict";
-import { Operator } from "../api/arguments.ts";
+import { Operator } from "./arguments.ts";
 import { qualified, rank } from "./columns.ts";
 
-// The condition on a view's column, for what the client gave
+// The condition on a view's column, for what the caller gave
 type Comparison = (view: View, column: Column, given: unknown) => SQL;
 
 const JSON_TYPES: PostgresType[] = [PostgresType.Json, PostgresType.Jsonb];

@@ -3,9 +3,9 @@
 import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
-import type { Arguments } from "../api/arguments.ts";
 import type { Relationship, Source } from "../config/types.ts";
 import type { Row, Statement } from "../connector.ts";
+import type { Arguments } from "./arguments.ts";
 import { identifier, qualified } from "./columns.ts";
 import {
 	aliasedColumns,
