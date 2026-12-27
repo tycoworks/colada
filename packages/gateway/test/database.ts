@@ -11,7 +11,6 @@ export async function startOnTables(tables: string[], schema: string) {
 	const gateway = await startGateway(schema, `http://localhost:${port}`);
 	const connector = await startService("../connector/src/main.ts", {
 		CONNECTOR_PORT: port,
-		SCHEMA_PATH: gateway.schemaPath,
 		DATABASE_HOST: login.host,
 		DATABASE_PORT: String(login.port),
 		DATABASE_USER: login.user,

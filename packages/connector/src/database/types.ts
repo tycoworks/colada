@@ -1,20 +1,25 @@
 import type { JsonValue } from "@bufbuild/protobuf";
-import type { Selection } from "@tycoworks/colada-protocol";
-import type { View } from "@tycoworks/colada-common";
 
 // What the API asks of a database
 export interface Database {
-	// The rows a caller selects from a view, once
-	query(view: View, selection: Selection, signal: AbortSignal): Promise<Result>;
-	// The same rows, then every change to them, until the signal aborts
+	// The rows a statement selects, once
+	query(statement: Statement, signal: AbortSignal): Promise<Result>;
+	// The same rows, then every change to them, until the signal aborts. The key is the columns that
+	// identify a row, by name.
 	subscribe(
-		view: View,
-		selection: Selection,
+		statement: Statement,
+		key: string[],
 		signal: AbortSignal,
 	): AsyncIterable<Batch>;
 }
 
-// What was selected, in its order
+// A SELECT, which names its parameters $1, $2, and so on
+export interface Statement {
+	sql: string;
+	params: unknown[];
+}
+
+// What the SQL selects, in its order
 interface Column {
 	name: string;
 	// The database's name for its type, or its number if there's no name for it here
@@ -41,10 +46,7 @@ export interface Batch {
 	deletes: Row[];
 }
 
-// A request that can't be answered as it is. The message says why, for the caller to fix it.
-export class InvalidRequestError extends Error {}
-
-// The database refused a statement, or gave rows that can't be used. The message says why.
+// A statement, or a subscription's key, that can't be used. The message says why.
 export class InvalidStatementError extends Error {}
 
 // The database couldn't be reached, or went away. The cause says how.

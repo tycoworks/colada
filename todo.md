@@ -12,10 +12,13 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
 - [x] CI builds every image, and checks the chart that `colada build` writes.
 - [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows.
+- [ ] The gateway's image and chart. Its chart takes over `schema.yaml`, which the connector's chart holds until then.
+- [ ] Refuse a filter whose variable was left out. GraphQL drops that part of the filter, so more rows match than the client meant.
+- [ ] Fix the gateway test that sometimes fails, because it reads the log before the line it checks has arrived.
 - [x] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] Health checks for the connector and the gateway.
 - [ ] Encrypted connections to the database.
-- [ ] Only the gateway and the app's own services can reach the connector, since it gives any view the app lists to whoever asks.
+- [ ] Only the gateway and the app's own services can reach the connector, since it runs any SQL its login allows.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] positions-app's reads run on colada.
@@ -27,7 +30,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 ## Phase 2: App code that reads and writes
 
-- [ ] Query and subscribe from app code, with the same requests the gateway sends, through one client library that the gateway shares. A small app streams a view.
+- [ ] Query and subscribe from app code, through one client library that the gateway shares. A small app streams a view.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
@@ -66,6 +69,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres. colada would create that table, and it creates nothing in Postgres today, so it needs a decision first.
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
-- The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml` too. It fits the first database that can be queried but not streamed, such as Postgres.
+- The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml`. It fits the first database that can be queried but not streamed, such as Postgres.
 - Other databases, such as RisingWave and Feldera.
 - Not tested by positions-app yet: changes after booking, such as cancelling, amending, or back-dating a trade, stale prices, business calendars and settlement dates, reconciliation against an outside statement, market data volume, and rebuilding a view after its SQL changes.

@@ -1,5 +1,12 @@
-// The words that a request to the connector is written in, besides the names of views and columns
-import { PostgresType, type Column } from "./views.ts";
+// What a request can ask of a source's rows, besides its fields
+import { PostgresType, type Column } from "@tycoworks/colada-common";
+
+export const Argument = {
+	Where: "where",
+	OrderBy: "order_by",
+	Limit: "limit",
+	Offset: "offset",
+} as const;
 
 // How a filter combines others
 export const Logic = {
@@ -40,6 +47,26 @@ export const Direction = {
 	DescNullsLast: "desc_nulls_last",
 } as const;
 export type Direction = (typeof Direction)[keyof typeof Direction];
+
+// GraphQL has checked them against the schema. It lets any of them be null, which is the same as leaving it out.
+export interface Arguments {
+	// What a row has to match
+	[Argument.Where]?: Filter | null;
+	// The columns to sort by, in turn, each in an object of its own
+	[Argument.OrderBy]?: Record<string, Direction>[] | null;
+	[Argument.Limit]?: number | null;
+	[Argument.Offset]?: number | null;
+}
+
+// Comparisons on columns, by their names, and other filters
+export type Filter = {
+	[Logic.And]?: Filter[];
+	[Logic.Or]?: Filter[];
+	[Logic.Not]?: Filter;
+} & Record<string, Comparisons>;
+
+// What to compare a column with, by each operator's name. It can be anything JSON holds.
+export type Comparisons = Record<string, unknown>;
 
 const OPERATORS = Object.values(Operator);
 

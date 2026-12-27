@@ -1,4 +1,4 @@
-// Writes schema.yaml, which tells the services what views the app reads
+// Writes schema.yaml, which tells the gateway what views the app reads
 import {
 	Operation,
 	parseSchema,
@@ -37,7 +37,7 @@ export function writeSchema(views: Views): string {
 		// The names clients read them by
 		api: names(views),
 	});
-	// Reads it as the services do, so what would stop them stops the build
+	// Reads it as the gateway does, so what would stop it stops the build
 	readViews(parseSchema(schema, "schema.yaml"));
 	return schema;
 }

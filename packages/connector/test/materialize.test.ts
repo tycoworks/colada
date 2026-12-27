@@ -1,7 +1,7 @@
 // Runs the connector on views of its own in Materialize
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { fromJson, type JsonValue } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, type CallOptions } from "@connectrpc/connect";
-import type { SelectionSchema } from "@tycoworks/colada-protocol";
 import getPort from "get-port";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -11,8 +11,6 @@ import { setTimeout } from "node:timers/promises";
 import { materialize } from "../src/database/materialize.ts";
 import { start, valuesOf } from "./connector.ts";
 import { createDatabase, login, options } from "./database.ts";
-
-type Selection = MessageInitShape<typeof SelectionSchema>;
 
 // Few enough that a connection which isn't given back is soon missed
 const MAX_QUERIES = 2;
@@ -24,11 +22,8 @@ const limits = {
 };
 
 const VIEWS = [
-	`create table positions (
-		id int, symbol text, quantity int, price float8, status text, details jsonb
-	)`,
-	`insert into positions values
-		(1, 'AAPL', 100, 230, 'Open', '{"desk": "rates"}'), (2, 'MSFT', 50, 410, 'Closed', null)`,
+	"create table positions (id int, symbol text, quantity int)",
+	"insert into positions values (1, 'AAPL', 100), (2, 'MSFT', 50)",
 	`create view every_type as select
 		1::int2 as int2, 2::int4 as int4, 3::int8 as int8, 1.5::float4 as float4, 0.1::float8 as float8,
 		1.50::numeric as "numeric", 'NaN'::numeric as not_a_number, true as bool, null::text as text,
@@ -67,7 +62,7 @@ const EVERY_VALUE = {
 };
 
 // No other test subscribes to this table, so Materialize's own list of subscriptions says how many of these are open
-const IDLE = { from: "idle", selection: { columns: ["id"] } };
+const IDLE = { sql: "select id from idle", key: ["id"] };
 const OPEN = `
 	select count(*)::int4 from mz_internal.mz_subscriptions
 	join mz_catalog.mz_objects on mz_objects.id = any(referenced_object_ids)
@@ -88,14 +83,9 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("sends a query's columns, and its rows in order", async () => {
 		const received = [];
-		const selection = {
-			columns: ["symbol", "id"],
-			where: { quantity: { _gt: 10 } },
-			orderBy: [{ column: "id", direction: "desc" }],
-			limit: 5,
-		};
-		const request = { from: "positions", selection };
-		for await (const { columns, rows } of connector.client.query(request)) {
+		const sql =
+			"select symbol, id, array[1] as numbers from positions order by id desc";
+		for await (const { columns, rows } of connector.client.query({ sql })) {
 			received.push(
 				columns.map(({ name, type }) => [name, type]),
 				rows.map(valuesOf),
@@ -105,29 +95,34 @@ await describe("a connector to Materialize", options, async () => {
 			[
 				["symbol", "text"],
 				["id", "int4"],
+				// An array has no name here, so it's Postgres's number for one of int4s
+				["numbers", "1007"],
 			],
 			[
-				["MSFT", 2],
-				["AAPL", 1],
+				["MSFT", 2, "{1}"],
+				["AAPL", 1, "{1}"],
 			],
 		]);
 	});
 
 	await test("sends an empty query when no rows match", async () => {
-		const where = { id: { _eq: 0 } };
-		assert.deepEqual(await query("positions", { columns: ["id"], where }), []);
+		assert.deepEqual(await query("select id from positions where id = 0"), []);
 	});
 
 	await test("sends each type as a JSON value", async () => {
-		const columns = Object.keys(EVERY_VALUE);
-		assert.deepEqual(await query("every_type", { columns }), [
+		assert.deepEqual(await query("select * from every_type"), [
 			Object.values(EVERY_VALUE),
 		]);
 	});
 
-	await test("sends a column twice when it's asked for twice", async () => {
-		const columns = ["n", "n"];
-		assert.deepEqual(await query("numbers", { columns, limit: 1 }), [[1, 1]]);
+	await test("sends both of two columns that share a name", async () => {
+		assert.deepEqual(await query("select 1 as id, 2 as id"), [[1, 2]]);
+	});
+
+	await test("passes on each kind of parameter", async () => {
+		const params = ["O'Hare", 0.25, true, null, { a: [1] }];
+		const sql = "select $1::text, $2::float8, $3::bool, $4::text, $5::jsonb";
+		assert.deepEqual(await query(sql, params), [params]);
 	});
 
 	await test("says why the database refused, and gives the connection back", async () => {
@@ -135,19 +130,29 @@ await describe("a connector to Materialize", options, async () => {
 			code: Code.FailedPrecondition,
 			rawMessage: "unknown catalog item 'missing'",
 		};
-		const missing = { columns: ["id"] };
+		const missing = "select id from missing";
 		for (let i = 0; i <= MAX_QUERIES; i += 1) {
-			await assert.rejects(query("missing", missing), refused);
-			await assert.rejects(subscribe("missing", missing), refused);
+			await assert.rejects(query(missing), refused);
+			await assert.rejects(subscribe(missing), refused);
 		}
 		await stillWorks();
 	});
 
+	await test("refuses two statements in one call", async () => {
+		await assert.rejects(query("select 1; select 2"), {
+			code: Code.FailedPrecondition,
+		});
+		await assert.rejects(subscribe("select 1 as id; select 2 as id"), {
+			code: Code.FailedPrecondition,
+			rawMessage: /found semicolon/,
+		});
+		await stillWorks();
+	});
+
 	await test("ends a query at its caller's deadline", async () => {
-		await assert.rejects(
-			query("slow", { columns: ["id"] }, { timeoutMs: 100 }),
-			{ code: Code.DeadlineExceeded },
-		);
+		await assert.rejects(query("select id from slow", [], { timeoutMs: 100 }), {
+			code: Code.DeadlineExceeded,
+		});
 		await stillWorks();
 	});
 
@@ -159,9 +164,10 @@ await describe("a connector to Materialize", options, async () => {
 			"delete from positions where id = 2",
 		];
 		const request = {
-			from: "positions",
-			// The key can be anywhere in the selection
-			selection: { columns: ["quantity", "id"] },
+			sql: "select quantity, id from positions where id < $1",
+			params: toParams([3]),
+			// The key can be any column
+			key: ["id"],
 		};
 		for await (const message of connector.client.subscribe(request)) {
 			received.push({
@@ -195,10 +201,7 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {
 		const messages = await Array.fromAsync(
-			connector.client.subscribe({
-				from: "numbers",
-				selection: { columns: ["n"] },
-			}),
+			connector.client.subscribe({ sql: "select n from numbers", key: ["n"] }),
 		);
 		assert.deepEqual(
 			messages.map(({ inserts }) => inserts.length),
@@ -206,10 +209,15 @@ await describe("a connector to Materialize", options, async () => {
 		);
 	});
 
+	await test("takes a subscription whose SQL ends in a comment", async () => {
+		const sql = "select id from repeated where n = 1 -- the only row";
+		assert.deepEqual(await subscribe(sql), [[1]]);
+	});
+
 	await test("refuses a subscription whose key isn't unique", async () => {
-		await assert.rejects(subscribe("repeated", { columns: ["id", "n"] }), {
+		await assert.rejects(subscribe("select id, n from repeated"), {
 			code: Code.FailedPrecondition,
-			rawMessage: "The key 'id' isn't unique",
+			rawMessage: "The key (id) isn't unique",
 		});
 		await stillWorks();
 	});
@@ -226,7 +234,7 @@ await describe("a connector to Materialize", options, async () => {
 		for (let i = 0; i < MAX_SUBSCRIPTIONS; i += 1) {
 			open.push(await openIdle());
 		}
-		await assert.rejects(subscribe("numbers", { columns: ["n"] }), {
+		await assert.rejects(subscribe("select n as id from numbers"), {
 			code: Code.ResourceExhausted,
 			rawMessage: "All 2 subscriptions are in use",
 		});
@@ -234,8 +242,7 @@ await describe("a connector to Materialize", options, async () => {
 
 		await Promise.all(open.map((leave) => leave()));
 		await untilOpen(0);
-		const rows = await subscribe("numbers", { columns: ["n"], limit: 1 });
-		assert.equal(rows.length, 1);
+		assert.deepEqual(await subscribe("select 1 as id"), [[1]]);
 	});
 
 	await test("says a subscription that loses its database is unavailable", async () => {
@@ -294,29 +301,33 @@ function startOn(host: string, port: number) {
 	return start(materialize({ host, port, user, password, name, ...limits }));
 }
 
+function toParams(params: JsonValue[]) {
+	return params.map((param) => fromJson(ValueSchema, param));
+}
+
 // A query's rows, as plain values
 async function query(
-	from: string,
-	selection: Selection,
+	sql: string,
+	params: JsonValue[] = [],
 	callOptions: CallOptions = {},
 ) {
+	const request = { sql, params: toParams(params) };
 	const responses = await Array.fromAsync(
-		connector.client.query({ from, selection }, callOptions),
+		connector.client.query(request, callOptions),
 	);
 	return responses.flatMap(({ rows }) => rows.map(valuesOf));
 }
 
-// The rows a subscription starts with, for one that ends by itself
-async function subscribe(from: string, selection: Selection) {
+// The rows a subscription starts with, for one that ends by itself. Its key is id.
+async function subscribe(sql: string) {
 	const messages = await Array.fromAsync(
-		connector.client.subscribe({ from, selection }),
+		connector.client.subscribe({ sql, key: ["id"] }),
 	);
 	return messages.flatMap(({ inserts }) => inserts.map(valuesOf));
 }
 
 async function stillWorks() {
-	const rows = await query("numbers", { columns: ["n"], limit: 1 });
-	assert.equal(rows.length, 1);
+	assert.deepEqual(await query("select 1"), [[1]]);
 }
 
 // Opens a subscription that stays open, and returns the function that leaves it

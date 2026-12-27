@@ -61,7 +61,7 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 	});
 }
 
-// What the connector gets for the view in views.ts
+// The schema.yaml in the chart for the view in views.ts
 const SCHEMA = stringify({
 	sources: {
 		greetings: {
@@ -77,7 +77,6 @@ const SCHEMA = stringify({
 // What the connector gets for the database in app.ts, but for its password
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
-	SCHEMA_PATH: "/etc/colada/schema.yaml",
 	DATABASE_HOST: "materialize",
 	DATABASE_PORT: "6875",
 	DATABASE_USER: "materialize",
@@ -103,15 +102,11 @@ function connector(settings: typeof SETTINGS) {
 		image: "connector:1",
 		ports: [{ name: "grpc", containerPort: 50051 }],
 		env: [...env, password],
-		volumeMounts: [{ name: "schema", mountPath: "/etc/colada" }],
 	};
-	const volume = { name: "schema", configMap: { name: "hello-connector" } };
 	return {
 		kind: "Deployment",
 		metadata: { name: "hello-connector" },
-		spec: {
-			template: { spec: { containers: [container], volumes: [volume] } },
-		},
+		spec: { template: { spec: { containers: [container] } } },
 	};
 }
 
@@ -119,7 +114,7 @@ await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
 
-await test("the chart runs a connector on the app's database and views", () => {
+await test("the chart runs a connector on the app's database, and holds its views", () => {
 	build(APP, HELLO);
 	const installed = manifests(HELLO);
 	assert.partialDeepStrictEqual(installed, [
@@ -161,15 +156,8 @@ await test(
 	{ timeout: 10_000 },
 	async () => {
 		const { PATH } = process.env;
-		const schema = join(HELLO, "schema.yaml");
-		writeFileSync(schema, SCHEMA);
-		const settings = {
-			...SETTINGS,
-			// Any free port, since another program may have the chart's
-			CONNECTOR_PORT: "0",
-			// The file that the chart mounts
-			SCHEMA_PATH: schema,
-		};
+		// Any free port, since another program may have the chart's
+		const settings = { ...SETTINGS, CONNECTOR_PORT: "0" };
 		const running = spawn("node", [CONNECTOR], {
 			env: { PATH, ...settings, DATABASE_PASSWORD: "" },
 			stdio: ["ignore", "pipe", "inherit"],
@@ -280,7 +268,7 @@ const MISTAKES: [string, string, RegExp][] = [
 		/View 'trades' needs one column marked with \.primaryKey\(\)/,
 	],
 	[
-		"a type the services don't know",
+		"a type the gateway doesn't know",
 		`queries: { trades: pg.pgView("trades", { ${ID}, tags: pg.text().array() }).existing() }`,
 		/Column 'tags' of source 'trades' has unknown type 'text\[\]'/,
 	],

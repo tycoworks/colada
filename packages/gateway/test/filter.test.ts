@@ -104,6 +104,10 @@ const Answer = z.object({
 	data: z.object({ rows: z.array(z.object({ id: z.number() })) }),
 });
 
+const Refusal = z.object({
+	errors: z.tuple([z.object({ message: z.string() })]),
+});
+
 function idsIn(answer: unknown) {
 	return Answer.parse(answer).data.rows.map(({ id }) => id);
 }
@@ -152,32 +156,31 @@ await describe("a filter", options, async () => {
 	});
 
 	await test("is refused for a null in it, which would match nothing", async () => {
-		const refused = [
-			"{ symbol: { _eq: null } }",
-			"{ symbol: null }",
-			"{ _not: { _or: null } }",
-		];
-		for (const filter of refused) {
-			assert.partialDeepStrictEqual(
-				await gateway.query(`{ trades(where: ${filter}) { id } }`),
-				{
-					errors: [
-						{
-							message:
-								"A filter can't have a null in it. To find nulls, use '_is_null'",
-						},
-					],
-				},
-			);
+		const message =
+			"A filter can't have a null in it. To find nulls, use '_is_null'";
+		for (const query of [
+			"{ trades(where: { symbol: { _eq: null } }) { id } }",
+			"{ trades(where: { symbol: null }) { id } }",
+			"{ trades(where: { _not: { _or: null } }) { id } }",
+			"{ exact(where: { jsonb: { _eq: null } }) { id } }",
+		]) {
+			assert.partialDeepStrictEqual(await gateway.query(query), {
+				errors: [{ message }],
+			});
 		}
 	});
 
-	await test("is refused for a value its enum doesn't have", async () => {
-		assert.partialDeepStrictEqual(
-			await gateway.query(
-				"{ trades(where: { status: { _eq: Lost } }) { id } }",
-			),
-			{ errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }] },
-		);
+	await test("is refused for a value that doesn't fit, before the database is asked", async () => {
+		for (const [query, message] of [
+			["{ trades(where: { status: { _eq: Lost } }) { id } }", /"Lost"/],
+			['{ trades(where: { status: { _like: "B%" } }) { id } }', /"_like"/],
+			["{ trades(where: { id: { _nin: [1, null] } }) { id } }", /null/],
+			["{ exact(where: { int8: { _eq: [5] } }) { id } }", /Expected one value/],
+			["{ exact(where: { int8: { _eq: {} } }) { id } }", /Expected one value/],
+			["{ exact(where: { numeric: { _lt: 1e999 } }) { id } }", /too large/],
+		] as const) {
+			const { errors } = Refusal.parse(await gateway.query(query));
+			assert.match(errors[0].message, message);
+		}
 	});
 });

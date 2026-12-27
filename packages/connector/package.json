@@ -2,7 +2,7 @@
 	"name": "@tycoworks/colada-connector",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Reads a database's views, for queries and subscriptions.",
+	"description": "Runs queries and subscriptions on a database.",
 	"license": "MIT OR Apache-2.0",
 	"type": "module",
 	"scripts": {
@@ -17,7 +17,6 @@
 		"@connectrpc/connect-node": "^2.4.2",
 		"@tycoworks/colada-protocol": "workspace:*",
 		"@tycoworks/colada-common": "workspace:*",
-		"drizzle-orm": "1.0.0-rc.6",
 		"pg": "^8.23.1"
 	},
 	"devDependencies": {

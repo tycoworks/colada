@@ -1,6 +1,5 @@
 // How SQL writes each way to compare a column
-import type { JsonValue } from "@bufbuild/protobuf";
-import { Operator, type Column } from "@tycoworks/colada-common";
+import { PostgresType, type Column } from "@tycoworks/colada-common";
 import {
 	eq,
 	gt,
@@ -19,11 +18,15 @@ import {
 	sql,
 	type SQL,
 } from "drizzle-orm";
-import { booleanOf, listOf, valueOf } from "./checks.ts";
-import { identifier, rank } from "./columns.ts";
+import assert from "node:assert/strict";
+import { Operator } from "../api/arguments.ts";
+import type { Source } from "../config/types.ts";
+import { qualified, rank } from "./columns.ts";
 
-// The condition on a column, for what the caller gave
-type Comparison = (column: Column, given: JsonValue) => SQL;
+// The condition on a source's column, for what the client gave
+type Comparison = (source: Source, column: Column, given: unknown) => SQL;
+
+const JSON_TYPES: PostgresType[] = [PostgresType.Json, PostgresType.Jsonb];
 
 export const COMPARISONS: Record<Operator, Comparison> = {
 	[Operator.Eq]: comparing(eq),
@@ -34,8 +37,10 @@ export const COMPARISONS: Record<Operator, Comparison> = {
 	[Operator.Lte]: ordering(lte),
 	[Operator.In]: listing(inArray),
 	[Operator.Nin]: listing(notInArray),
-	[Operator.IsNull]: ({ name }, given) =>
-		booleanOf(given) ? isNull(identifier(name)) : isNotNull(identifier(name)),
+	[Operator.IsNull]: (source, column, given) =>
+		given === true
+			? isNull(qualified(source, column))
+			: isNotNull(qualified(source, column)),
 	[Operator.Like]: comparing(like),
 	[Operator.Nlike]: comparing(notLike),
 	[Operator.Ilike]: comparing(ilike),
@@ -54,26 +59,31 @@ export const COMPARISONS: Record<Operator, Comparison> = {
 
 // Compares a column with one value
 function comparing(compare: (column: SQL, value: SQL) => SQL): Comparison {
-	return (column, given) =>
-		compare(identifier(column.name), sql`${valueOf(column, given)}`);
+	return (source, column, given) =>
+		compare(qualified(source, column), sql`${valueOf(column, given)}`);
 }
 
 // Compares where a column and one value come in order
 function ordering(compare: (column: SQL, value: SQL) => SQL): Comparison {
-	return (column, given) =>
+	return (source, column, given) =>
 		compare(
-			rank(column, identifier(column.name)),
+			rank(column, qualified(source, column)),
 			rank(column, sql`${valueOf(column, given)}`),
 		);
 }
 
 // Compares a column with a list of values, which can be empty
-function listing(
-	compare: (column: SQL, values: JsonValue[]) => SQL,
-): Comparison {
-	return (column, given) =>
-		compare(
-			identifier(column.name),
-			listOf(given).map((value) => valueOf(column, value)),
+function listing(compare: (column: SQL, values: unknown[]) => SQL): Comparison {
+	return (source, column, given) => {
+		assert(Array.isArray(given));
+		return compare(
+			qualified(source, column),
+			given.map((value) => valueOf(column, value)),
 		);
+	};
+}
+
+// The database reads JSON as text
+function valueOf({ type }: Column, given: unknown): unknown {
+	return JSON_TYPES.includes(type) ? JSON.stringify(given) : given;
 }

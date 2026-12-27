@@ -2,6 +2,7 @@
 import { PostgresType } from "@tycoworks/colada-common";
 import {
 	GraphQLBoolean,
+	GraphQLError,
 	GraphQLFloat,
 	GraphQLInt,
 	GraphQLScalarType,
@@ -29,8 +30,8 @@ export const SCALARS: Record<PostgresType, GraphQLScalarType> = {
 	[PostgresType.Date]: scalar("date"),
 	[PostgresType.Time]: scalar("time"),
 	[PostgresType.Interval]: scalar("interval"),
-	[PostgresType.Json]: scalar("json"),
-	[PostgresType.Jsonb]: scalar("jsonb"),
+	[PostgresType.Json]: json("json"),
+	[PostgresType.Jsonb]: json("jsonb"),
 	[PostgresType.Bytea]: scalar("bytea"),
 };
 
@@ -42,6 +43,11 @@ export function customScalars(sources: Source[]): GraphQLScalarType[] {
 
 // Sends each value as the connector gives it
 function scalar(name: string) {
+	return new GraphQLScalarType({ name, coerceInputValue: checkedValue });
+}
+
+// Takes anything, since JSON can be a list or an object
+function json(name: string) {
 	return new GraphQLScalarType({ name });
 }
 
@@ -50,6 +56,7 @@ function scalar(name: string) {
 function numberFromText(name: string) {
 	return new GraphQLScalarType({
 		name,
+		coerceInputValue: checkedValue,
 		coerceOutputValue: (text) => {
 			const value = Number(text);
 			return Number.isFinite(value) ? value : text;
@@ -61,7 +68,20 @@ function numberFromText(name: string) {
 function withoutPadding(name: string) {
 	return new GraphQLScalarType({
 		name,
+		coerceInputValue: checkedValue,
 		coerceOutputValue: (value) =>
 			typeof value === "string" ? value.replace(/ +$/, "") : value,
 	});
+}
+
+// Checks a value that a client sends. The database checks that it's one of the type's.
+function checkedValue(value: unknown): unknown {
+	if (typeof value === "object") {
+		throw new GraphQLError("Expected one value, not a list or an object");
+	}
+	// JavaScript reads a number that's too large for it as infinity
+	if (value === Infinity || value === -Infinity) {
+		throw new GraphQLError("The number is too large");
+	}
+	return value;
 }

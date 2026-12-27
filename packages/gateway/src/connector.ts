@@ -1,25 +1,27 @@
-// Reads the app's views, through the connector
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
+// Runs SQL on the app's database, through the connector
+import { fromJsonString } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
+import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
-import {
-	ConnectorService,
-	type SelectionSchema,
-} from "@tycoworks/colada-protocol";
-import { GraphQLError } from "graphql";
+import { ConnectorService } from "@tycoworks/colada-protocol";
 import assert from "node:assert/strict";
 
 export interface Connector {
 	// Aborting a call's signal ends it
-	query(request: Request, signal?: AbortSignal): Promise<Row[]>;
-	// The rows, then every change to them. The request has to select the view's key.
-	subscribe(request: Request, signal?: AbortSignal): AsyncIterable<Changes>;
+	query(statement: Statement, signal?: AbortSignal): Promise<Row[]>;
+	// The rows, then every change to them. The key is the columns that identify a row, by name.
+	subscribe(
+		statement: Statement,
+		key: string[],
+		signal?: AbortSignal,
+	): AsyncIterable<Changes>;
 }
 
-export interface Request {
-	// The view to read
-	from: string;
-	selection: MessageInitShape<typeof SelectionSchema>;
+// A SELECT, which names its parameters $1, $2, and so on
+export interface Statement {
+	sql: string;
+	// Each one can be anything JSON holds
+	params: unknown[];
 }
 
 // The changes the database made at one time. A subscription's first are its rows, as inserts.
@@ -31,7 +33,7 @@ export interface Changes {
 	deletes: Row[];
 }
 
-// A row's values, in the order the request selects them
+// A row's values, in the order the statement selects them
 export type Row = unknown[];
 
 export function connectTo(url: string): Connector {
@@ -40,17 +42,14 @@ export function connectTo(url: string): Connector {
 		createGrpcTransport({ baseUrl: url }),
 	);
 	return {
-		async query(request, signal) {
-			try {
-				const responses = await Array.fromAsync(
-					client.query(request, { signal }),
-				);
-				return responses.flatMap(({ rows }) => rows.map(toRow));
-			} catch (error) {
-				throw toClientError(error);
-			}
+		async query(statement, signal) {
+			const responses = await Array.fromAsync(
+				client.query(toRequest(statement), { signal }),
+			);
+			return responses.flatMap(({ rows }) => rows.map(toRow));
 		},
-		async *subscribe(request, signal) {
+		async *subscribe(statement, key, signal) {
+			const request = { ...toRequest(statement), key };
 			const responses = client.subscribe(request, { signal });
 			try {
 				for await (const { inserts, updates, deletes } of responses) {
@@ -63,18 +62,20 @@ export function connectTo(url: string): Connector {
 			} catch (error) {
 				// The caller left, which is how most subscriptions end, and not a failure
 				if (signal?.aborted !== true) {
-					throw toClientError(error);
+					throw error;
 				}
 			}
 		},
 	};
 }
 
-// Clients see why their request was refused, so they can fix it. Any other error is for the log, and they only
-// see that there was one.
-function toClientError(error: unknown): unknown {
-	const { code, rawMessage } = ConnectError.from(error);
-	return code === Code.InvalidArgument ? new GraphQLError(rawMessage) : error;
+function toRequest({ sql, params }: Statement) {
+	return {
+		sql,
+		params: params.map((param) =>
+			fromJsonString(ValueSchema, JSON.stringify(param)),
+		),
+	};
 }
 
 function toRow(json: string): Row {

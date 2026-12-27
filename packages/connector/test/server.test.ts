@@ -1,4 +1,5 @@
-import type { JsonValue } from "@bufbuild/protobuf";
+import { fromJson, type JsonValue } from "@bufbuild/protobuf";
+import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
@@ -9,10 +10,7 @@ import { start, valuesOf } from "./connector.ts";
 
 const TIMEOUT = { timeout: 5000 };
 
-const REQUEST = {
-	from: "positions",
-	selection: { columns: ["id", "symbol", "quantity", "price"] },
-};
+const SQL = "select id, symbol, quantity, price from positions";
 
 // What the dummy says it selects
 const COLUMNS = [
@@ -29,7 +27,7 @@ const ROWS = [
 await test("a query sends its columns and rows, then ends", async () => {
 	const { client, stop } = await start(dummy);
 	const received = [];
-	for await (const { columns, rows } of client.query(REQUEST)) {
+	for await (const { columns, rows } of client.query({ sql: SQL })) {
 		received.push([
 			columns.map(({ name, type }) => [name, type]),
 			rows.map(valuesOf),
@@ -45,7 +43,7 @@ await test(
 	async () => {
 		const { client, stop } = await start(dummy);
 		const received = [];
-		for await (const message of client.subscribe(REQUEST)) {
+		for await (const message of client.subscribe({ sql: SQL })) {
 			received.push({
 				columns: message.columns.map(({ name, type }) => [name, type]),
 				inserts: message.inserts.map(valuesOf),
@@ -74,7 +72,7 @@ const quiet = () => {
 	const events = new EventEmitter();
 	const database: Database = {
 		...dummy,
-		async *subscribe(_view, _selection, signal) {
+		async *subscribe(_statement, _key, signal) {
 			yield {
 				columns: [],
 				timestamp: 1n,
@@ -96,7 +94,7 @@ await test(
 		const { database, ended } = quiet();
 		const { client, stop } = await start(database);
 		const call = new AbortController();
-		const responses = client.subscribe(REQUEST, { signal: call.signal });
+		const responses = client.subscribe({ sql: SQL }, { signal: call.signal });
 		await assert.rejects(
 			async () => {
 				for await (const { inserts } of responses) {
@@ -118,7 +116,7 @@ await test(
 		const { client, stop } = await start(dummy);
 		await assert.rejects(
 			async () => {
-				for await (const { inserts } of client.subscribe(REQUEST)) {
+				for await (const { inserts } of client.subscribe({ sql: SQL })) {
 					assert.equal(inserts.length, 2);
 					stop();
 				}
@@ -132,17 +130,17 @@ await test(
 const VALUES: JsonValue[] = ["AAPL", 0.25, true, null, [1, 2], { a: [null] }];
 
 await test(
-	"the view and the selection reach the database, and every kind of value comes back",
+	"the SQL, its parameters, and the key reach the database, and every kind of value comes back",
 	TIMEOUT,
 	async () => {
 		const calls: unknown[] = [];
 		const { client, stop } = await start({
-			query(view, selection) {
-				calls.push([view.name, selection]);
+			query(statement) {
+				calls.push([statement]);
 				return Promise.resolve({ columns: [], rows: [VALUES] });
 			},
-			async *subscribe(view, selection) {
-				calls.push([view.name, selection]);
+			async *subscribe(statement, key) {
+				calls.push([statement, key]);
 				yield await Promise.resolve({
 					columns: [],
 					timestamp: 1n,
@@ -152,40 +150,23 @@ await test(
 				});
 			},
 		});
-		const selection = {
-			columns: ["id", "symbol"],
-			where: { _not: { details: { _eq: { a: [null] } } } },
-			orderBy: [{ column: "id", direction: "desc" }],
-			limit: 0,
-		};
-		const request = { from: "positions", selection };
-		for await (const { rows } of client.query(request)) {
+		const params = VALUES.map((value) => fromJson(ValueSchema, value));
+		for await (const { rows } of client.query({ sql: SQL, params })) {
 			assert.deepEqual(rows.map(valuesOf), [VALUES]);
 		}
-		for await (const message of client.subscribe(request)) {
+		const subscription = client.subscribe({
+			sql: SQL,
+			params,
+			key: ["id", "quantity"],
+		});
+		for await (const message of subscription) {
 			assert.equal(message.timestamp, 1n);
 			assert.deepEqual(message.inserts.map(valuesOf), [VALUES]);
 			assert.deepEqual(message.updates.map(valuesOf), [VALUES]);
 			assert.deepEqual(message.deletes.map(valuesOf), [VALUES]);
 		}
-		const call = ["positions", selection];
-		assert.partialDeepStrictEqual(calls, [call, call]);
-		stop();
-	},
-);
-
-await test(
-	"a view that schema.yaml doesn't list is refused",
-	TIMEOUT,
-	async () => {
-		const { client, stop } = await start(dummy);
-		const request = { ...REQUEST, from: "secrets" };
-		for (const call of [client.query(request), client.subscribe(request)]) {
-			await assert.rejects(Array.fromAsync<unknown>(call), {
-				code: Code.InvalidArgument,
-				rawMessage: "schema.yaml has no source 'secrets'",
-			});
-		}
+		const statement = { sql: SQL, params: VALUES };
+		assert.deepEqual(calls, [[statement], [statement, ["id", "quantity"]]]);
 		stop();
 	},
 );

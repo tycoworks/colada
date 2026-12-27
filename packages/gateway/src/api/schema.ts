@@ -1,17 +1,16 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
-import {
-	type Column,
-	Direction,
-	Logic,
-	Operation,
-	Operator,
-	operatorsOf,
-} from "@tycoworks/colada-common";
+import { Operation, type Column } from "@tycoworks/colada-common";
 import { GraphQLBoolean } from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
+import {
+	Argument,
+	Direction,
+	Logic,
+	Operator,
+	operatorsOf,
+} from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
-import { Argument } from "./selection.ts";
 
 // The type that holds each operation's fields
 export const ROOT_TYPES: Record<Operation, string> = {

@@ -1,36 +1,19 @@
 // What a request selects of a source, whether it's a query or a subscription
-import type { JsonObject } from "@bufbuild/protobuf";
 import { collectSubFields } from "@graphql-tools/utils";
-import type { Direction } from "@tycoworks/colada-common";
+import type { Column } from "@tycoworks/colada-common";
 import {
 	assertObjectType,
 	type FieldNode,
 	type GraphQLResolveInfo,
 } from "graphql";
 import type { Source } from "../config/types.ts";
-import type { Row, Request } from "../connector.ts";
-
-// What a request can ask of a source's rows, besides its fields
-export const Argument = {
-	Where: "where",
-	OrderBy: "order_by",
-	Limit: "limit",
-	Offset: "offset",
-} as const;
-
-// GraphQL has checked them against the schema. It lets any of them be null, which is the same as leaving it out.
-export interface Arguments {
-	// What a row has to match
-	[Argument.Where]?: JsonObject | null;
-	// The columns to sort by, in turn, each in an object of its own
-	[Argument.OrderBy]?: Record<string, Direction>[] | null;
-	[Argument.Limit]?: number | null;
-	[Argument.Offset]?: number | null;
-}
+import type { Row, Statement } from "../connector.ts";
+import { selectRows } from "../sql/select.ts";
+import type { Arguments } from "./arguments.ts";
 
 export interface Selection {
-	request: Request;
-	// Turns a row that the request gives into an object, by the columns' names
+	statement: Statement;
+	// Turns a row that the statement gives into an object, by the columns' names
 	toObject: (row: Row) => Record<string, unknown>;
 }
 
@@ -46,15 +29,9 @@ export function select(
 ): Selection {
 	const columns = selectedColumns(source, info, fields);
 	return {
-		request: {
-			from: source.view,
-			selection: {
-				columns,
-				...toConnectorArguments(args),
-			},
-		},
+		statement: selectRows(source, columns, args),
 		toObject: (row) =>
-			Object.fromEntries(columns.map((name, at) => [name, row[at]])),
+			Object.fromEntries(columns.map(({ name }, at) => [name, row[at]])),
 	};
 }
 
@@ -62,25 +39,14 @@ function selectedColumns(
 	source: Source,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): string[] {
+): Column[] {
 	const selected = subfields(info, source.name, fields);
 	const names = new Set(selected.map((field) => field.name.value));
 	names.delete(source.key.name);
-	const others = [...source.columns.keys()].filter((name) => names.has(name));
-	return [source.key.name, ...others];
-}
-
-// The arguments as the connector takes them
-function toConnectorArguments(args: Arguments) {
-	const sorts = args[Argument.OrderBy] ?? [];
-	return {
-		where: args[Argument.Where] ?? undefined,
-		orderBy: sorts
-			.flatMap((sort) => Object.entries(sort))
-			.map(([column, direction]) => ({ column, direction })),
-		limit: args[Argument.Limit] ?? undefined,
-		offset: args[Argument.Offset] ?? undefined,
-	};
+	const others = [...source.columns.values()].filter(({ name }) =>
+		names.has(name),
+	);
+	return [source.key, ...others];
 }
 
 // What the given fields, which are all of the type, select within it

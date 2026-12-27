@@ -9,6 +9,7 @@ import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import type { Changes, Connector, Row } from "../connector.ts";
+import type { Arguments } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import {
 	ROOT_TYPES,
@@ -16,13 +17,7 @@ import {
 	UpdateField,
 	updateTypeName,
 } from "./schema.ts";
-import {
-	KEY,
-	select,
-	subfields,
-	type Arguments,
-	type Selection,
-} from "./selection.ts";
+import { KEY, select, subfields, type Selection } from "./selection.ts";
 
 type QueryResolver = IFieldResolver<unknown, unknown, Arguments>;
 type SubscriptionResolver = IFieldResolverOptions<unknown, unknown, Arguments>;
@@ -69,7 +64,7 @@ function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, args, _context, info) => {
 		const selection = select(source, args, info, info.fieldNodes);
 		const signal = info.getAbortSignal();
-		const rows = await connector.query(selection.request, signal);
+		const rows = await connector.query(selection.statement, signal);
 		return rows.map(selection.toObject);
 	};
 }
@@ -84,7 +79,8 @@ function subscriptionResolver(
 			const fields = dataFields(source, info);
 			const selection = select(source, args, info, fields);
 			const signal = info.getAbortSignal();
-			const messages = connector.subscribe(selection.request, signal);
+			const key = [source.key.name];
+			const messages = connector.subscribe(selection.statement, key, signal);
 			for await (const changes of messages) {
 				yield toUpdates(changes, selection);
 			}
