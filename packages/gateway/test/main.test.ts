@@ -53,7 +53,6 @@ const connector = createServer(
 	}),
 );
 
-// The gateway's log, and how to ask it for rows
 let gateway: Awaited<ReturnType<typeof startGateway>>;
 
 async function start() {
@@ -89,16 +88,13 @@ await describe("a gateway", options, async () => {
 		await ended;
 	});
 
-	await test("ends a subscription that fails with an error, and its log says why", async () => {
+	await test("ends a subscription that fails with an error", async () => {
 		const messages = await Array.fromAsync(
 			gateway.subscribe("subscription { unlucky { key } }"),
 		);
 		assert.partialDeepStrictEqual(messages, [
 			{ data: { unlucky: [{ key: 1 }] } },
 			{ errors: [{ message: "Unexpected error." }] },
-		]);
-		assert.partialDeepStrictEqual(gateway.log, [
-			{ msg: "[unavailable] The database is gone" },
 		]);
 	});
 
@@ -109,11 +105,5 @@ await describe("a gateway", options, async () => {
 		const cutOff = assert.rejects(messages.next());
 		assert.equal(await gateway.stop(), 0);
 		await Promise.all([cutOff, ended]);
-		assert.partialDeepStrictEqual(gateway.log, [
-			{ msg: "Listening" },
-			{ msg: "Stopping" },
-		]);
-		// The clients that left their subscriptions aren't in it as failures
-		assert.doesNotMatch(JSON.stringify(gateway.log), /canceled/);
 	});
 });

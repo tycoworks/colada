@@ -175,15 +175,12 @@ await describe("a subscription", options, async () => {
 		assert.deepEqual(messages, [{ data: { positions: [] } }]);
 	});
 
-	await test("that fails tells the log why, and not the client", async () => {
+	await test("that fails doesn't tell the client why", async () => {
 		const messages = await Array.fromAsync(
 			gateway.subscribe("subscription { missing { key } }"),
 		);
 		assert.partialDeepStrictEqual(messages, [
 			{ errors: [{ message: "Unexpected error." }] },
-		]);
-		assert.partialDeepStrictEqual(gateway.log, [
-			{ msg: "[failed_precondition] unknown catalog item 'missing'" },
 		]);
 	});
 

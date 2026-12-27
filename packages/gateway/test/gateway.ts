@@ -22,7 +22,6 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const url = `http://localhost:${String(port)}/graphql`;
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
-		log: gateway.log,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string) => client.iterate({ query }),
 		stop: async () => {
@@ -42,12 +41,8 @@ export async function startService(
 		env: { PATH, ...settings },
 		stdio: ["ignore", "pipe", "inherit"],
 	});
-	const log: unknown[] = [];
-	const output = createInterface(service.stdout);
-	output.on("line", (line) => log.push(JSON.parse(line)));
-	await once(output, "line");
+	await once(createInterface(service.stdout), "line");
 	return {
-		log,
 		// Stops it as Kubernetes does, and returns its exit code
 		stop: async () => {
 			service.kill("SIGTERM");

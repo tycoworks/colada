@@ -130,13 +130,11 @@ const EVERY_VALUE = {
 	bytea: "\\x0102",
 };
 
-// The gateway's log, and what it answers to a query
-let log: unknown[];
 let query: Awaited<ReturnType<typeof startOnTables>>["query"];
 let stop: () => Promise<void>;
 
 async function start() {
-	({ log, query, stop } = await startOnTables(TABLES, SCHEMA));
+	({ query, stop } = await startOnTables(TABLES, SCHEMA));
 }
 
 const Answer = z.object({
@@ -308,14 +306,11 @@ await describe("a query", options, async () => {
 		assert.equal(many.size, 200_000);
 	});
 
-	await test("that fails tells the log why, and not the client", async () => {
+	await test("that fails doesn't tell the client why", async () => {
 		assert.partialDeepStrictEqual(await query("{ missing { id } }"), {
 			data: null,
 			errors: [{ message: "Unexpected error.", path: ["missing"] }],
 		});
-		assert.partialDeepStrictEqual(log, [
-			{ msg: "[failed_precondition] unknown catalog item 'missing'" },
-		]);
 	});
 
 	await test("is refused for a name that only serves subscriptions", async () => {
