@@ -2,17 +2,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parseAllDocuments } from "yaml";
+import { parseAllDocuments, stringify } from "yaml";
 
 const APP = "app.ts";
-const SCHEMA = "schema.yaml";
 // Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
 const TEXT = "build/text";
 const CHANGED = "build/changed";
+const VIEWS = "build/views";
 const WRONG = "build/wrong";
 
 const CONNECTOR = "../../packages/connector/dist/main.mjs";
@@ -29,14 +29,15 @@ function build(app: string, dir: string) {
 	);
 }
 
-// Writes the hello app with its database changed, and returns its file
-function changedApp(dir: string, database: string): string {
+// Writes the hello app with changes, and returns its file
+function changedApp(dir: string, changes: string): string {
 	mkdirSync(dir, { recursive: true });
 	const file = join(dir, APP);
 	writeFileSync(
 		file,
-		`import app from "../../app.ts";
-export default { ...app, database: ${database} };
+		`import * as pg from "drizzle-orm/pg-core";
+import app from "../../app.ts";
+export default { ...app, ${changes} };
 `,
 	);
 	return file;
@@ -49,7 +50,6 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 		"--set=worker.image=worker:1",
 		"--set=worker.restate.cluster=restate",
 		"--set=connector.image=connector:1",
-		`--set-file=connector.schema=${SCHEMA}`,
 		...options,
 	];
 	execFileSync("helm", ["lint", chart, ...values]);
@@ -59,6 +59,19 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 		return manifest;
 	});
 }
+
+// What the connector gets for the view in views.ts
+const SCHEMA = stringify({
+	sources: {
+		greetings: {
+			primary_key: "id",
+			columns: { id: "int4", message: "text" },
+		},
+	},
+	api: {
+		greetings: { source: "greetings", serve: ["query", "subscription"] },
+	},
+});
 
 // What the connector gets for the database in app.ts, but for its password
 const SETTINGS = {
@@ -111,7 +124,7 @@ await test("the chart runs a connector on the app's database and views", () => {
 		{
 			kind: "ConfigMap",
 			metadata: { name: "hello-connector" },
-			data: { [SCHEMA]: readFileSync(SCHEMA, "utf8") },
+			data: { "schema.yaml": SCHEMA },
 		},
 		{
 			kind: "Service",
@@ -145,12 +158,14 @@ await test(
 	{ timeout: 10_000 },
 	async () => {
 		const { PATH } = process.env;
+		const schema = join(HELLO, "schema.yaml");
+		writeFileSync(schema, SCHEMA);
 		const settings = {
 			...SETTINGS,
 			// Any free port, since another program may have the chart's
 			CONNECTOR_PORT: "0",
 			// The file that the chart mounts
-			SCHEMA_PATH: SCHEMA,
+			SCHEMA_PATH: schema,
 		};
 		const running = spawn("node", [CONNECTOR], {
 			env: { PATH, ...settings, DATABASE_PASSWORD: "" },
@@ -164,7 +179,8 @@ await test(
 
 await test("a setting that looks like a number stays text", () => {
 	const user = "1_000";
-	build(changedApp(TEXT, `{ ...app.database, user: "${user}" }`), TEXT);
+	const changes = `database: { ...app.database, user: "${user}" }`;
+	build(changedApp(TEXT, changes), TEXT);
 	assert.partialDeepStrictEqual(manifests(TEXT), [
 		connector({ ...SETTINGS, DATABASE_USER: user }),
 	]);
@@ -172,7 +188,7 @@ await test("a setting that looks like a number stays text", () => {
 
 await test("an app that drops its database loses its connector", () => {
 	build(APP, CHANGED);
-	build(changedApp(CHANGED, "undefined"), CHANGED);
+	build(changedApp(CHANGED, "database: undefined"), CHANGED);
 	const [worker, ...others] = manifests(CHANGED);
 	assert.partialDeepStrictEqual(worker, { kind: "RestateDeployment" });
 	assert.deepEqual(others, []);
@@ -181,7 +197,7 @@ await test("an app that drops its database loses its connector", () => {
 await test("a setting that's wrong stops the build, and a password is one", () => {
 	const app = changedApp(
 		WRONG,
-		`{ ...app.database, port: "6875", password: "secret" }`,
+		`database: { ...app.database, port: "6875", password: "secret" }`,
 	);
 	assert.throws(
 		() => {
@@ -194,3 +210,91 @@ await test("a setting that's wrong stops the build, and a password is one", () =
 		},
 	);
 });
+
+await test("each column has its name in the database, and its type's name in Postgres's catalog", () => {
+	const app = changedApp(
+		VIEWS,
+		`queries: { every_type: pg.pgView("types", {
+			id: pg.uuid().primaryKey(),
+			instrumentId: pg.integer("instrument_id"),
+			smallint: pg.smallint(),
+			bigint: pg.bigint({ mode: "number" }),
+			real: pg.real(),
+			double: pg.doublePrecision(),
+			numeric: pg.numeric({ precision: 10, scale: 2 }),
+			char: pg.char({ length: 3 }),
+			varchar: pg.varchar({ length: 9 }),
+			boolean: pg.boolean(),
+			timestamp: pg.timestamp({ precision: 3 }),
+			timestamptz: pg.timestamp({ precision: 3, withTimezone: true }),
+			jsonb: pg.jsonb(),
+		}).existing() }, subscriptions: {}`,
+	);
+	build(app, VIEWS);
+	const schema = stringify({
+		sources: {
+			types: {
+				primary_key: "id",
+				columns: {
+					id: "uuid",
+					instrument_id: "int4",
+					smallint: "int2",
+					bigint: "int8",
+					real: "float4",
+					double: "float8",
+					numeric: "numeric",
+					char: "bpchar",
+					varchar: "varchar",
+					boolean: "bool",
+					timestamp: "timestamp",
+					timestamptz: "timestamptz",
+					jsonb: "jsonb",
+				},
+			},
+		},
+		api: { every_type: { source: "types", serve: ["query"] } },
+	});
+	assert.partialDeepStrictEqual(manifests(VIEWS), [
+		{ kind: "ConfigMap", data: { "schema.yaml": schema } },
+	]);
+});
+
+const ID = "id: pg.integer().primaryKey()";
+
+// What's wrong with an app's views, the changes that make it so, and what the build says
+const MISTAKES: [string, string, RegExp][] = [
+	[
+		"a view with no key",
+		'queries: { trades: pg.pgView("trades", { id: pg.integer() }).existing() }',
+		/View 'trades' needs one column marked with \.primaryKey\(\)/,
+	],
+	[
+		"a view with two keys",
+		`queries: { trades: pg.pgView("trades", { ${ID}, side: pg.text().primaryKey() }).existing() }`,
+		/View 'trades' needs one column marked with \.primaryKey\(\)/,
+	],
+	[
+		"a type the services don't know",
+		`queries: { trades: pg.pgView("trades", { ${ID}, tags: pg.text().array() }).existing() }`,
+		/Column 'tags' of source 'trades' has unknown type 'text\[\]'/,
+	],
+	[
+		"something that isn't a view",
+		'queries: { trades: "trades" }',
+		/at default\.queries\.trades/,
+	],
+	[
+		"a database without views",
+		"queries: {}, subscriptions: {}",
+		/Expected at least one name\s+→ at api/,
+	],
+];
+
+for (const [mistake, changes, message] of MISTAKES) {
+	await test(`${mistake} stops the build`, () => {
+		const app = changedApp(WRONG, changes);
+		assert.throws(() => {
+			build(app, WRONG);
+		}, message);
+	});
+}

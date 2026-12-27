@@ -35,20 +35,24 @@ const Schema = z.strictObject({
 });
 export type Schema = z.infer<typeof Schema>;
 
-// Throws with every problem in the file's shape
 export function readSchema(path: string): Schema {
-	const { data, error } = Schema.safeParse(readYaml(path));
+	return parseSchema(readFileSync(path, "utf8"), path);
+}
+
+// Throws with every problem in the file's shape, and the file's name
+export function parseSchema(text: string, file: string): Schema {
+	const { data, error } = Schema.safeParse(parseYaml(text, file));
 	if (error) {
-		throw new Error(`${path} isn't valid\n${z.prettifyError(error)}`);
+		throw new Error(`${file} isn't valid\n${z.prettifyError(error)}`);
 	}
 	return data;
 }
 
-function readYaml(path: string): unknown {
-	const document = parseDocument(readFileSync(path, "utf8"));
+function parseYaml(text: string, file: string): unknown {
+	const document = parseDocument(text);
 	if (document.errors.length > 0) {
 		const problems = document.errors.map(({ message }) => message);
-		throw new Error(`${path} isn't YAML\n${problems.join("\n")}`);
+		throw new Error(`${file} isn't YAML\n${problems.join("\n")}`);
 	}
 	return document.toJS();
 }

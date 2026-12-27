@@ -1,17 +1,20 @@
 // The settings an app declares, checked as they're read from its file
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PgView } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Database } from "../core/database.ts";
+import type { Views } from "./schema.ts";
 
 // What the build takes from the app
-export interface Settings {
+export interface Settings extends Views {
 	port: number;
 	database?: Database;
 }
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();
+const VIEWS = z.record(z.string(), z.instanceof(PgView)).default({});
 
 // The app's file, whose types nothing has checked by the time it's built
 const APP_FILE: z.ZodType<{ default: Settings }> = z.object({
@@ -29,6 +32,8 @@ const APP_FILE: z.ZodType<{ default: Settings }> = z.object({
 				connectionTimeoutMs: LIMIT,
 			})
 			.optional(),
+		queries: VIEWS,
+		subscriptions: VIEWS,
 	}),
 });
 

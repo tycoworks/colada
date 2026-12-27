@@ -8,7 +8,8 @@
 	},
 	"dependencies": {
 		"@tycoworks/colada": "workspace:*",
-		"@tycoworks/colada-worker": "workspace:*"
+		"@tycoworks/colada-worker": "workspace:*",
+		"drizzle-orm": "^0.45.4"
 	},
 	"devDependencies": {
 		"@restatedev/restate-server": "1.8.2",
