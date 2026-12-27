@@ -11,7 +11,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [x] The database, defined once in `app.ts` and passed down through the chart to the connector, which gets a Dockerfile.
 - [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
 - [x] CI builds every image, and checks the chart that `colada build` writes.
-- [ ] The gateway, with `schema.yaml`, GraphQL, renamed columns, relationships, and nested rows.
+- [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows.
 - [ ] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] Health checks for the connector and the gateway.
 - [ ] Encrypted connections to the database.
@@ -19,6 +19,9 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] positions-app's reads run on colada.
+- [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first.
+- [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing.
+- [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A short README that takes someone from nothing to a running app, using the example with only reads.
 - [ ] The first release. Polish the repo and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then CI publishes the images and packages, and tycostream gets its last release.
 
@@ -60,7 +63,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 ## Later
 
 - Orders filled by an outside venue, in positions-app. Limit orders pass the same limit check and go to a stand-in venue over Kafka. Fills come back in parts as trades with an order id, and cancel stops the remainder. It tests a parent with children, a lifecycle driven from outside, a fill delivered twice booking once, and a cancel racing a fill. There's no matching engine, since matching is the venue's job.
-- Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres. It breaks the rule that colada never creates anything in your databases, so it needs a decision first.
+- Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres. colada would create that table, and it creates nothing in Postgres today, so it needs a decision first.
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml` too. It fits the first database that can be queried but not streamed, such as Postgres.
