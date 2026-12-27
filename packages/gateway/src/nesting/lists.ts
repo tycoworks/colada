@@ -4,7 +4,6 @@ import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship, Source } from "../config/types.ts";
-import type { Arguments } from "../database/arguments.ts";
 import { identifier, qualified } from "../database/columns.ts";
 import type { Row, Statement } from "../database/connector.ts";
 import { toSorts, wholeRows } from "../database/select.ts";
@@ -18,7 +17,7 @@ import {
 	toJoins,
 	type AliasedColumn,
 } from "./joins.ts";
-import type { Related, SelectionSet } from "./selection.ts";
+import type { Related, Selection } from "./selection.ts";
 
 // A field that gives a list. { positions { trades { id } } } has two, which are positions and trades. The one for
 // trades covers every position's.
@@ -26,8 +25,7 @@ export interface List {
 	// What its rows are called in the SQL, such as "__rows.trades"
 	table: string;
 	view: View;
-	args: Arguments;
-	selection: SelectionSet;
+	selection: Selection;
 	// The request's own list has none
 	parent?: Parent;
 }
@@ -49,25 +47,21 @@ const ROW_NUMBER = "__row_number";
 // What every list's rows are called together
 const STACKED = "__stacked";
 
-export function toLists(
-	source: Source,
-	selection: SelectionSet,
-	args: Arguments,
-): Lists {
-	const own = { table: ROWS, view: source.view, args, selection };
+export function toLists(source: Source, selection: Selection): Lists {
+	const own = { table: ROWS, view: source.view, selection };
 	return [own, ...listsIn(own, ROWS, selection.related)];
 }
 
 // The holder is the list's own table, or one that's joined to it
 function listsIn(list: List, holder: string, related: Related[]): List[] {
-	return related.flatMap(({ name, relationship, args, selection }) => {
+	return related.flatMap(({ name, relationship, selection }) => {
 		const table = aliasOf(holder, name);
 		if (!relationship.many) {
 			return listsIn(list, table, selection.related);
 		}
 		const { view } = relationship.source;
 		const parent = { list, holder, relationship };
-		const found = { table, view, args, selection, parent };
+		const found = { table, view, selection, parent };
 		return [found, ...listsIn(found, table, selection.related)];
 	});
 }
@@ -81,8 +75,8 @@ function isStacked(lists: Lists): boolean {
 // its row number.
 export function selectLists(lists: Lists, operation: Operation): Statement {
 	if (!isStacked(lists)) {
-		const [{ view, selection, args }] = lists;
-		return selectWithoutLists(view, selection, args);
+		const [{ view, selection }] = lists;
+		return selectWithoutLists(view, selection);
 	}
 	const tables = lists.map((list) =>
 		new QueryBuilder().$with(list.table).as(rowsOf(list, operation)),
@@ -102,7 +96,8 @@ export function selectLists(lists: Lists, operation: Operation): Statement {
 // A list's rows, read for each row of the list it's in. Each has its related rows, and the keys of the rows
 // it's inside.
 function rowsOf(list: List, operation: Operation) {
-	const { table, view, args, selection, parent } = list;
+	const { table, view, selection, parent } = list;
+	const { args } = selection;
 	const selected = new QueryBuilder().select({
 		...parentKeyFields(list),
 		...toAliasedFields(columnsIn(list)),

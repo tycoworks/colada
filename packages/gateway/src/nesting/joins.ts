@@ -4,7 +4,6 @@ import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship } from "../config/types.ts";
 import { identifier, qualified } from "../database/columns.ts";
-import type { Arguments } from "../database/arguments.ts";
 import type { Statement } from "../database/connector.ts";
 import {
 	selectRows,
@@ -12,14 +11,14 @@ import {
 	toSorts,
 	wholeRows,
 } from "../database/select.ts";
-import type { Related, SelectionSet } from "./selection.ts";
+import type { Related, Selection } from "./selection.ts";
 
 // A related row's view, joined to the table that holds the row it's related to
 interface Join {
 	table: string;
 	holder: string;
 	relationship: Relationship;
-	selection: SelectionSet;
+	selection: Selection;
 }
 
 // A selected column of any table in the SQL, with what it's called in the result
@@ -36,21 +35,21 @@ export const ROWS = "__rows";
 // related row, which has its own first too.
 export function selectWithoutLists(
 	view: View,
-	selection: SelectionSet,
-	args: Arguments,
+	selection: Selection,
 ): Statement {
-	return selection.related.length > 0
-		? joinedRows(view, selection, args).toSQL()
-		: selectRows(view, selection.columns, args);
+	const { columns, args, related } = selection;
+	return related.length > 0
+		? joinedRows(view, selection).toSQL()
+		: selectRows(view, columns, args);
 }
 
 // The view's rows, each with its related rows. They're joined after the limit, so only the rows that are left get
 // joined, and sorted again, since a join doesn't keep the order.
-function joinedRows(view: View, selection: SelectionSet, args: Arguments) {
-	const joins = toJoins(ROWS, selection.related);
+function joinedRows(view: View, { columns, args, related }: Selection) {
+	const joins = toJoins(ROWS, related);
 	const joined = new QueryBuilder()
 		.select({
-			...toFields(ROWS, selection.columns),
+			...toFields(ROWS, columns),
 			...toAliasedFields(aliasedColumns(joins)),
 		})
 		.from(wholeRows(view, args).as(ROWS))
@@ -93,7 +92,7 @@ export function toAliasedFields(
 }
 
 export function aliasedColumns(
-	tables: { table: string; selection: SelectionSet }[],
+	tables: { table: string; selection: Selection }[],
 ): AliasedColumn[] {
 	return tables.flatMap(({ table, selection }) =>
 		selection.columns.map(({ name, type }) => ({

@@ -11,8 +11,9 @@ import {
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Relationship, Source } from "../config/types.ts";
+import type { Arguments } from "../database/arguments.ts";
 import { toLists, type Lists } from "../nesting/lists.ts";
-import type { Related, SelectionSet } from "../nesting/selection.ts";
+import type { Related, Selection } from "../nesting/selection.ts";
 import { UpdateField } from "../nesting/tree.ts";
 import { toArguments, type ArgumentValues } from "./arguments.ts";
 import { updateTypeName } from "./schema.ts";
@@ -24,8 +25,7 @@ export function queriedLists(
 ): Lists {
 	return toLists(
 		source,
-		selectionInRows(source, info, info.fieldNodes),
-		toArguments(args),
+		selectionInRows(source, toArguments(args), info, info.fieldNodes),
 	);
 }
 
@@ -36,21 +36,22 @@ export function subscribedLists(
 ): Lists {
 	return toLists(
 		source,
-		selectionInUpdates(source, info, info.fieldNodes),
-		toArguments(args),
+		selectionInUpdates(source, toArguments(args), info, info.fieldNodes),
 	);
 }
 
-// What the given fields, which give rows of the source, select in each
+// What the given fields, which give rows of the source, select in each. The arguments say which of the rows.
 function selectionInRows(
 	source: Source,
+	args: Arguments,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): SelectionSet {
+): Selection {
 	const { name, view, relationships } = source;
 	const selected = subfields(name, info, fields);
 	return {
 		columns: selectedColumns(view, selected),
+		args,
 		related: selectedRelated(
 			name,
 			relationships,
@@ -65,27 +66,29 @@ function selectionInRows(
 // are beside that.
 function selectionInUpdates(
 	source: Source,
+	args: Arguments,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): SelectionSet {
+): Selection {
 	const type = updateTypeName(source.name);
 	const selected = subfields(type, info, fields);
 	const data = selected.filter(({ name }) => name.value === UpdateField.Data);
-	const { columns, related } = selectionInRows(source, info, data);
-	refuseLists(related);
+	const inData = selectionInRows(source, args, info, data);
+	refuseLists(inData.related);
 	// A related row can have the name of an update's own field, such as data
 	const lists = new Map(
 		[...source.relationships].filter(([, { many }]) => many),
 	);
 	return {
-		columns,
+		...inData,
 		related: [
-			...related,
+			...inData.related,
 			...selectedRelated(type, lists, info, selected, selectionInUpdates),
 		],
 	};
 }
 
+// The schema allows a list inside data, which has the same type as a query's rows
 function refuseLists(related: Related[]): void {
 	for (const { name, relationship, selection } of related) {
 		if (relationship.many) {
@@ -121,8 +124,8 @@ function selectedRelated(
 			return [];
 		}
 		const args = toArguments(argumentValues(type, name, info, named));
-		const selection = selectionOf(relationship.source, info, named);
-		return [{ name, relationship, args, selection }];
+		const selection = selectionOf(relationship.source, args, info, named);
+		return [{ name, relationship, selection }];
 	});
 }
 

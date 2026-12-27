@@ -3,8 +3,10 @@ import type { Column } from "@tycoworks/colada-common";
 import type { Relationship } from "../config/types.ts";
 import type { Arguments } from "../database/arguments.ts";
 
-export interface SelectionSet {
+export interface Selection {
 	columns: Column[];
+	// Which of the rows. A related row has none.
+	args: Arguments;
 	related: Related[];
 }
 
@@ -12,7 +14,5 @@ export interface SelectionSet {
 export interface Related {
 	name: string;
 	relationship: Relationship;
-	// Only a list has any
-	args: Arguments;
-	selection: SelectionSet;
+	selection: Selection;
 }

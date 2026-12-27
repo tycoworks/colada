@@ -8,7 +8,7 @@ import {
 	type ListRow,
 	type Lists,
 } from "./lists.ts";
-import type { SelectionSet } from "./selection.ts";
+import type { Selection } from "./selection.ts";
 
 // The fields of an update, which is one row's change
 export const UpdateField = {
@@ -121,7 +121,7 @@ function toUpdate(
 // Takes the values in the order that the statement gives them. The table is what the row is called in the SQL.
 function toObject(
 	table: string,
-	{ columns, related }: SelectionSet,
+	{ columns, related }: Selection,
 	values: IteratorObject<unknown>,
 	listIn: (table: string) => RowObject[],
 ): RowObject {
