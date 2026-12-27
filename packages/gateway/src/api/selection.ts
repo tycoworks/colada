@@ -10,31 +10,86 @@ import {
 } from "graphql";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-import type { Source } from "../config/types.ts";
+import type { Relationship, Source } from "../config/types.ts";
 import { toLists, type Lists } from "../sql/lists.ts";
 import type { Related, SelectionSet } from "../sql/select.ts";
 import type { Arguments } from "./arguments.ts";
+import { UpdateField, updateTypeName } from "./schema.ts";
 
-// The fields are the ones in the request that hold the source's columns
-export function selectedLists(
+export function queriedLists(
 	source: Source,
 	args: Arguments,
 	info: GraphQLResolveInfo,
-	fields: readonly FieldNode[],
 ): Lists {
-	return toLists(source, selectionSetOf(source, info, fields), args);
+	return toLists(source, selectionInRows(source, info, info.fieldNodes), args);
 }
 
-function selectionSetOf(
+export function subscribedLists(
+	source: Source,
+	args: Arguments,
+	info: GraphQLResolveInfo,
+): Lists {
+	return toLists(
+		source,
+		selectionInUpdates(source, info, info.fieldNodes),
+		args,
+	);
+}
+
+// What the given fields, which give rows of the source, select in each
+function selectionInRows(
 	source: Source,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
 ): SelectionSet {
-	const selected = subfields(info, source.name, fields);
+	const { name, relationships } = source;
+	const selected = subfields(name, info, fields);
 	return {
 		columns: selectedColumns(source, selected),
-		related: selectedRelated(source, info, selected),
+		related: selectedRelated(
+			name,
+			relationships,
+			info,
+			selected,
+			selectionInRows,
+		),
 	};
+}
+
+// The same, when the fields give updates. A row's columns and related rows are in its update's data, and its lists
+// are beside that.
+function selectionInUpdates(
+	source: Source,
+	info: GraphQLResolveInfo,
+	fields: readonly FieldNode[],
+): SelectionSet {
+	const type = updateTypeName(source.name);
+	const selected = subfields(type, info, fields);
+	const data = selected.filter(({ name }) => name.value === UpdateField.Data);
+	const { columns, related } = selectionInRows(source, info, data);
+	refuseLists(related);
+	// A related row can have the name of an update's own field, such as data
+	const lists = new Map(
+		[...source.relationships].filter(([, { many }]) => many),
+	);
+	return {
+		columns,
+		related: [
+			...related,
+			...selectedRelated(type, lists, info, selected, selectionInUpdates),
+		],
+	};
+}
+
+function refuseLists(related: Related[]): void {
+	for (const { name, relationship, selection } of related) {
+		if (relationship.many) {
+			throw new GraphQLError(
+				`A subscription has '${name}' beside '${UpdateField.Data}', and not inside it`,
+			);
+		}
+		refuseLists(selection.related);
+	}
 }
 
 // The key is always the first, whether or not it's selected, since it tells rows apart
@@ -47,19 +102,21 @@ function selectedColumns(source: Source, fields: FieldNode[]): Column[] {
 	return [source.key, ...others];
 }
 
+// Which of the relationships the fields select. The fields are all of the type.
 function selectedRelated(
-	{ name: holder, relationships }: Source,
+	type: string,
+	relationships: Map<string, Relationship>,
 	info: GraphQLResolveInfo,
 	fields: FieldNode[],
+	selectionOf: typeof selectionInRows,
 ): Related[] {
 	return [...relationships].flatMap(([name, relationship]) => {
 		const named = fields.filter((field) => field.name.value === name);
-		const { source } = relationship;
 		if (named.length === 0) {
 			return [];
 		}
-		const args = argumentValues(holder, name, info, named);
-		const selection = selectionSetOf(source, info, named);
+		const args = argumentValues(type, name, info, named);
+		const selection = selectionOf(relationship.source, info, named);
 		return [{ name, relationship, args, selection }];
 	});
 }
@@ -85,9 +142,9 @@ function argumentValues(
 }
 
 // What the given fields, which are all of the type, select within it
-export function subfields(
-	info: GraphQLResolveInfo,
+function subfields(
 	type: string,
+	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
 ): FieldNode[] {
 	const selected = collectSubFields(

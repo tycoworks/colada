@@ -4,7 +4,7 @@
 		"declaration": true,
 		"erasableSyntaxOnly": true,
 		// The standard one, and Array.fromAsync, which it leaves out
-		"lib": ["ES2025", "ESNext.Array"],
+		"lib": ["ES2025", "ESNext.Array", "ESNext.Collection"],
 		"noEmit": true,
 		"resolveJsonModule": true,
 		"rewriteRelativeImportExtensions": true

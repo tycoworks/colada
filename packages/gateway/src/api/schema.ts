@@ -178,7 +178,11 @@ function orderTypeName(source: string): string {
 }
 
 function rowFields(source: Source): string {
-	return lines([...columnFields(source), ...relatedFields(source)]);
+	return lines([
+		...columnFields(source),
+		...relatedFields(source),
+		...listFields(source, (name) => name),
+	]);
 }
 
 // Any column can be null but the key
@@ -189,13 +193,23 @@ function columnFields({ key, columns }: Source): string[] {
 	});
 }
 
-// The rows of another source that match this one. When there's one at most, it's null if none does.
+// The row of another source that matches this one, or null if none does
 function relatedFields({ relationships }: Source): string[] {
-	return [...relationships].map(([name, { source, many }]) =>
-		many
-			? listField(name, source.name, source.name)
-			: `${name}: ${source.name}`,
-	);
+	return [...relationships]
+		.filter(([, { many }]) => !many)
+		.map(([name, { source }]) => `${name}: ${source.name}`);
+}
+
+// The rows of another source that match this one, with something of a type for each
+function listFields(
+	{ relationships }: Source,
+	typeOf: (source: string) => string,
+): string[] {
+	return [...relationships]
+		.filter(([, { many }]) => many)
+		.map(([name, { source }]) =>
+			listField(name, source.name, typeOf(source.name)),
+		);
 }
 
 // A list with something of the type for each of a source's rows
@@ -203,14 +217,15 @@ function listField(name: string, source: string, type: string): string {
 	return `${name}(${argumentsOf(source)}): [${type}!]!`;
 }
 
-// A deleted row has no data
+// A deleted row has no data, and neither does one that only had changes in its lists
 function updateTypes(sources: Source[]): string {
 	return lines(
 		sources.map(
-			({ name, key }) => `type ${updateTypeName(name)} {
+			(source) => `type ${updateTypeName(source.name)} {
 				${UpdateField.Operation}: ${ROW_OPERATION}!
-				${UpdateField.Key}: ${typeName(key)}!
-				${UpdateField.Data}: ${name}
+				${UpdateField.Key}: ${typeName(source.key)}!
+				${UpdateField.Data}: ${source.name}
+				${lines(listFields(source, updateTypeName))}
 			}`,
 		),
 	);

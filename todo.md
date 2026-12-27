@@ -6,7 +6,6 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 2, so until then anyone who can reach the gateway sees everything.
 
-- [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows. Related rows work, and so do lists of them in queries. Lists in subscriptions are left. They go beside `data`, each with its own changes.
 - [ ] The gateway's image and chart. Its chart takes over `schema.yaml`, which the connector's chart holds until then.
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
 - [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
@@ -70,10 +69,11 @@ What it takes to run colada in production, and what happens when something goes 
   - A filter has a value the database can't read, such as text for a number or a broken regular expression. The client gets "Unexpected error.", and the logs quote the value.
   - The app declares a view the database doesn't have, or one with other columns. Nothing notices until a client asks for it.
   - The app declares a view twice, gives two views one name, or names a view's schema. The build keeps only part of what the app said, without a word.
-  - A name isn't one that GraphQL allows, it's also a type the gateway makes, such as `trades_update`, or a column has the name of a related source. The gateway stops when it starts, and the reason isn't always clear. An enum called `uuid` beside a `uuid` column isn't noticed at all. `buildSchema` and `assertValidSchema`, which GraphQL already has, name most of the clashes clearly.
+  - A name isn't one that GraphQL allows, it's also a type the gateway makes, such as `trades_update`, a column has the name of a related source, or a list has the name of an update's own field, such as `data`. The gateway stops when it starts, and the reason isn't always clear. An enum called `uuid` beside a `uuid` column isn't noticed at all. `buildSchema` and `assertValidSchema`, which GraphQL already has, name most of the clashes clearly.
   - A client writes a large or a very exact number in a query, and not in a variable as text. GraphQL rounds it, so `9007199254740993` finds the row with `9007199254740992`.
   - The app declares a view with its own SQL, which TypeScript refuses and the build doesn't. Its computed columns are left out.
   - A view in the database is called `__rows`, which is also the gateway's name for a request's own rows. Reading it with a list fails.
+  - A `float4` or `float8` key is NaN. GraphQL has no number for it, so a subscription with that row fails.
   - A client asks for related rows more than about 12 deep. The names in the SQL grow with each level, and Materialize refuses one over 255 bytes.
   - The same mistake in a filter has a different error code in a query and in a subscription, and a query's names one of our services.
 

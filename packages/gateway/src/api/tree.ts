@@ -1,57 +1,107 @@
-// Turns the rows that a statement gives into objects, by the columns' names, with related rows and lists inside
-import type { Row } from "../connector.ts";
+// Turns the rows that a statement gives into what clients get, with each list's rows inside the rows they belong to
+import type { Changes, Row } from "../connector.ts";
 import {
-	isStacked,
-	keyAlias,
-	parentKeyAliases,
-	stackedAliases,
+	parentsOf,
+	unpackRows,
+	type List,
+	type ListRow,
 	type Lists,
 } from "../sql/lists.ts";
 import { aliasOf, ROWS, type SelectionSet } from "../sql/select.ts";
+import { RowOperation, UpdateField } from "./schema.ts";
 
 type RowObject = Record<string, unknown>;
 
-// The rows are the ones that selectLists asks for with the same lists
+interface Change {
+	list: List;
+	keys: unknown[];
+	// None when only its lists changed
+	values: unknown[];
+	operation: RowOperation;
+	hasData: boolean;
+}
+
+// A query's rows, by their columns' names
 export function toObjects(lists: Lists, rows: Row[]): RowObject[] {
-	const [{ selection }] = lists;
-	return isStacked(lists)
-		? toTree(lists, rows)
-		: rows.map((row) => toObject(ROWS, selection, row.values(), () => []));
+	return nest(unpackRows(lists, rows), (_row, object) => object);
 }
 
-// Starts with the deepest lists, so that each row finds what's inside it already made
-function toTree(lists: Lists, rows: Row[]): RowObject[] {
-	const aliases = stackedAliases(lists);
-	const rowsByList = Map.groupBy(rows, ([number]) => number);
+// A subscription's changes, with an update for each row that changed or has a change in its lists
+export function toUpdates(
+	lists: Lists,
+	{ inserts, updates, deletes }: Changes,
+): RowObject[] {
+	const toChanges = (rows: Row[], operation: RowOperation, hasData: boolean) =>
+		unpackRows(lists, rows).map((row) => ({ ...row, operation, hasData }));
+	const changes = [
+		...toChanges(inserts, RowOperation.Insert, true),
+		...toChanges(updates, RowOperation.Update, true),
+		...toChanges(deletes, RowOperation.Delete, false),
+	];
+	return nest(withParents(changes), toUpdate);
+}
+
+// Adds an update for each row that has a change in its lists and none of its own
+function withParents(changes: Change[]): Change[] {
+	// The last change for each row stays, which is its own if it has one
+	const byRow = new Map(
+		[...changes.flatMap(parentUpdates), ...changes].map((change) => [
+			idOf(change.list.table, change.keys),
+			change,
+		]),
+	);
+	return [...byRow.values()];
+}
+
+// One for each row that the changed row is inside
+function parentUpdates({ list, keys }: Change): Change[] {
+	return parentsOf(list).map((parent, depth) => ({
+		list: parent,
+		keys: keys.slice(0, depth + 1),
+		values: [],
+		operation: RowOperation.Update,
+		hasData: false,
+	}));
+}
+
+// Makes an object of each row, and puts it in the list it belongs to. A row can come before or after the ones
+// inside it, since whichever is first starts the list.
+function nest<Found extends ListRow>(
+	rows: Found[],
+	toResult: (row: Found, object: RowObject) => RowObject,
+): RowObject[] {
 	const objects = new Map<string, RowObject[]>();
-	for (const [number, list] of [...lists.entries()].toReversed()) {
-		const { table, selection } = list;
-		const parentKeys = parentKeyAliases(list).map((key) =>
-			aliases.indexOf(key),
+	const listAt = (table: string, parentKeys: unknown[]) =>
+		objects.getOrInsert(idOf(table, parentKeys), []);
+	for (const row of rows) {
+		const { list, keys, values } = row;
+		const object = toObject(
+			list.table,
+			list.selection,
+			values.values(),
+			(table) => listAt(table, keys),
 		);
-		// A list's key is the first of its values
-		const key = aliases.indexOf(keyAlias(list));
-		const siblings = Map.groupBy(rowsByList.get(number) ?? [], (row) =>
-			siblingsId(table, parentKeys, row),
-		);
-		for (const [id, rows] of siblings) {
-			const toRowObject = (row: Row) =>
-				toObject(
-					table,
-					selection,
-					row.values().drop(key),
-					(inner) =>
-						objects.get(siblingsId(inner, [...parentKeys, key], row)) ?? [],
-				);
-			objects.set(id, rows.map(toRowObject));
-		}
+		listAt(list.table, keys.slice(0, -1)).push(toResult(row, object));
 	}
-	return objects.get(siblingsId(ROWS, [], [])) ?? [];
+	return listAt(ROWS, []);
 }
 
-// Tells one row's part of a list from another's, such as one position's trades, by the keys of the rows it's in
-function siblingsId(table: string, parentKeys: number[], row: Row): string {
-	return JSON.stringify([table, ...parentKeys.map((key) => row[key])]);
+// Names a row by its list's table and its keys, or a list by its table and the keys of the row it's in
+function idOf(table: string, keys: unknown[]): string {
+	return JSON.stringify([table, ...keys]);
+}
+
+function toUpdate(
+	{ keys, operation, hasData }: Change,
+	object: RowObject,
+): RowObject {
+	return {
+		// The schema has the row's lists beside its data
+		...object,
+		[UpdateField.Operation]: operation,
+		[UpdateField.Key]: keys.at(-1),
+		[UpdateField.Data]: hasData ? object : null,
+	};
 }
 
 // Takes the values in the order that the statement gives them. The table is what the row is called in the SQL.

@@ -1,10 +1,11 @@
 // Writes the SQL for a request that can have lists in its rows, at any depth. Every list's rows are rows of their
 // own in the result, stacked under the request's own.
+import { Operation, PostgresType } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Arguments } from "../api/arguments.ts";
 import type { Relationship, Source } from "../config/types.ts";
-import type { Statement } from "../connector.ts";
+import type { Row, Statement } from "../connector.ts";
 import { identifier, qualified } from "./columns.ts";
 import {
 	aliasedColumns,
@@ -23,7 +24,7 @@ import {
 
 // A field that gives a list. { positions { trades { id } } } has two, which are positions and trades. The one for
 // trades covers every position's.
-interface List {
+export interface List {
 	// What its rows are called in the SQL, such as "__rows.trades"
 	table: string;
 	source: Source;
@@ -74,18 +75,19 @@ function listsIn(list: List, holder: string, related: Related[]): List[] {
 }
 
 // Whether the result has the rows of several lists. One list alone keeps to simpler SQL.
-export function isStacked(lists: Lists): boolean {
+function isStacked(lists: Lists): boolean {
 	return lists.length > 1;
 }
 
-// A stacked row has a value for each of stackedAliases, and then its row number
-export function selectLists(lists: Lists): Statement {
+// The result's rows are for unpackRows to take apart. A stacked one has its list's number, every list's columns, and
+// its row number.
+export function selectLists(lists: Lists, operation: Operation): Statement {
 	if (!isStacked(lists)) {
 		const [{ source, selection, args }] = lists;
 		return selectRows(source, selection, args);
 	}
 	const tables = lists.map((list) =>
-		new QueryBuilder().$with(list.table).as(rowsOf(list)),
+		new QueryBuilder().$with(list.table).as(rowsOf(list, operation)),
 	);
 	const columns = lists.flatMap(columnsIn);
 	const stacked = lists
@@ -101,12 +103,14 @@ export function selectLists(lists: Lists): Statement {
 
 // A list's rows, read for each row of the list it's in. Each has its related rows, and the keys of the rows
 // it's inside.
-function rowsOf(list: List) {
+function rowsOf(list: List, operation: Operation) {
 	const { table, source, args, selection, parent } = list;
 	const selected = new QueryBuilder().select({
 		...parentKeyFields(list),
 		...toAliasedFields(columnsIn(list)),
-		[ROW_NUMBER]: rowNumber(toSorts(source, table, args)).as(ROW_NUMBER),
+		[ROW_NUMBER]: rowNumber(toSorts(source, table, args), operation).as(
+			ROW_NUMBER,
+		),
 	});
 	const rows = parent
 		? selected
@@ -122,7 +126,9 @@ function rowsOf(list: List) {
 
 function parentKeyFields(list: List): Record<string, SQL.Aliased> {
 	return Object.fromEntries(
-		parentKeyAliases(list).map((alias) => [alias, identifier(alias).as(alias)]),
+		parentsOf(list)
+			.map(keyAlias)
+			.map((alias) => [alias, identifier(alias).as(alias)]),
 	);
 }
 
@@ -138,7 +144,12 @@ function parentCondition(
 	);
 }
 
-function rowNumber(sorts: SQL[]): SQL {
+// A query needs it to keep the list's order. It's blank in a subscription, where a new row would renumber those
+// after it, and send them all again.
+function rowNumber(sorts: SQL[], operation: Operation): SQL {
+	if (operation === Operation.Subscription) {
+		return blank(PostgresType.Int8);
+	}
 	return sorts.length > 0
 		? sql`row_number() over (order by ${sql.join(sorts, sql`, `)})`
 		: sql`row_number() over ()`;
@@ -147,13 +158,11 @@ function rowNumber(sorts: SQL[]): SQL {
 // A list's rows with every list's columns, which are null when the list doesn't have them
 function stackedRows(list: List, number: number, columns: AliasedColumn[]) {
 	const held = [
-		...parentKeyAliases(list),
+		...parentsOf(list).map(keyAlias),
 		...columnsIn(list).map(({ alias }) => alias),
 	];
 	const values = columns.map(({ alias, type }) => {
-		const value = held.includes(alias)
-			? identifier(alias)
-			: sql`cast(null as ${sql.raw(type)})`;
+		const value = held.includes(alias) ? identifier(alias) : blank(type);
 		return [alias, value.as(alias)];
 	});
 	return new QueryBuilder()
@@ -166,6 +175,10 @@ function stackedRows(list: List, number: number, columns: AliasedColumn[]) {
 		.$dynamic();
 }
 
+function blank(type: PostgresType): SQL {
+	return sql`cast(null as ${sql.raw(type)})`;
+}
+
 // The columns that a list selects, and then those of its related rows
 function columnsIn({ table, selection }: List): AliasedColumn[] {
 	return aliasedColumns([
@@ -174,18 +187,48 @@ function columnsIn({ table, selection }: List): AliasedColumn[] {
 	]);
 }
 
-// What a stacked row's values are called, in order. The first is its list's number.
-export function stackedAliases(lists: Lists): string[] {
-	return [LIST, ...lists.flatMap(columnsIn).map(({ alias }) => alias)];
+// One of the result's rows, taken apart
+export interface ListRow {
+	list: List;
+	// Those of the rows it's inside, from the request's own down, and then its own
+	keys: unknown[];
+	// Its columns', in the order they're selected, and then those of its related rows
+	values: unknown[];
 }
 
-// The keys of the rows that a list's rows are inside, from the request's own down
-export function parentKeyAliases({ parent }: List): string[] {
-	return parent
-		? [...parentKeyAliases(parent.list), keyAlias(parent.list)]
-		: [];
+// The rows are what selectLists asks for with the same lists
+export function unpackRows(lists: Lists, rows: Row[]): ListRow[] {
+	const aliases = lists.flatMap(columnsIn).map(({ alias }) => alias);
+	// A stacked row starts with its list's number
+	const names = isStacked(lists) ? [LIST, ...aliases] : aliases;
+	const keyIndexes = lists.map((list) =>
+		[...parentsOf(list), list].map((one) => names.indexOf(keyAlias(one))),
+	);
+	return rows.map((row) => {
+		const number = isStacked(lists) ? Number(row[0]) : 0;
+		const indexes = keyIndexes[number];
+		return {
+			list: lists[number],
+			keys: indexes.map((index) => row[index]),
+			// Its own key is the first of them
+			values: row.slice(indexes.at(-1)),
+		};
+	});
 }
 
-export function keyAlias({ table, source }: List): string {
+// The columns that tell the result's rows apart, by their names
+export function keyColumns(lists: Lists): string[] {
+	const [own] = lists;
+	return isStacked(lists)
+		? [LIST, ...lists.map(keyAlias)]
+		: [own.source.key.name];
+}
+
+// The lists that a list is inside, from the request's own down
+export function parentsOf({ parent }: List): List[] {
+	return parent ? [...parentsOf(parent.list), parent.list] : [];
+}
+
+function keyAlias({ table, source }: List): string {
 	return aliasOf(table, source.key.name);
 }

@@ -5,21 +5,15 @@ import type {
 	IResolvers,
 } from "@graphql-tools/utils";
 import { Operation } from "@tycoworks/colada-common";
-import type { FieldNode, GraphQLResolveInfo } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
-import type { Changes, Connector, Row } from "../connector.ts";
-import { selectLists, type Lists } from "../sql/lists.ts";
+import type { Connector } from "../connector.ts";
+import { keyColumns, selectLists } from "../sql/lists.ts";
 import type { Arguments } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
-import {
-	ROOT_TYPES,
-	RowOperation,
-	UpdateField,
-	updateTypeName,
-} from "./schema.ts";
-import { selectedLists, subfields } from "./selection.ts";
-import { toObjects } from "./tree.ts";
+import { ROOT_TYPES } from "./schema.ts";
+import { queriedLists, subscribedLists } from "./selection.ts";
+import { toObjects, toUpdates } from "./tree.ts";
 
 type QueryResolver = IFieldResolver<unknown, unknown, Arguments>;
 type SubscriptionResolver = IFieldResolverOptions<unknown, unknown, Arguments>;
@@ -64,9 +58,10 @@ function rootResolvers(
 // Gives a source's rows, as they are now
 function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, args, _context, info) => {
-		const lists = selectedLists(source, args, info, info.fieldNodes);
+		const lists = queriedLists(source, args, info);
+		const statement = selectLists(lists, Operation.Query);
 		const signal = info.getAbortSignal();
-		const rows = await connector.query(selectLists(lists), signal);
+		const rows = await connector.query(statement, signal);
 		return toObjects(lists, rows);
 	};
 }
@@ -78,38 +73,19 @@ function subscriptionResolver(
 ): SubscriptionResolver {
 	return {
 		async *subscribe(_parent, args, _context, info) {
-			const fields = dataFields(source, info);
-			const lists = selectedLists(source, args, info, fields);
+			const lists = subscribedLists(source, args, info);
+			const statement = selectLists(lists, Operation.Subscription);
 			const signal = info.getAbortSignal();
-			const key = [source.key.name];
-			const messages = connector.subscribe(selectLists(lists), key, signal);
+			const messages = connector.subscribe(
+				statement,
+				keyColumns(lists),
+				signal,
+			);
 			for await (const changes of messages) {
-				yield toUpdates(changes, lists);
+				yield toUpdates(lists, changes);
 			}
 		},
 		// What subscribe yields is what clients get
 		resolve: (updates) => updates,
 	};
-}
-
-// A subscription selects its columns one level down from a query, in each update's data
-function dataFields(source: Source, info: GraphQLResolveInfo): FieldNode[] {
-	return subfields(info, updateTypeName(source.name), info.fieldNodes).filter(
-		(field) => field.name.value === UpdateField.Data,
-	);
-}
-
-function toUpdates({ inserts, updates, deletes }: Changes, lists: Lists) {
-	const [{ source }] = lists;
-	const updatesOf = (operation: RowOperation, rows: Row[]) =>
-		toObjects(lists, rows).map((object) => ({
-			[UpdateField.Operation]: operation,
-			[UpdateField.Key]: object[source.key.name],
-			[UpdateField.Data]: operation === RowOperation.Delete ? null : object,
-		}));
-	return [
-		...updatesOf(RowOperation.Insert, inserts),
-		...updatesOf(RowOperation.Update, updates),
-		...updatesOf(RowOperation.Delete, deletes),
-	];
 }
