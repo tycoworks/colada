@@ -41,9 +41,9 @@ const connector = createServer(
 					calls.emit("ended");
 					yield {};
 				},
-				async *subscribe({ sql }, { signal }) {
+				async *subscribe({ from }, { signal }) {
 					yield { inserts: ["[1]"] };
-					if (sql.includes("unlucky")) {
+					if (from === "unlucky") {
 						throw new ConnectError("The database is gone", Code.Unavailable);
 					}
 					await once(signal, "abort");

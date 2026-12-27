@@ -151,18 +151,19 @@ await describe("a filter", options, async () => {
 	});
 
 	await test("is refused for a null in it, which would match nothing", async () => {
-		const refused = {
-			_eq: "{ symbol: { _eq: null } }",
-			symbol: "{ symbol: null }",
-			_or: "{ _not: { _or: null } }",
-		};
-		for (const [name, filter] of Object.entries(refused)) {
+		const refused = [
+			"{ symbol: { _eq: null } }",
+			"{ symbol: null }",
+			"{ _not: { _or: null } }",
+		];
+		for (const filter of refused) {
 			assert.partialDeepStrictEqual(
 				await gateway.query(`{ trades(where: ${filter}) { id } }`),
 				{
 					errors: [
 						{
-							message: `'${name}' can't be null. To find nulls, use '_is_null'`,
+							message:
+								"A filter can't have a null in it. To find nulls, use '_is_null'",
 						},
 					],
 				},

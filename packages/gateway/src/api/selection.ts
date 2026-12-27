@@ -6,13 +6,12 @@ import {
 	type GraphQLResolveInfo,
 } from "graphql";
 import type { Column, Source } from "../config/types.ts";
-import type { Row, Statement } from "../connector.ts";
-import { selectRows } from "../sql/select.ts";
-import type { Arguments } from "./arguments.ts";
+import type { Row, Request } from "../connector.ts";
+import { toViewNames, type Arguments } from "./arguments.ts";
 
 export interface Selection {
-	statement: Statement;
-	// Turns a row that the statement gives into an object, by the columns' names
+	request: Request;
+	// Turns a row that the request gives into an object, by the columns' names
 	toObject: (row: Row) => Record<string, unknown>;
 }
 
@@ -28,7 +27,13 @@ export function select(
 ): Selection {
 	const columns = selectedColumns(source, info, fields);
 	return {
-		statement: selectRows(source, columns, args),
+		request: {
+			from: source.view,
+			selection: {
+				columns: columns.map(({ from }) => from),
+				...toViewNames(source, args),
+			},
+		},
 		toObject: (row) =>
 			Object.fromEntries(columns.map(({ name }, at) => [name, row[at]])),
 	};

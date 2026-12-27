@@ -120,7 +120,7 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("says why the database refused, and gives the connection back", async () => {
 		const refused = {
-			code: Code.InvalidArgument,
+			code: Code.FailedPrecondition,
 			rawMessage: "unknown catalog item 'missing'",
 		};
 		const missing = { columns: ["id"] };
@@ -183,7 +183,7 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("refuses a subscription whose key isn't unique", async () => {
 		await assert.rejects(subscribe("repeated", { columns: ["id", "n"] }), {
-			code: Code.InvalidArgument,
+			code: Code.FailedPrecondition,
 			rawMessage: "The key (id) isn't unique",
 		});
 		await stillWorks();

@@ -128,11 +128,11 @@ function toConnectError(
 		return signal.reason;
 	}
 	log.error({ err: error, view, sql }, "A call failed");
-	if (
-		error instanceof InvalidRequestError ||
-		error instanceof InvalidStatementError
-	) {
+	if (error instanceof InvalidRequestError) {
 		return new ConnectError(error.message, Code.InvalidArgument);
+	}
+	if (error instanceof InvalidStatementError) {
+		return new ConnectError(error.message, Code.FailedPrecondition);
 	}
 	if (error instanceof DatabaseUnavailableError) {
 		return new ConnectError(error.message, Code.Unavailable);

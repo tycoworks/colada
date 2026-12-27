@@ -322,7 +322,7 @@ await describe("a query", options, async () => {
 			errors: [{ message: "Unexpected error.", path: ["missing"] }],
 		});
 		assert.partialDeepStrictEqual(log, [
-			{ msg: "[invalid_argument] unknown catalog item 'missing'" },
+			{ msg: "[failed_precondition] unknown catalog item 'missing'" },
 		]);
 	});
 

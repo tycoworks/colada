@@ -185,7 +185,7 @@ await describe("a subscription", options, async () => {
 			{ errors: [{ message: "Unexpected error." }] },
 		]);
 		assert.partialDeepStrictEqual(gateway.log, [
-			{ msg: "[invalid_argument] unknown catalog item 'missing'" },
+			{ msg: "[failed_precondition] unknown catalog item 'missing'" },
 		]);
 	});
 

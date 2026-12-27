@@ -139,7 +139,7 @@ await test(
 	async () => {
 		for (let i = 0; i <= MAX_QUERIES; i += 1) {
 			await assert.rejects(query("select * from no_such_view"), {
-				code: Code.InvalidArgument,
+				code: Code.FailedPrecondition,
 				rawMessage: "unknown catalog item 'no_such_view'",
 			});
 		}
@@ -149,7 +149,7 @@ await test(
 
 await test("a call can't hold two statements", options, async () => {
 	await assert.rejects(query("select 1; select 2"), {
-		code: Code.InvalidArgument,
+		code: Code.FailedPrecondition,
 	});
 });
 
@@ -260,7 +260,7 @@ await test(
 	options,
 	async () => {
 		const refused = (rawMessage: string | RegExp) => ({
-			code: Code.InvalidArgument,
+			code: Code.FailedPrecondition,
 			rawMessage,
 		});
 		await assert.rejects(

@@ -64,7 +64,7 @@ function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, args, _context, info) => {
 		const selection = select(source, args, info, info.fieldNodes);
 		const signal = info.getAbortSignal();
-		const rows = await connector.query(selection.statement, signal);
+		const rows = await connector.query(selection.request, signal);
 		return rows.map(selection.toObject);
 	};
 }
@@ -79,7 +79,7 @@ function subscriptionResolver(
 			const fields = dataFields(source, info);
 			const selection = select(source, args, info, fields);
 			const signal = info.getAbortSignal();
-			const messages = connector.subscribe(selection.statement, [KEY], signal);
+			const messages = connector.subscribe(selection.request, signal);
 			for await (const changes of messages) {
 				yield toUpdates(changes, selection);
 			}

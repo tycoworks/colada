@@ -1,9 +1,15 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
-import { Operation } from "@tycoworks/colada-common";
+import {
+	Direction,
+	Logic,
+	Operation,
+	Operator,
+	operatorsOf,
+} from "@tycoworks/colada-common";
+import { GraphQLBoolean } from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Column, Source } from "../config/types.ts";
-import { operatorsOf } from "../sql/operators.ts";
-import { Argument, Direction, Logic } from "./arguments.ts";
+import { Argument } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
 // The type that holds each operation's fields
@@ -94,12 +100,25 @@ function comparisonTypes(sources: Source[]): string {
 	const types = columnsOf(sources).map((column) => {
 		const type = typeName(column);
 		const fields = operatorsOf(column).map(
-			({ name, takes }) => `${name}: ${takes(type)}`,
+			(operator) => `${operator}: ${givenType(operator, type)}`,
 		);
 		return `input ${comparisonTypeName(type)} { ${lines(fields)} }`;
 	});
 	// Columns can share a type
 	return lines([...new Set(types)]);
+}
+
+// The type of what a client compares a column with, from the column's own
+function givenType(operator: Operator, type: string): string {
+	switch (operator) {
+		case Operator.In:
+		case Operator.Nin:
+			return `[${type}!]`;
+		case Operator.IsNull:
+			return GraphQLBoolean.name;
+		default:
+			return type;
+	}
 }
 
 function comparisonTypeName(type: string): string {
