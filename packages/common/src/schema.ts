@@ -30,8 +30,6 @@ const Schema = z.strictObject({
 		z.strictObject({
 			source: Name,
 			serve: z.array(z.enum(Operation)).min(1),
-			// Each renamed column's new name
-			columns: optionalMapping(Name),
 		}),
 	).refine((names) => names.size > 0, "Expected at least one name"),
 });

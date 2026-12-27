@@ -1,8 +1,6 @@
 // What a request can ask of a source's rows, besides its fields
-import type { JsonObject, JsonValue } from "@bufbuild/protobuf";
-import { Logic, type Direction } from "@tycoworks/colada-common";
-import { columnOf } from "../config/sources.ts";
-import type { Source } from "../config/types.ts";
+import type { JsonObject } from "@bufbuild/protobuf";
+import type { Direction } from "@tycoworks/colada-common";
 
 export const Argument = {
 	Where: "where",
@@ -13,49 +11,23 @@ export const Argument = {
 
 // GraphQL has checked them against the schema. It lets any of them be null, which is the same as leaving it out.
 export interface Arguments {
-	// What a row has to match, with each column by the name callers use
+	// What a row has to match
 	[Argument.Where]?: JsonObject | null;
-	// The columns to sort by, in turn, each in an object of its own by the name callers use
+	// The columns to sort by, in turn, each in an object of its own
 	[Argument.OrderBy]?: Record<string, Direction>[] | null;
 	[Argument.Limit]?: number | null;
 	[Argument.Offset]?: number | null;
 }
 
-const LOGIC: string[] = Object.values(Logic);
-
-// The arguments as the connector takes them, with each column by its view's own name
-export function toViewNames(source: Source, args: Arguments) {
-	const where = args[Argument.Where];
+// The arguments as the connector takes them
+export function toConnectorArguments(args: Arguments) {
 	const sorts = args[Argument.OrderBy] ?? [];
 	return {
-		where: where ? renameColumns(source, where) : undefined,
+		where: args[Argument.Where] ?? undefined,
 		orderBy: sorts
 			.flatMap((sort) => Object.entries(sort))
-			.map(([name, direction]) => ({
-				column: columnOf(source, name).from,
-				direction,
-			})),
+			.map(([column, direction]) => ({ column, direction })),
 		limit: args[Argument.Limit] ?? undefined,
 		offset: args[Argument.Offset] ?? undefined,
 	};
-}
-
-function renameColumns(source: Source, filter: JsonObject): JsonObject {
-	return Object.fromEntries(
-		Object.entries(filter).map(([name, part]) =>
-			LOGIC.includes(name)
-				? [name, renameWithin(source, part)]
-				: [columnOf(source, name).from, part],
-		),
-	);
-}
-
-// _not holds a filter, and _and and _or each hold a list of them. A null stays, for the connector to refuse.
-function renameWithin(source: Source, part: JsonValue): JsonValue {
-	if (Array.isArray(part)) {
-		return part.map((filter) => renameWithin(source, filter));
-	}
-	return part !== null && typeof part === "object"
-		? renameColumns(source, part)
-		: part;
 }

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { options, startOnTables } from "./database.ts";
 
 const TABLES = [
-	`create table trades (id int, symbol text, "position.id" bigint, status text)`,
+	`create table trades (id int, symbol text, "positionId" bigint, status text)`,
 	`insert into trades values
 		(1, 'AAPL', 9007199254740991, 'Booked'),
 		(2, null, null, null)`,
@@ -38,7 +38,7 @@ sources:
     columns:
       id: int4
       symbol: text
-      position.id: int8
+      positionId: int8
       status: trade_status
   every_type:
     primary_key: id
@@ -87,23 +87,15 @@ api:
   trades:
     source: trades
     serve: [query]
-    columns:
-      position.id: positionId
-  swapped:
+  same_trades:
     source: trades
     serve: [query]
-    columns:
-      id: symbol
-      symbol: id
-      position.id: positionId
   every_type:
     source: every_type
     serve: [query]
   orders:
     source: orders
     serve: [query]
-    columns:
-      quantity: shares
   many:
     source: many
     serve: [query]
@@ -163,10 +155,10 @@ await describe("a query", options, async () => {
 	before(start);
 	after(() => stop());
 
-	await test("gives each source's rows, with columns by the names callers use", async () => {
+	await test("gives each source's rows, by each name its view has", async () => {
 		const request = `{
 			trades { id symbol positionId status }
-			swapped { id symbol }
+			same_trades { id symbol }
 		}`;
 		assert.deepEqual(await rowsOf(request), {
 			trades: new Set([
@@ -178,9 +170,9 @@ await describe("a query", options, async () => {
 				},
 				{ id: 2, symbol: null, positionId: null, status: null },
 			]),
-			swapped: new Set([
-				{ id: "AAPL", symbol: 1 },
-				{ id: null, symbol: 2 },
+			same_trades: new Set([
+				{ id: 1, symbol: "AAPL" },
+				{ id: 2, symbol: null },
 			]),
 		});
 	});
@@ -241,12 +233,12 @@ await describe("a query", options, async () => {
 
 	await test("sorts rows each way, with nulls first or last", async () => {
 		const request = `{
-			asc: orders(order_by: [{ shares: asc }]) { id }
-			asc_nulls_first: orders(order_by: [{ shares: asc_nulls_first }]) { id }
-			asc_nulls_last: orders(order_by: [{ shares: asc_nulls_last }]) { id }
-			desc: orders(order_by: [{ shares: desc }]) { id }
-			desc_nulls_first: orders(order_by: [{ shares: desc_nulls_first }]) { id }
-			desc_nulls_last: orders(order_by: [{ shares: desc_nulls_last }]) { id }
+			asc: orders(order_by: [{ quantity: asc }]) { id }
+			asc_nulls_first: orders(order_by: [{ quantity: asc_nulls_first }]) { id }
+			asc_nulls_last: orders(order_by: [{ quantity: asc_nulls_last }]) { id }
+			desc: orders(order_by: [{ quantity: desc }]) { id }
+			desc_nulls_first: orders(order_by: [{ quantity: desc_nulls_first }]) { id }
+			desc_nulls_last: orders(order_by: [{ quantity: desc_nulls_last }]) { id }
 		}`;
 		assert.deepEqual(await query(request), {
 			data: {

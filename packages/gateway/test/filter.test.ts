@@ -40,8 +40,6 @@ api:
   trades:
     source: trades
     serve: [query]
-    columns:
-      quantity: shares
   exact:
     source: exact
     serve: [query]
@@ -53,16 +51,16 @@ const MATCHES = [
 
 	['{ symbol: { _eq: "AAPL" } }', [1]],
 	['{ symbol: { _neq: "AAPL" } }', [2, 3]],
-	["{ shares: { _gt: 50 } }", [1]],
-	["{ shares: { _gte: 50 } }", [1, 3]],
-	["{ shares: { _lt: 50 } }", [2]],
-	["{ shares: { _lte: 50 } }", [2, 3]],
-	["{ shares: { _in: [5, 100] } }", [1, 2]],
-	["{ shares: { _nin: [5, 100] } }", [3]],
-	["{ shares: { _in: [] } }", []],
-	["{ shares: { _nin: [] } }", [1, 2, 3, 4]],
-	["{ shares: { _is_null: true } }", [4]],
-	["{ shares: { _is_null: false } }", [1, 2, 3]],
+	["{ quantity: { _gt: 50 } }", [1]],
+	["{ quantity: { _gte: 50 } }", [1, 3]],
+	["{ quantity: { _lt: 50 } }", [2]],
+	["{ quantity: { _lte: 50 } }", [2, 3]],
+	["{ quantity: { _in: [5, 100] } }", [1, 2]],
+	["{ quantity: { _nin: [5, 100] } }", [3]],
+	["{ quantity: { _in: [] } }", []],
+	["{ quantity: { _nin: [] } }", [1, 2, 3, 4]],
+	["{ quantity: { _is_null: true } }", [4]],
+	["{ quantity: { _is_null: false } }", [1, 2, 3]],
 
 	['{ symbol: { _like: "A%" } }', [1]],
 	['{ symbol: { _nlike: "A%" } }', [2, 3]],
@@ -79,13 +77,16 @@ const MATCHES = [
 	["{ status: { _lte: Booked } }", [1, 2]],
 	["{ _not: { status: { _gt: Cancelled } } }", [1, 2, 3]],
 
-	["{ shares: { _gt: 5, _lt: 100 } }", [3]],
-	['{ shares: { _gt: 5 }, symbol: { _like: "A%" } }', [1]],
-	["{ _and: [{ shares: { _gt: 5 } }, { shares: { _lt: 100 } }] }", [3]],
-	["{ _or: [{ shares: { _eq: 5 } }, { status: { _is_null: true } }] }", [2, 4]],
+	["{ quantity: { _gt: 5, _lt: 100 } }", [3]],
+	['{ quantity: { _gt: 5 }, symbol: { _like: "A%" } }', [1]],
+	["{ _and: [{ quantity: { _gt: 5 } }, { quantity: { _lt: 100 } }] }", [3]],
+	[
+		"{ _or: [{ quantity: { _eq: 5 } }, { status: { _is_null: true } }] }",
+		[2, 4],
+	],
 	["{ id: { _gt: 1 }, _or: [{ id: { _eq: 1 } }, { id: { _eq: 2 } }] }", [2]],
-	["{ _not: { shares: { _gt: 5, _lt: 100 } } }", [1, 2]],
-	["{ _not: { _not: { shares: { _eq: 5 } } } }", [2]],
+	["{ _not: { quantity: { _gt: 5, _lt: 100 } } }", [1, 2]],
+	["{ _not: { _not: { quantity: { _eq: 5 } } } }", [2]],
 	["{ _and: [] }", [1, 2, 3, 4]],
 	["{ _or: [] }", []],
 	["{ _not: {} }", []],

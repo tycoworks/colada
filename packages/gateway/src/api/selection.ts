@@ -5,9 +5,9 @@ import {
 	type FieldNode,
 	type GraphQLResolveInfo,
 } from "graphql";
-import type { Column, Source } from "../config/types.ts";
+import type { Source } from "../config/types.ts";
 import type { Row, Request } from "../connector.ts";
-import { toViewNames, type Arguments } from "./arguments.ts";
+import { toConnectorArguments, type Arguments } from "./arguments.ts";
 
 export interface Selection {
 	request: Request;
@@ -30,12 +30,12 @@ export function select(
 		request: {
 			from: source.view,
 			selection: {
-				columns: columns.map(({ from }) => from),
-				...toViewNames(source, args),
+				columns,
+				...toConnectorArguments(args),
 			},
 		},
 		toObject: (row) =>
-			Object.fromEntries(columns.map(({ name }, at) => [name, row[at]])),
+			Object.fromEntries(columns.map((name, at) => [name, row[at]])),
 	};
 }
 
@@ -43,14 +43,12 @@ function selectedColumns(
 	source: Source,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): Column[] {
+): string[] {
 	const selected = subfields(info, source.name, fields);
 	const names = new Set(selected.map((field) => field.name.value));
 	names.delete(source.key.name);
-	const others = [...source.columns.values()].filter(({ name }) =>
-		names.has(name),
-	);
-	return [source.key, ...others];
+	const others = [...source.columns.keys()].filter((name) => names.has(name));
+	return [source.key.name, ...others];
 }
 
 // What the given fields, which are all of the type, select within it

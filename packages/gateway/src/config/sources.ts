@@ -3,14 +3,14 @@ import {
 	lookup,
 	readSchema,
 	readViews,
-	type Column as ViewColumn,
+	type Column,
 	type Enum,
 	type Operation,
 	type Schema,
 	type View,
 } from "@tycoworks/colada-common";
 import { assertEnumValueName, assertName } from "graphql";
-import type { Column, Relationship, Source } from "./types.ts";
+import type { Relationship, Source } from "./types.ts";
 
 // Throws if the file has a mistake
 export function loadSources(path: string): Source[] {
@@ -31,80 +31,35 @@ export function columnsOf(sources: Source[]): Column[] {
 	return sources.flatMap(({ columns }) => [...columns.values()]);
 }
 
-// By the name callers use, which GraphQL has checked
-export function columnOf({ name, columns }: Source, column: string): Column {
-	return lookup(columns, column, `'${name}' has no column '${column}'`);
-}
-
 // Every name in api, as a source that reads its view
 function nameSources({ api }: Schema, views: Map<string, View>): Source[] {
 	const sources: Source[] = [];
-	for (const [name, { source, serve, columns: newNames }] of api) {
+	for (const [name, { source, serve }] of api) {
 		const view = lookup(
 			views,
 			source,
 			`API name '${name}' reads unknown source '${source}'`,
 		);
-		checkNewNames(name, view, newNames);
 		sources.push({
 			name,
 			view: view.name,
 			serve,
-			key: rename(view.key, newNames),
-			columns: renameColumns(name, view, newNames),
+			key: view.key,
+			columns: view.columns,
 			relationships: new Map(),
 		});
 	}
 	return sources;
 }
 
-function checkNewNames(
-	name: string,
-	view: View,
-	newNames: Map<string, string>,
-): void {
-	for (const column of newNames.keys()) {
-		lookup(
-			view.columns,
-			column,
-			`API name '${name}' renames unknown column '${column}' of source '${view.name}'`,
-		);
-	}
-}
-
-// The view's columns by the names callers use, and no two can share one
-function renameColumns(
-	name: string,
-	view: View,
-	newNames: Map<string, string>,
-): Map<string, Column> {
-	const columns = new Map<string, Column>();
-	for (const original of view.columns.values()) {
-		const column = rename(original, newNames);
-		const other = columns.get(column.name);
-		if (other) {
-			throw new Error(
-				`API name '${name}' has two columns named '${column.name}', from '${other.from}' and '${column.from}'`,
-			);
-		}
-		columns.set(column.name, column);
-	}
-	return columns;
-}
-
-function rename(column: ViewColumn, newNames: Map<string, string>): Column {
-	const from = column.name;
-	return { ...column, name: newNames.get(from) ?? from, from };
-}
-
 // GraphQL allows fewer names than Postgres does, so this checks every one that callers use
 function checkNames(sources: Source[]): void {
-	for (const { name, columns } of sources) {
+	for (const { name, view, columns } of sources) {
 		checkName(name, `API name '${name}' isn't allowed`);
 		for (const column of columns.values()) {
 			checkName(
 				column.name,
-				`API name '${name}' needs a new name for column '${column.name}'`,
+				`Column '${column.name}' of source '${view}' isn't allowed. The view has to give it another name`,
 			);
 			if (column.enum) {
 				checkEnum(column.enum);
@@ -155,7 +110,7 @@ function relateSources({ sources: views }: Schema, sources: Source[]): void {
 
 // Relates a source to the one its column references, and that one back to it
 function relate(source: Source, column: string, target: Source): void {
-	const key = target.key.from;
+	const key = target.key.name;
 	addRelationship(source, {
 		source: target,
 		column,

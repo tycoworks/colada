@@ -72,8 +72,6 @@ api:
   open_trades:
     source: trades
     serve: [subscription]
-    columns:
-      id: tradeId
 `);
 	const loadedPositions = sourceNamed(loaded, "positions");
 	const loadedTrades = sourceNamed(loaded, "open_trades");
@@ -81,13 +79,11 @@ api:
 
 	const instrument = {
 		name: "instrument_id",
-		from: "instrument_id",
 		type: "int4",
 		enum: undefined,
 	};
 	const id = {
-		name: "tradeId",
-		from: "id",
+		name: "id",
 		type: "text",
 		enum: undefined,
 	};
@@ -98,13 +94,12 @@ api:
 	assert.deepEqual(
 		[...loadedTrades.columns],
 		[
-			["tradeId", id],
+			["id", id],
 			["instrument_id", instrument],
 			[
 				"status",
 				{
 					name: "status",
-					from: "status",
 					type: "text",
 					enum: {
 						name: "trade_status",
@@ -135,31 +130,19 @@ await test("only the views api names are served or related", () => {
 	assert.equal(sourceNamed(loaded, "positions").relationships.size, 0);
 });
 
-await test("a view with two names is related under each, and renamed under one", () => {
+await test("a view with two names is related under each", () => {
 	const loaded = load({
 		sources,
 		api: {
 			...api,
-			my_positions: {
-				source: "positions",
-				serve,
-				columns: { id: "positionId" },
-			},
+			my_positions: { source: "positions", serve },
 		},
 	});
 	const relationships = (name: string) => [
 		...sourceNamed(loaded, name).relationships.keys(),
 	];
-	const columns = (name: string) => [
-		...sourceNamed(loaded, name).columns.keys(),
-	];
 	assert.deepEqual(relationships("trades"), ["positions", "my_positions"]);
 	assert.deepEqual(relationships("my_positions"), ["trades"]);
-	assert.deepEqual(columns("positions"), ["id", "symbol"]);
-	assert.deepEqual(columns("my_positions"), ["positionId", "symbol"]);
-	// The join stays on the view's own columns
-	const related = sourceNamed(loaded, "trades").relationships;
-	assert.equal(related.get("my_positions")?.relatedColumn, "id");
 });
 
 await test("a key with nothing after it is empty", () => {
@@ -174,7 +157,6 @@ api:
   positions:
     source: positions
     serve: [query]
-    columns:
 `);
 	assert.equal(sourceNamed(loaded, "positions").columns.size, 1);
 });
@@ -215,14 +197,6 @@ const mistakes: [string, object, string][] = [
 		'expected one of "query"|"subscription"',
 	],
 	[
-		"an empty new name",
-		{
-			sources,
-			api: { p: { source: "positions", serve, columns: { id: "" } } },
-		},
-		"at api.p.columns.id",
-	],
-	[
 		"an enum with no values",
 		{ enums: { side: [] }, sources, api },
 		"at enums.side",
@@ -257,35 +231,19 @@ const mistakes: [string, object, string][] = [
 		"API name 'p' reads unknown source 'position'",
 	],
 	[
-		"a new name for an unknown column",
-		{
-			sources,
-			api: { p: { source: "positions", serve, columns: { a: "b" } } },
-		},
-		"API name 'p' renames unknown column 'a' of source 'positions'",
-	],
-	[
-		"two columns with one name",
-		{
-			sources,
-			api: { p: { source: "positions", serve, columns: { id: "symbol" } } },
-		},
-		"API name 'p' has two columns named 'symbol', from 'id' and 'symbol'",
-	],
-	[
 		"an API name that GraphQL doesn't allow",
 		{ sources, api: { "my-trades": api.trades } },
 		"API name 'my-trades' isn't allowed",
 	],
 	[
-		"a column that needs a new name for GraphQL",
+		"a column that GraphQL doesn't allow",
 		{
 			sources: {
 				p: { primary_key: "id", columns: { id: "int4", "a.b": "text" } },
 			},
 			api: { p: { source: "p", serve } },
 		},
-		"API name 'p' needs a new name for column 'a.b'",
+		"Column 'a.b' of source 'p' isn't allowed. The view has to give it another name",
 	],
 	[
 		"an enum value that GraphQL doesn't allow",

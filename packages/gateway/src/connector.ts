@@ -19,7 +19,6 @@ export interface Connector {
 export interface Request {
 	// The view to read
 	from: string;
-	// By the view's own names for its columns
 	selection: MessageInitShape<typeof SelectionSchema>;
 }
 

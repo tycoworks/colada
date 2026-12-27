@@ -40,8 +40,6 @@ api:
   trades:
     source: trades
     serve: [subscription]
-    columns:
-      id: tradeId
   quotes:
     source: quotes
     serve: [subscription]
@@ -79,11 +77,11 @@ await describe("a subscription", options, async () => {
 
 	await test("sends the rows, then each change, with changes made together in one message", async () => {
 		const { next, leave } = subscribe(
-			"subscription { trades { operation key data { tradeId symbol quantity } } }",
+			"subscription { trades { operation key data { id symbol quantity } } }",
 		);
-		const apple = { tradeId: 1, symbol: "AAPL", quantity: 100 };
-		const google = { tradeId: 2, symbol: "GOOG", quantity: 5 };
-		const microsoft = { tradeId: 3, symbol: "MSFT", quantity: 50 };
+		const apple = { id: 1, symbol: "AAPL", quantity: 100 };
+		const google = { id: 2, symbol: "GOOG", quantity: 5 };
+		const microsoft = { id: 3, symbol: "MSFT", quantity: 50 };
 		assert.deepEqual(await next(), {
 			trades: [{ operation: "INSERT", key: 1, data: apple }],
 		});

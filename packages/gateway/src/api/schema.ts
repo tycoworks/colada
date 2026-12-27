@@ -1,5 +1,6 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
 import {
+	type Column,
 	Direction,
 	Logic,
 	Operation,
@@ -8,7 +9,7 @@ import {
 } from "@tycoworks/colada-common";
 import { GraphQLBoolean } from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
-import type { Column, Source } from "../config/types.ts";
+import type { Source } from "../config/types.ts";
 import { Argument } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
