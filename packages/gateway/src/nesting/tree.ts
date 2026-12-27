@@ -1,14 +1,14 @@
 // Turns the rows that a statement gives into what clients get, with each list's rows inside the rows they belong to
-import type { Changes, Row } from "../connector.ts";
+import { RowOperation, UpdateField } from "../api/schema.ts";
+import type { Changes, Row } from "../database/connector.ts";
+import { aliasOf, ROWS, type SelectionSet } from "../database/select.ts";
 import {
 	parentsOf,
 	unpackRows,
 	type List,
 	type ListRow,
 	type Lists,
-} from "../sql/lists.ts";
-import { aliasOf, ROWS, type SelectionSet } from "../sql/select.ts";
-import { RowOperation, UpdateField } from "./schema.ts";
+} from "./lists.ts";
 
 type RowObject = Record<string, unknown>;
 

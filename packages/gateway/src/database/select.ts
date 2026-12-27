@@ -3,13 +3,13 @@ import type { Column, PostgresType, View } from "@tycoworks/colada-common";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship } from "../config/types.ts";
-import type { Statement } from "../connector.ts";
 import {
 	Direction,
 	InvalidArgumentsError,
 	type Arguments,
 } from "./arguments.ts";
 import { columnOf, identifier, qualified, rank } from "./columns.ts";
+import type { Statement } from "./connector.ts";
 import { toCondition } from "./filter.ts";
 
 // What a request selects in each of a view's rows

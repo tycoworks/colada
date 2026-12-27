@@ -1,5 +1,5 @@
 // What a request can ask of a source's rows, besides its fields
-import type { Arguments, Direction, Filter } from "../sql/arguments.ts";
+import type { Arguments, Direction, Filter } from "../database/arguments.ts";
 
 export const Argument = {
 	Where: "where",

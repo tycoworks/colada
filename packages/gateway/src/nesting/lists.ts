@@ -4,9 +4,9 @@ import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship, Source } from "../config/types.ts";
-import type { Row, Statement } from "../connector.ts";
-import type { Arguments } from "./arguments.ts";
-import { identifier, qualified } from "./columns.ts";
+import type { Arguments } from "../database/arguments.ts";
+import { identifier, qualified } from "../database/columns.ts";
+import type { Row, Statement } from "../database/connector.ts";
 import {
 	aliasedColumns,
 	aliasOf,
@@ -20,7 +20,7 @@ import {
 	type AliasedColumn,
 	type Related,
 	type SelectionSet,
-} from "./select.ts";
+} from "../database/select.ts";
 
 // A field that gives a list. { positions { trades { id } } } has two, which are positions and trades. The one for
 // trades covers every position's.

@@ -3,7 +3,7 @@ import { buildResolvers } from "./api/resolvers.ts";
 import { generateSchema } from "./api/schema.ts";
 import { serve } from "./api/server.ts";
 import { loadSources } from "./config/sources.ts";
-import { connectTo } from "./connector.ts";
+import { connectTo } from "./database/connector.ts";
 
 const port = envInteger("GATEWAY_PORT");
 const connector = connectTo(env("CONNECTOR_URL"));

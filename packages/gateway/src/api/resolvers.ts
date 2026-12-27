@@ -8,14 +8,14 @@ import { Operation } from "@tycoworks/colada-common";
 import { GraphQLError } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
-import type { Connector } from "../connector.ts";
-import { InvalidArgumentsError } from "../sql/arguments.ts";
-import { keyColumns, selectLists } from "../sql/lists.ts";
+import { InvalidArgumentsError } from "../database/arguments.ts";
+import type { Connector } from "../database/connector.ts";
+import { keyColumns, selectLists } from "../nesting/lists.ts";
+import { toObjects, toUpdates } from "../nesting/tree.ts";
 import type { ArgumentValues } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import { ROOT_TYPES } from "./schema.ts";
 import { queriedLists, subscribedLists } from "./selection.ts";
-import { toObjects, toUpdates } from "./tree.ts";
 
 type QueryResolver = IFieldResolver<unknown, unknown, ArgumentValues>;
 type SubscriptionResolver = IFieldResolverOptions<

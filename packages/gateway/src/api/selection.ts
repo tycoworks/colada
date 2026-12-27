@@ -11,8 +11,8 @@ import {
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Relationship, Source } from "../config/types.ts";
-import { toLists, type Lists } from "../sql/lists.ts";
-import type { Related, SelectionSet } from "../sql/select.ts";
+import type { Related, SelectionSet } from "../database/select.ts";
+import { toLists, type Lists } from "../nesting/lists.ts";
 import { toArguments, type ArgumentValues } from "./arguments.ts";
 import { UpdateField, updateTypeName } from "./schema.ts";
 
