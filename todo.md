@@ -11,11 +11,12 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [x] The database, defined once in `app.ts` and passed down through the chart to the connector, which gets a Dockerfile.
 - [x] Secrets. The database's password comes from a Kubernetes Secret that the chart names. It's never in `app.ts`, the chart's values, or a log.
 - [x] CI builds every image, and checks the chart that `colada build` writes.
-- [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows.
+- [ ] The gateway, with `schema.yaml`, GraphQL, relationships, and nested rows. A row related to another works, and lists of them are left.
 - [ ] The gateway's image and chart. Its chart takes over `schema.yaml`, which the connector's chart holds until then.
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
 - [x] The gateway's tests check what a client gets, and not the log. One of them sometimes failed, because it read the log too early.
 - [x] A filter with a part missing is refused, since GraphQL would drop that part and match more rows than the client meant. A filter's variables need a type that ends in `!`, or a default.
+- [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
 - [ ] Enums and relationships in `views.ts`, which positions-app's reads need.
 - [x] An app with only reads, whose chart has no worker and needs no Restate.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
@@ -34,7 +35,8 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
 
 ### App code that reads and writes
 
-- [ ] Query and subscribe from app code, through one client library that the gateway shares. A small app streams a view. The filters need types of our own, since Drizzle's refuse some that work.
+- [ ] Query and subscribe from app code. A small app streams a view. The filters need types of our own, since Drizzle's refuse some that work.
+- [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. The gateway's SQL code uses GraphQL's error, takes its filter types from the GraphQL side, and takes the gateway's own sources, with their API names, so all three have to change first. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
@@ -75,9 +77,10 @@ What it takes to run colada in production, and what happens when something goes 
   - A filter has a value the database can't read, such as text for a number or a broken regular expression. The client gets "Unexpected error.", and the logs quote the value.
   - The app declares a view the database doesn't have, or one with other columns. Nothing notices until a client asks for it.
   - The app declares a view twice, gives two views one name, or names a view's schema. The build keeps only part of what the app said, without a word.
-  - A name isn't one that GraphQL allows, or it's also a type the gateway makes, such as `trades_update`. The gateway stops when it starts, and the reason isn't always clear. An enum called `uuid` beside a `uuid` column isn't noticed at all. `buildSchema` and `assertValidSchema`, which GraphQL already has, name most of the clashes clearly.
+  - A name isn't one that GraphQL allows, it's also a type the gateway makes, such as `trades_update`, or a column has the name of a related source. The gateway stops when it starts, and the reason isn't always clear. An enum called `uuid` beside a `uuid` column isn't noticed at all. `buildSchema` and `assertValidSchema`, which GraphQL already has, name most of the clashes clearly.
   - A client writes a large or a very exact number in a query, and not in a variable as text. GraphQL rounds it, so `9007199254740993` finds the row with `9007199254740992`.
   - The app declares a view with its own SQL, which TypeScript refuses and the build doesn't. Its computed columns are left out.
+  - A client asks for related rows more than about 12 deep. The names in the SQL grow with each level, and Materialize refuses one over 255 bytes.
   - The same mistake in a filter has a different error code in a query and in a subscription, and a query's names one of our services.
 
 ### Proof
@@ -85,7 +88,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] First, find out how established open source infrastructure projects test themselves, and copy what fits. Read the test suites and CI of Linkerd and Drizzle, and of what colada runs on, such as Materialize, Restate, and Hive Gateway. For each one: what kinds of test it has, how it tests failures, whether it uses fuzzing, models, or a service such as Antithesis, and what it runs on every change or only before a release. The rest of this part depends on the answer.
 - [ ] Fuzzing, starting with filters and the values in them.
 - [ ] Models in Quint or TLA+ of the parts where order matters, such as a subscription's changes, shared views, and reconnecting.
-- [ ] A load test against a real Materialize, which also shows what each subscription costs.
+- [ ] A load test against a real Materialize, which also shows what each subscription costs. Include a query with related rows and a limit, which reads every column of its source, selected or not.
 - [ ] Test what we've only assumed: a client too slow to keep up, many subscriptions at once, and a database login that can only read certain views.
 - [ ] Test that no log ever holds a client's values.
 

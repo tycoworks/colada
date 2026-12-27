@@ -11,9 +11,9 @@ export function identifier(name: string): SQL {
 	return sql`${sql.identifier(name)}`;
 }
 
-// A column with its view's name before it, as in "positions"."symbol"
-export function qualified({ view }: Source, column: Column): SQL {
-	return sql`${identifier(view)}.${identifier(column.name)}`;
+// A column with its table's name before it, as in "positions"."symbol"
+export function qualified(table: string, column: string): SQL {
+	return sql`${identifier(table)}.${identifier(column)}`;
 }
 
 // What puts a column's values in order. An enum's values go by their places in its list, and the rest go as the

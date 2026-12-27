@@ -8,14 +8,16 @@ import {
 } from "graphql";
 import type { Source } from "../config/types.ts";
 import type { Row, Statement } from "../connector.ts";
-import { selectRows } from "../sql/select.ts";
+import { selectRows, type Related, type RowFields } from "../sql/select.ts";
 import type { Arguments } from "./arguments.ts";
 
 export interface Selection {
 	statement: Statement;
-	// Turns a row that the statement gives into an object, by the columns' names
-	toObject: (row: Row) => Record<string, unknown>;
+	// Turns a row that the statement gives into an object, by the columns' names, with its related rows inside
+	toObject: (row: Row) => RowObject;
 }
+
+type RowObject = Record<string, unknown>;
 
 // The key is always the first column, whether or not it's selected, since it tells rows apart
 export const KEY = 0;
@@ -27,26 +29,63 @@ export function select(
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
 ): Selection {
-	const columns = selectedColumns(source, info, fields);
+	const rowFields = rowFieldsOf(source, info, fields);
 	return {
-		statement: selectRows(source, columns, args),
-		toObject: (row) =>
-			Object.fromEntries(columns.map(({ name }, at) => [name, row[at]])),
+		statement: selectRows(source, rowFields, args),
+		toObject: (row) => toObject(rowFields, row.values()),
 	};
 }
 
-function selectedColumns(
+function rowFieldsOf(
 	source: Source,
 	info: GraphQLResolveInfo,
 	fields: readonly FieldNode[],
-): Column[] {
+): RowFields {
 	const selected = subfields(info, source.name, fields);
-	const names = new Set(selected.map((field) => field.name.value));
+	return {
+		columns: selectedColumns(source, selected),
+		related: selectedRelated(source, info, selected),
+	};
+}
+
+function selectedColumns(source: Source, fields: FieldNode[]): Column[] {
+	const names = new Set(fields.map((field) => field.name.value));
 	names.delete(source.key.name);
 	const others = [...source.columns.values()].filter(({ name }) =>
 		names.has(name),
 	);
 	return [source.key, ...others];
+}
+
+function selectedRelated(
+	{ relationships }: Source,
+	info: GraphQLResolveInfo,
+	fields: FieldNode[],
+): Related[] {
+	return [...relationships].flatMap(([name, relationship]) => {
+		const named = fields.filter((field) => field.name.value === name);
+		const { source } = relationship;
+		return named.length > 0
+			? [{ name, relationship, fields: rowFieldsOf(source, info, named) }]
+			: [];
+	});
+}
+
+// Takes the values in the order that selectRows gives them
+function toObject(
+	{ columns, related }: RowFields,
+	values: ArrayIterator<unknown>,
+): RowObject {
+	const object: RowObject = Object.fromEntries(
+		columns.map(({ name }) => [name, values.next().value]),
+	);
+	for (const { name, relationship, fields } of related) {
+		const relatedRow = toObject(fields, values);
+		// Every row has a key, so no key means that none matched
+		const key = relatedRow[relationship.source.key.name];
+		object[name] = key === null ? null : relatedRow;
+	}
+	return object;
 }
 
 // What the given fields, which are all of the type, select within it

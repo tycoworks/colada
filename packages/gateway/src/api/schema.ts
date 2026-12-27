@@ -177,14 +177,23 @@ function orderTypeName(source: string): string {
 	return `${source}_order_by`;
 }
 
+function rowFields(source: Source): string {
+	return lines([...columnFields(source), ...relatedFields(source)]);
+}
+
 // Any column can be null but the key
-function rowFields({ key, columns }: Source): string {
-	return lines(
-		[...columns.values()].map((column) => {
-			const required = column.name === key.name ? "!" : "";
-			return `${column.name}: ${typeName(column)}${required}`;
-		}),
-	);
+function columnFields({ key, columns }: Source): string[] {
+	return [...columns.values()].map((column) => {
+		const required = column.name === key.name ? "!" : "";
+		return `${column.name}: ${typeName(column)}${required}`;
+	});
+}
+
+// The row of another source that matches this one, or null if none does. Clients can't ask for lists of them yet.
+function relatedFields({ relationships }: Source): string[] {
+	return [...relationships]
+		.filter(([, { many }]) => !many)
+		.map(([name, { source }]) => `${name}: ${source.name}`);
 }
 
 // A deleted row has no data
