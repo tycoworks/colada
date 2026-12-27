@@ -13,6 +13,7 @@ import {
 	Operator,
 	operatorsOf,
 } from "../database/arguments.ts";
+import { RowOperation, UpdateField } from "../nesting/tree.ts";
 import { Argument } from "./arguments.ts";
 import { SCALARS, customScalars } from "./scalars.ts";
 
@@ -21,20 +22,6 @@ export const ROOT_TYPES: Record<Operation, string> = {
 	[Operation.Query]: "Query",
 	[Operation.Subscription]: "Subscription",
 };
-
-// The fields of an update, which is one row's change
-export const UpdateField = {
-	Operation: "operation",
-	Key: "key",
-	Data: "data",
-} as const;
-
-export const RowOperation = {
-	Insert: "INSERT",
-	Update: "UPDATE",
-	Delete: "DELETE",
-} as const;
-export type RowOperation = (typeof RowOperation)[keyof typeof RowOperation];
 
 const ROW_OPERATION = "row_operation";
 const DIRECTION = "order_by";

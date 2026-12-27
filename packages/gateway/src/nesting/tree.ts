@@ -1,7 +1,6 @@
-// Turns the rows that a statement gives into what clients get, with each list's rows inside the rows they belong to
-import { RowOperation, UpdateField } from "../api/schema.ts";
+// Turns the rows that a statement gives into nested ones, with each list's rows inside the rows they belong to
 import type { Changes, Row } from "../database/connector.ts";
-import { aliasOf, ROWS, type SelectionSet } from "../database/select.ts";
+import { aliasOf, ROWS } from "./joins.ts";
 import {
 	parentsOf,
 	unpackRows,
@@ -9,6 +8,21 @@ import {
 	type ListRow,
 	type Lists,
 } from "./lists.ts";
+import type { SelectionSet } from "./selection.ts";
+
+// The fields of an update, which is one row's change
+export const UpdateField = {
+	Operation: "operation",
+	Key: "key",
+	Data: "data",
+} as const;
+
+export const RowOperation = {
+	Insert: "INSERT",
+	Update: "UPDATE",
+	Delete: "DELETE",
+} as const;
+export type RowOperation = (typeof RowOperation)[keyof typeof RowOperation];
 
 type RowObject = Record<string, unknown>;
 
@@ -96,7 +110,7 @@ function toUpdate(
 	object: RowObject,
 ): RowObject {
 	return {
-		// The schema has the row's lists beside its data
+		// The row's lists go beside its data. Its columns come along, but an update has no fields for them.
 		...object,
 		[UpdateField.Operation]: operation,
 		[UpdateField.Key]: keys.at(-1),

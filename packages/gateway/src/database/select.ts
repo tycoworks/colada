@@ -1,8 +1,7 @@
 // Writes the SQL for what a request selects from a view
-import type { Column, PostgresType, View } from "@tycoworks/colada-common";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
-import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
-import type { Relationship } from "../config/types.ts";
+import type { Column, View } from "@tycoworks/colada-common";
+import { and, asc, desc, sql, type SQL } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import {
 	Direction,
 	InvalidArgumentsError,
@@ -11,39 +10,6 @@ import {
 import { columnOf, identifier, qualified, rank } from "./columns.ts";
 import type { Statement } from "./connector.ts";
 import { toCondition } from "./filter.ts";
-
-// What a request selects in each of a view's rows
-export interface SelectionSet {
-	columns: Column[];
-	related: Related[];
-}
-
-// A related row or list, which goes under the relationship's name, and what the request selects in it
-export interface Related {
-	name: string;
-	relationship: Relationship;
-	// Only a list has any
-	args: Arguments;
-	selection: SelectionSet;
-}
-
-// A related row's view, joined to the table that holds the row it's related to
-interface Join {
-	table: string;
-	holder: string;
-	relationship: Relationship;
-	selection: SelectionSet;
-}
-
-// A selected column of any table in the SQL, with what it's called in the result
-export interface AliasedColumn {
-	alias: string;
-	value: SQL;
-	type: PostgresType;
-}
-
-// What the request's own rows are called when there's more to the statement. A view's name would hide the view.
-export const ROWS = "__rows";
 
 // How SQL writes each direction
 const SORTS: Record<Direction, (column: SQL) => SQL> = {
@@ -55,22 +21,16 @@ const SORTS: Record<Direction, (column: SQL) => SQL> = {
 	[Direction.DescNullsLast]: (column) => sql`${desc(column)} nulls last`,
 };
 
-// For a request with no lists in it. A row's values are its own columns', in order, and then those of each
-// related row, which has its own first too.
+// A row's values are the columns', in order
 export function selectRows(
 	view: View,
-	selection: SelectionSet,
+	columns: Column[],
 	args: Arguments,
 ): Statement {
-	const rows =
-		selection.related.length > 0
-			? joinedRows(view, selection, args)
-			: viewRows(view, selection.columns, args);
-	return rows.toSQL();
+	return viewRows(view, columns, args).toSQL();
 }
 
-// The view's rows that the request asks for, with nothing joined to them. A list's also match the row they're
-// inside.
+// The view's rows that the request asks for. They also match the caller's own condition, if it gives one.
 function viewRows(view: View, columns: Column[], args: Arguments, match?: SQL) {
 	const { where, limit, offset } = args;
 	const rows = new QueryBuilder()
@@ -94,75 +54,13 @@ export function wholeRows(view: View, args: Arguments, match?: SQL) {
 	return viewRows(view, [...view.columns.values()], args, match);
 }
 
-// The same rows, each with its related rows. They're joined after the limit, so only the rows that are left get
-// joined, and sorted again, since a join doesn't keep the order.
-function joinedRows(view: View, selection: SelectionSet, args: Arguments) {
-	const joins = toJoins(ROWS, selection.related);
-	const joined = new QueryBuilder()
-		.select({
-			...toFields(ROWS, selection.columns),
-			...toAliasedFields(aliasedColumns(joins)),
-		})
-		.from(wholeRows(view, args).as(ROWS))
-		.orderBy(...toSorts(view, ROWS, args))
-		.$dynamic();
-	joinRelated(joined, joins);
-	return joined;
-}
-
-export function joinRelated(rows: PgSelectQueryBuilder, joins: Join[]): void {
-	for (const { table, holder, relationship } of joins) {
-		const { source, column, relatedColumn } = relationship;
-		rows.leftJoin(
-			sql`${identifier(source.view.name)} as ${identifier(table)}`,
-			eq(qualified(table, relatedColumn), qualified(holder, column)),
-		);
-	}
-}
-
-// Every related row, at any depth, in the order they're selected. Each table has a name of its own, such as
-// "__rows.positions.limits", since one view can be joined more than once.
-export function toJoins(holder: string, related: Related[]): Join[] {
-	return related
-		.filter(({ relationship }) => !relationship.many)
-		.flatMap(({ name, relationship, selection }) => {
-			const table = aliasOf(holder, name);
-			return [
-				{ table, holder, relationship, selection },
-				...toJoins(table, selection.related),
-			];
-		});
-}
-
-function toFields(table: string, columns: Column[]): Record<string, SQL> {
+export function toFields(
+	table: string,
+	columns: Column[],
+): Record<string, SQL> {
 	return Object.fromEntries(
 		columns.map(({ name }) => [name, qualified(table, name)]),
 	);
-}
-
-export function toAliasedFields(
-	columns: AliasedColumn[],
-): Record<string, SQL.Aliased> {
-	return Object.fromEntries(
-		columns.map(({ alias, value }) => [alias, value.as(alias)]),
-	);
-}
-
-export function aliasedColumns(
-	tables: { table: string; selection: SelectionSet }[],
-): AliasedColumn[] {
-	return tables.flatMap(({ table, selection }) =>
-		selection.columns.map(({ name, type }) => ({
-			alias: aliasOf(table, name),
-			value: qualified(table, name),
-			type,
-		})),
-	);
-}
-
-// What a table's column, or a table inside it, is called in the SQL. Different tables can share a column's name.
-export function aliasOf(table: string, name: string): string {
-	return `${table}.${name}`;
 }
 
 export function toSorts(view: View, table: string, args: Arguments): SQL[] {

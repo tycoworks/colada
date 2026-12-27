@@ -1,5 +1,5 @@
-// Writes the SQL for a request that can have lists in its rows, at any depth. Every list's rows are rows of their
-// own in the result, stacked under the request's own.
+// Writes the SQL for a request that can have lists in its rows, at any depth, and takes the result's rows apart.
+// Every list's rows are rows of their own in the result, stacked under the request's own.
 import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
@@ -7,20 +7,18 @@ import type { Relationship, Source } from "../config/types.ts";
 import type { Arguments } from "../database/arguments.ts";
 import { identifier, qualified } from "../database/columns.ts";
 import type { Row, Statement } from "../database/connector.ts";
+import { toSorts, wholeRows } from "../database/select.ts";
 import {
 	aliasedColumns,
 	aliasOf,
 	joinRelated,
 	ROWS,
-	selectRows,
+	selectWithoutLists,
 	toAliasedFields,
 	toJoins,
-	toSorts,
-	wholeRows,
 	type AliasedColumn,
-	type Related,
-	type SelectionSet,
-} from "../database/select.ts";
+} from "./joins.ts";
+import type { Related, SelectionSet } from "./selection.ts";
 
 // A field that gives a list. { positions { trades { id } } } has two, which are positions and trades. The one for
 // trades covers every position's.
@@ -84,7 +82,7 @@ function isStacked(lists: Lists): boolean {
 export function selectLists(lists: Lists, operation: Operation): Statement {
 	if (!isStacked(lists)) {
 		const [{ view, selection, args }] = lists;
-		return selectRows(view, selection, args);
+		return selectWithoutLists(view, selection, args);
 	}
 	const tables = lists.map((list) =>
 		new QueryBuilder().$with(list.table).as(rowsOf(list, operation)),
@@ -198,6 +196,7 @@ export interface ListRow {
 
 // The rows are what selectLists asks for with the same lists
 export function unpackRows(lists: Lists, rows: Row[]): ListRow[] {
+	// They find where each value is. One list alone has simpler names in its SQL, in the same order.
 	const aliases = lists.flatMap(columnsIn).map(({ alias }) => alias);
 	// A stacked row starts with its list's number
 	const names = isStacked(lists) ? [LIST, ...aliases] : aliases;

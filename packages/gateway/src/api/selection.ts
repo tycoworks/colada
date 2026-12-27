@@ -11,10 +11,11 @@ import {
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Relationship, Source } from "../config/types.ts";
-import type { Related, SelectionSet } from "../database/select.ts";
 import { toLists, type Lists } from "../nesting/lists.ts";
+import type { Related, SelectionSet } from "../nesting/selection.ts";
+import { UpdateField } from "../nesting/tree.ts";
 import { toArguments, type ArgumentValues } from "./arguments.ts";
-import { UpdateField, updateTypeName } from "./schema.ts";
+import { updateTypeName } from "./schema.ts";
 
 export function queriedLists(
 	source: Source,
