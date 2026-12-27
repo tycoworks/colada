@@ -24,7 +24,7 @@ export const RowOperation = {
 } as const;
 export type RowOperation = (typeof RowOperation)[keyof typeof RowOperation];
 
-type RowObject = Record<string, unknown>;
+export type RowObject = Record<string, unknown>;
 
 interface Change {
 	list: List;

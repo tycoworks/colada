@@ -12,32 +12,25 @@ import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import type { Relationship, Source } from "../config/types.ts";
 import type { Arguments } from "../database/arguments.ts";
-import { toLists, type Lists } from "../nesting/lists.ts";
 import type { Related, Selection } from "../nesting/selection.ts";
 import { UpdateField } from "../nesting/tree.ts";
 import { toArguments, type ArgumentValues } from "./arguments.ts";
 import { updateTypeName } from "./schema.ts";
 
-export function queriedLists(
+export function queriedSelection(
 	source: Source,
 	args: ArgumentValues,
 	info: GraphQLResolveInfo,
-): Lists {
-	return toLists(
-		source,
-		selectionInRows(source, toArguments(args), info, info.fieldNodes),
-	);
+): Selection {
+	return selectionInRows(source, toArguments(args), info, info.fieldNodes);
 }
 
-export function subscribedLists(
+export function subscribedSelection(
 	source: Source,
 	args: ArgumentValues,
 	info: GraphQLResolveInfo,
-): Lists {
-	return toLists(
-		source,
-		selectionInUpdates(source, toArguments(args), info, info.fieldNodes),
-	);
+): Selection {
+	return selectionInUpdates(source, toArguments(args), info, info.fieldNodes);
 }
 
 // What the given fields, which give rows of the source, select in each. The arguments say which of the rows.

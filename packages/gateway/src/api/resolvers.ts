@@ -10,12 +10,11 @@ import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import { InvalidArgumentsError } from "../database/arguments.ts";
 import type { Connector } from "../database/connector.ts";
-import { keyColumns, selectLists } from "../nesting/lists.ts";
-import { toObjects, toUpdates } from "../nesting/tree.ts";
+import { query, subscribe } from "../nesting/operations.ts";
 import type { ArgumentValues } from "./arguments.ts";
 import { customScalars } from "./scalars.ts";
 import { ROOT_TYPES } from "./schema.ts";
-import { queriedLists, subscribedLists } from "./selection.ts";
+import { queriedSelection, subscribedSelection } from "./selection.ts";
 
 type QueryResolver = IFieldResolver<unknown, unknown, ArgumentValues>;
 type SubscriptionResolver = IFieldResolverOptions<
@@ -65,11 +64,9 @@ function rootResolvers(
 function queryResolver(source: Source, connector: Connector): QueryResolver {
 	return async (_parent, args, _context, info) => {
 		try {
-			const lists = queriedLists(source, args, info);
-			const statement = selectLists(lists, Operation.Query);
+			const selection = queriedSelection(source, args, info);
 			const signal = info.getAbortSignal();
-			const rows = await connector.query(statement, signal);
-			return toObjects(lists, rows);
+			return await query(source, selection, connector, signal);
 		} catch (error) {
 			throw toGraphQLError(error);
 		}
@@ -84,17 +81,9 @@ function subscriptionResolver(
 	return {
 		async *subscribe(_parent, args, _context, info) {
 			try {
-				const lists = subscribedLists(source, args, info);
-				const statement = selectLists(lists, Operation.Subscription);
+				const selection = subscribedSelection(source, args, info);
 				const signal = info.getAbortSignal();
-				const messages = connector.subscribe(
-					statement,
-					keyColumns(lists),
-					signal,
-				);
-				for await (const changes of messages) {
-					yield toUpdates(lists, changes);
-				}
+				yield* subscribe(source, selection, connector, signal);
 			} catch (error) {
 				throw toGraphQLError(error);
 			}
