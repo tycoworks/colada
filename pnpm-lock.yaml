@@ -412,9 +412,15 @@ importers:
 
   packages/worker:
     dependencies:
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@restatedev/restate-sdk':
         specifier: ^1.19.1
         version: 1.19.1
+      '@restatedev/restate-sdk-opentelemetry':
+        specifier: ^1.19.1
+        version: 1.19.1(@opentelemetry/api@1.10.0)(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@restatedev/restate-sdk@1.19.1)
       '@tycoworks/colada':
         specifier: workspace:*
         version: link:../colada
@@ -1758,6 +1764,13 @@ packages:
 
   '@restatedev/restate-sdk-core@1.19.1':
     resolution: {integrity: sha512-MRp4v0cCNusk0q/m68ww7tzvu6v+/m1iItk5l0ECUfE6ng0CRaDK3aE0p6gz34OWZZffBzTHIPmr5QO1wLus7Q==}
+
+  '@restatedev/restate-sdk-opentelemetry@1.19.1':
+    resolution: {integrity: sha512-nJCfyiSS0AgsBzqSvS5K6bIkXxgOLIKUxDqO2F7aSt0L4TmGD1Fuj1dzFNIIutFqIk2bFLne/FODHZqIp6rStA==}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.9.0'
+      '@opentelemetry/core': '>=2.6.0'
+      '@restatedev/restate-sdk': ^1.15.0
 
   '@restatedev/restate-sdk@1.19.1':
     resolution: {integrity: sha512-8DGmJ2MjtrcGXUpkVM725ra0bbpMSkoXwVbnvIHXzhZO/OyQDkcCxijgM2nZQGMPdpJvHG7jhxB+Jk/YXJx9tQ==}
@@ -4962,6 +4975,12 @@ snapshots:
   '@repeaterjs/repeater@3.1.0': {}
 
   '@restatedev/restate-sdk-core@1.19.1': {}
+
+  '@restatedev/restate-sdk-opentelemetry@1.19.1(@opentelemetry/api@1.10.0)(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@restatedev/restate-sdk@1.19.1)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.2.0(@opentelemetry/api@1.10.0)
+      '@restatedev/restate-sdk': 1.19.1
 
   '@restatedev/restate-sdk@1.19.1':
     dependencies:

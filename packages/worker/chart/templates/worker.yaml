@@ -1,4 +1,5 @@
 {{- $healthPort := 8081 }}
+{{- $metricsPort := 9464 }}
 # Runs the worker, in the release's namespace. Restate's operator registers it with Restate, and each
 # change to the pods is a new version, which gets new work while the old one finishes what it started.
 apiVersion: restate.dev/v1beta1
@@ -20,6 +21,10 @@ spec:
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: worker
+      annotations:
+        # Where Prometheus finds the metrics
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $metricsPort | quote }}
     spec:
       containers:
         - name: worker
@@ -30,6 +35,8 @@ spec:
               containerPort: {{ .Values.port }}
             - name: health
               containerPort: {{ $healthPort }}
+            - name: metrics
+              containerPort: {{ $metricsPort }}
           readinessProbe:
             tcpSocket: { port: restate }
           # Restarted when it stops answering
@@ -40,6 +47,12 @@ spec:
               value: {{ .Values.port | quote }}
             - name: HEALTH_PORT
               value: {{ $healthPort | quote }}
+            - name: METRICS_PORT
+              value: {{ $metricsPort | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Release.Name }}-worker
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.global.tracesUrl | quote }}
             # The Service in the connector's chart
             - name: CONNECTOR_URL
               value: http://{{ .Release.Name }}-connector:50051
