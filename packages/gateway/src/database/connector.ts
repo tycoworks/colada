@@ -9,7 +9,6 @@ import {
 	Health,
 	HealthCheckResponse_ServingStatus as ServingStatus,
 } from "@tycoworks/colada-protocol/health";
-import assert from "node:assert/strict";
 
 export interface Connector {
 	// Whether the connector answers, and can reach its database
@@ -95,6 +94,8 @@ function toRequest({ sql, params }: Statement) {
 
 function toRow(json: string): Row {
 	const values: unknown = JSON.parse(json);
-	assert(Array.isArray(values), "The connector sent a row that isn't a list");
+	if (!Array.isArray(values)) {
+		throw new Error("The connector sent a row that isn't a list");
+	}
 	return values;
 }
