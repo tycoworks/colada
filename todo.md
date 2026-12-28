@@ -10,14 +10,14 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 `0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
 
-- [ ] Publish `0.1.0-alpha.1`. npm only lets CI publish a package that's already there, so the first version of `@tycoworks/colada` and `@tycoworks/colada-common` goes up by hand. The images start private, and one can't be made private again once it's public. npm can't show where a package was built until the repo is public.
+- [ ] Publish `0.1.0-alpha.1`. npm only lets CI publish a package that's already there, so the first version of `@tycoworks/colada` and `@tycoworks/colada-common` goes up by hand. The images and the chart start private, and can't be made private again once they're public. npm can't show where a package was built until the repo is public.
 - [ ] positions-app's reads run on colada, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
 
 ### Before the repo goes public
 
 - [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
-- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either.
-- [ ] Metrics for the gateway and the connector.
+- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too.
+- [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
@@ -60,13 +60,13 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
   - How a view that an app defines gets its relationships, since Drizzle only takes them on a view the database already has.
   - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
   - How a view changes while the old version of the app is still reading it.
-- [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand.
+- [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
 - [ ] A type for one row of a view, such as a `Position` for each row of `positions`, so an app's functions can take one. It comes from the view, so the columns are written once. Two views of the same thing, such as positions-app's `trades` and `requests`, share one.
 - [ ] Make clear what the SDK exposes and how it works.
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
-- [ ] A typed client.
+- [ ] A typed client. Standard tools such as GraphQL Code Generator make one from the gateway's schema, so this may only need docs.
 - [ ] Show a mutation's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
 - [ ] Maybe a state machine on a status column, as a layer on the core.
 - [ ] Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
@@ -108,14 +108,14 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] Traces.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
-- [ ] A time limit on a query. One that never finishes holds its connection until its client leaves.
+- [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
 ### Access
 
 - [ ] Which websites can read the gateway. Hive Gateway allows any of them by default, so a page open in someone's browser can read whatever that browser can reach.
-- [ ] Logins, and each user seeing only their own rows. positions-app gets two seed books, and users with a role (trader, approver, or viewer) and their books. Trades record their book, who requested them, and who answered. It tests subscriptions that send each user only their books' rows, a guard that reads the caller so nobody approves their own trade, and a record of who did what.
+- [ ] Logins, and each user seeing only their own rows. Hive Gateway has a plugin that checks login tokens. Nothing found so far limits the rows, so the gateway may have to filter every view. positions-app gets two seed books, and users with a role (trader, approver, or viewer) and their books. Trades record their book, who requested them, and who answered. It tests subscriptions that send each user only their books' rows, a guard that reads the caller so nobody approves their own trade, and a record of who did what.
 - [ ] A setting that turns off GraphiQL, the page for trying queries, which the gateway always serves.
 - [ ] Permissions on columns.
 - [ ] Only the gateway and the app's own services can reach the connector, since it runs any SQL its login allows.
