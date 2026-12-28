@@ -6,12 +6,11 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Tracing with OpenTelemetry, which Hive Gateway and Restate both support. Whatever starts the work starts its trace, so a scheduled job can too, and each log entry gives its trace's id. The call from the gateway to the connector needs a little code of ours, since its library has no support yet.
 - [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
-  - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, and a missing or wrong setting.
+  - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, a missing or wrong setting, and a subscription's trace, which is sent with its first rows and not when it ends.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
   - Who drops the views if the connector dies, and how two copies of the connector share one.
@@ -19,6 +18,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - The gateway turns its SQL into text in three places, which should be one first.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
+- [ ] Say that colada is still changing, and how to file an issue. A form on GitHub asks for the version, what happened, and the log entries with the failed request's trace id. An issue is public, so it asks people to take out private data first.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] tycostream gets its last release.
 
@@ -33,6 +33,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 - [ ] Mutations through the gateway.
+- [ ] The worker joins the traces that the gateway and the connector are in. Restate already passes a trace on.
 - [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
 
@@ -99,15 +100,17 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] Models in Quint or TLA+ of the parts where order matters, such as a subscription's changes, shared views, and reconnecting.
 - [ ] A load test against a real Materialize, which also shows what each subscription costs. Include a query with related rows and a limit, which reads every column of its source, selected or not.
 - [ ] Test what we've only assumed: a client too slow to keep up, many subscriptions at once, and a database login that can only read certain views.
-- [ ] Test that no log ever holds a client's values, at any level. The gateway logs each request's path and the name its client gives it, and a client can put anything in either.
+- [ ] Test that no log or trace ever holds a client's values, at any level. The gateway logs each request's path and the name its client gives it, and a client can put anything in either. Its traces hold more: the text of each query, with any value written into it, the whole address of a request made with GET, variables included, any value that an error quotes, and headers such as the one with the client's IP address.
 
 ### Running it
 
+- [ ] A setting to trace only some requests. All of them are traced today.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
 - [ ] A service that's told to stop while its code is still loading ignores it, so Kubernetes waits 30 seconds and ends it. A small init process in each image, such as tini, would cover that.
+- [ ] A service with thousands of traces to send, and nowhere to send them, takes about 40 seconds to stop, so Kubernetes ends it first. A shorter limit on sending them would cover that.
 - [ ] Decide whether colada needs a Kubernetes operator of its own. Kubernetes, Helm, and Restate's operator do everything so far. It would take a job that has to carry on after an install, such as cleaning up views that a stopped connector left behind, or an upgrade whose steps Helm can't put in order.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 

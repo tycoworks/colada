@@ -4,3 +4,6 @@ image: ""
 logLevel: info
 # The database it reads, as the app names it
 database: {}
+global:
+  # Where to send traces, such as http://collector:4318. None are sent without it.
+  tracesUrl: ""

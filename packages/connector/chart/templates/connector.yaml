@@ -34,6 +34,10 @@ spec:
               value: {{ $port | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Release.Name }}-connector
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.global.tracesUrl | quote }}
             {{- with .Values.database }}
             - name: DATABASE_HOST
               value: {{ .host | quote }}

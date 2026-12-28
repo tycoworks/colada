@@ -35,13 +35,14 @@ const connector = createServer(
 	connectNodeAdapter({
 		routes: (router) =>
 			router.service(ConnectorService, {
-				async *query(_request, { signal }) {
-					calls.emit("started");
+				async *query(_request, { signal, requestHeader }) {
+					calls.emit("started", requestHeader.get("traceparent"));
 					await once(signal, "abort");
 					calls.emit("ended");
 					yield {};
 				},
-				async *subscribe({ sql }, { signal }) {
+				async *subscribe({ sql }, { signal, requestHeader }) {
+					calls.emit("started", requestHeader.get("traceparent"));
 					yield { inserts: ["[1]"] };
 					if (sql.includes("unlucky")) {
 						throw new ConnectError("The database is gone", Code.Unavailable);
@@ -86,6 +87,29 @@ await describe("a gateway", options, async () => {
 		});
 		await messages.return?.();
 		await ended;
+	});
+
+	await test("gives the connector the trace of each request", async () => {
+		const trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+		for (const query of [
+			"{ positions { id } }",
+			"subscription { positions { key } }",
+		]) {
+			const client = new AbortController();
+			const started = once(calls, "started");
+			const ended = once(calls, "ended");
+			const answer = gateway.query(query, {
+				signal: client.signal,
+				headers: {
+					accept: "application/json, text/event-stream",
+					traceparent: `00-${trace}-00f067aa0ba902b7-01`,
+				},
+			});
+			assert.match(String(await started), new RegExp(trace));
+			client.abort();
+			await assert.rejects(answer, { name: "AbortError" });
+			await ended;
+		}
 	});
 
 	await test("ends a subscription that fails with an error", async () => {

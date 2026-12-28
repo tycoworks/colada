@@ -2,7 +2,8 @@
 export { env, envInteger } from "./env.ts";
 export { log } from "./log.ts";
 export { Operation, parseSchema, readSchema, type Schema } from "./schema.ts";
-export { stopOnSigterm } from "./stop.ts";
+export { runService } from "./service.ts";
+export { within } from "./tracing.ts";
 export {
 	lookup,
 	PostgresType,

@@ -38,6 +38,10 @@ spec:
               value: {{ $port | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Release.Name }}-gateway
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.global.tracesUrl | quote }}
             # The Service in the connector's chart
             - name: CONNECTOR_URL
               value: http://{{ .Release.Name }}-connector:50051

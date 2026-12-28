@@ -5,3 +5,7 @@ connector:
   enabled: false
 gateway:
   enabled: false
+# What every service gets
+global:
+  # Where to send traces, such as http://collector:4318. None are sent without it.
+  tracesUrl: ""

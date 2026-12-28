@@ -23,6 +23,7 @@ import {
 	type Row,
 	type Statement,
 } from "../database/types.ts";
+import { traceCalls } from "./tracing.ts";
 
 // The name Kubernetes gives when it asks whether the connector is alive, and not whether it's ready
 const LIVENESS = "liveness";
@@ -37,6 +38,7 @@ export async function serve(
 	const server = createServer(
 		connectNodeAdapter({
 			shutdownSignal: shutdown.signal,
+			interceptors: [traceCalls],
 			routes: (router) => {
 				router.service(Health, {
 					check: async ({ service }, { signal }) => ({

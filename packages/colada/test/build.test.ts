@@ -84,6 +84,8 @@ const SCHEMA = stringify({
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
 	LOG_LEVEL: "info",
+	OTEL_SERVICE_NAME: "hello-connector",
+	OTEL_EXPORTER_OTLP_ENDPOINT: "",
 	DATABASE_HOST: "materialize",
 	DATABASE_PORT: "6875",
 	DATABASE_USER: "materialize",
@@ -97,6 +99,8 @@ const SETTINGS = {
 const GATEWAY_SETTINGS = {
 	GATEWAY_PORT: "4000",
 	LOG_LEVEL: "info",
+	OTEL_SERVICE_NAME: "hello-gateway",
+	OTEL_EXPORTER_OTLP_ENDPOINT: "",
 	CONNECTOR_URL: "http://hello-connector:50051",
 	SCHEMA_PATH: "/etc/colada/schema.yaml",
 };
