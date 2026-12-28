@@ -156,6 +156,14 @@ await describe("a connector to Materialize", options, async () => {
 		await stillWorks();
 	});
 
+	await test("is still ready when every query is in use", async () => {
+		const slow = Array.from({ length: MAX_QUERIES }, () =>
+			query("select id from slow", [], { timeoutMs: 2000 }),
+		);
+		assert.equal(await Promise.race([connector.isReady(), ...slow]), true);
+		await Promise.allSettled(slow);
+	});
+
 	await test("sends a subscription's rows, then each change as it happens", async () => {
 		const received = [];
 		const timestamps = [];
@@ -245,7 +253,7 @@ await describe("a connector to Materialize", options, async () => {
 		assert.deepEqual(await subscribe("select 1 as id"), [[1]]);
 	});
 
-	await test("says a subscription that loses its database is unavailable", async () => {
+	await test("says a subscription that loses its database is unavailable, and isn't ready until it's back", async () => {
 		// Stands between the connector and Materialize, so the connection can be cut
 		const sockets: Socket[] = [];
 		const port = await getPort();
@@ -254,23 +262,32 @@ await describe("a connector to Materialize", options, async () => {
 			sockets.push(socket, upstream);
 			socket.pipe(upstream).pipe(socket);
 		}).listen(port);
+		const disconnect = () => {
+			proxy.close();
+			sockets.forEach((socket) => socket.destroy());
+		};
 		await once(proxy, "listening");
 		const cut = await startOn("127.0.0.1", port);
+		assert.equal(await cut.isReady(), true);
 		await assert.rejects(
 			async () => {
 				for await (const { inserts } of cut.client.subscribe(IDLE)) {
 					assert.deepEqual(inserts, []);
-					sockets.forEach((socket) => socket.destroy());
+					disconnect();
 				}
 			},
 			{ code: Code.Unavailable, rawMessage: "The database is unavailable" },
 		);
+		assert.equal(await cut.isReady(), false);
+
+		await once(proxy.listen(port), "listening");
+		assert.equal(await cut.isReady(), true);
 		cut.stop();
-		proxy.close();
+		disconnect();
 	});
 });
 
-await test("a database that can't be reached is unavailable", async () => {
+await test("a database that can't be reached is unavailable, and its connector isn't ready", async () => {
 	const down = await start(
 		materialize({
 			...login,
@@ -291,6 +308,7 @@ await test("a database that can't be reached is unavailable", async () => {
 			Array.fromAsync(down.client.subscribe(IDLE)),
 			unavailable,
 		);
+		assert.equal(await down.isReady(), false);
 	}
 	down.stop();
 });

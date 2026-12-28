@@ -40,6 +40,8 @@ export const dummy: Database = {
 			};
 		}
 	},
+
+	check: () => Promise.resolve(),
 };
 
 function apple(price: number): Row {

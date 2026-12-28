@@ -135,6 +135,7 @@ await test(
 	async () => {
 		const calls: unknown[] = [];
 		const { client, stop } = await start({
+			...dummy,
 			query(statement) {
 				calls.push([statement]);
 				return Promise.resolve({ columns: [], rows: [VALUES] });

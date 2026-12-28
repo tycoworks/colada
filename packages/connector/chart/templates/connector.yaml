@@ -23,6 +23,9 @@ spec:
           ports:
             - name: grpc
               containerPort: {{ $port }}
+          # Not ready while the database can't be reached
+          readinessProbe:
+            grpc: { port: {{ $port }} }
           env:
             - name: CONNECTOR_PORT
               value: {{ $port | quote }}

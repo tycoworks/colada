@@ -2,6 +2,10 @@
 import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { ConnectorService } from "@tycoworks/colada-protocol";
+import {
+	Health,
+	HealthCheckResponse_ServingStatus as ServingStatus,
+} from "@tycoworks/colada-protocol/health";
 import getPort from "get-port";
 import assert from "node:assert/strict";
 import { serve } from "../src/api/server.ts";
@@ -14,7 +18,16 @@ export async function start(database: Database) {
 	const transport = createGrpcTransport({
 		baseUrl: `http://localhost:${String(port)}`,
 	});
-	return { stop, client: createClient(ConnectorService, transport) };
+	const health = createClient(Health, transport);
+	return {
+		stop,
+		client: createClient(ConnectorService, transport),
+		// Asks as Kubernetes does
+		isReady: async () => {
+			const { status } = await health.check({});
+			return status === ServingStatus.SERVING;
+		},
+	};
 }
 
 // A row's values, out of the JSON that carries them

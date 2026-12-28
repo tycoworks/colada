@@ -11,6 +11,8 @@ export interface Database {
 		key: string[],
 		signal: AbortSignal,
 	): AsyncIterable<Batch>;
+	// Fails if the database can't be reached, or refuses the login
+	check(signal: AbortSignal): Promise<void>;
 }
 
 // A SELECT, which names its parameters $1, $2, and so on

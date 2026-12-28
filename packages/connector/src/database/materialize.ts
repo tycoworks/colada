@@ -15,6 +15,8 @@ const AS_TEXT = { getTypeParser: () => (text: string) => text };
 
 export function materialize(settings: DatabaseSettings): Database {
 	const connections = openConnections(settings);
+	// Checks have their own, so they still work when all the others are in use
+	const checks = openConnections(settings);
 	return {
 		query: (statement, signal) =>
 			connections.forQuery(signal, (connection) =>
@@ -24,6 +26,11 @@ export function materialize(settings: DatabaseSettings): Database {
 			connections.forSubscription(signal, (connection) =>
 				toBatches(readChanges(connection, statement), key),
 			),
+		check: async (signal) => {
+			await checks.forQuery(signal, (connection) =>
+				run(connection, { text: "SELECT 1" }),
+			);
+		},
 	};
 }
 

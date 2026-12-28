@@ -137,6 +137,7 @@ function connector(settings: typeof SETTINGS) {
 	const container = {
 		image: "connector:1",
 		ports: [{ name: "grpc", containerPort: 50051 }],
+		readinessProbe: { grpc: { port: 50051 } },
 		env: [...toEnv(settings), password],
 	};
 	return deployment("hello-connector", { containers: [container] });

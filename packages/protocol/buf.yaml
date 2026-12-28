@@ -4,6 +4,6 @@ modules:
 lint:
   use:
     - STANDARD
-  except:
-    # The contract is one file in one version, so it sits in src and not in folders named after its package
-    - PACKAGE_DIRECTORY_MATCH
+  ignore:
+    # gRPC's own service, whose names don't follow these rules
+    - src/grpc

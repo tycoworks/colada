@@ -7,6 +7,10 @@ import {
 	type QueryRequest,
 	type SubscribeRequest,
 } from "@tycoworks/colada-protocol";
+import {
+	Health,
+	HealthCheckResponse_ServingStatus as ServingStatus,
+} from "@tycoworks/colada-protocol/health";
 import { log } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
@@ -31,7 +35,12 @@ export async function serve(
 	const server = createServer(
 		connectNodeAdapter({
 			shutdownSignal: shutdown.signal,
-			routes: (router) =>
+			routes: (router) => {
+				router.service(Health, {
+					check: async (_request, { signal }) => ({
+						status: await statusOf(database, signal),
+					}),
+				});
 				router.service(ConnectorService, {
 					async *query(request, { signal }) {
 						try {
@@ -56,7 +65,8 @@ export async function serve(
 							throw toConnectError(error, request.sql, signal);
 						}
 					},
-				}),
+				});
+			},
 		}),
 	);
 	server.listen(port);
@@ -67,6 +77,20 @@ export async function serve(
 		);
 		server.close();
 	};
+}
+
+// The connector is ready when its database is
+async function statusOf(
+	database: Database,
+	signal: AbortSignal,
+): Promise<ServingStatus> {
+	try {
+		await database.check(signal);
+		return ServingStatus.SERVING;
+	} catch (error) {
+		log.warn({ err: error }, "The database isn't ready");
+		return ServingStatus.NOT_SERVING;
+	}
 }
 
 function toStatement({
