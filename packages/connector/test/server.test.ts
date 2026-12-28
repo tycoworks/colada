@@ -12,40 +12,30 @@ const TIMEOUT = { timeout: 5000 };
 
 const SQL = "select id, symbol, quantity, price from positions";
 
-// What the dummy says it selects
-const COLUMNS = [
-	["id", "int4"],
-	["symbol", "text"],
-	["quantity", "int4"],
-	["price", "float8"],
-];
+// The dummy's rows
 const ROWS = [
 	[1, "AAPL", 100, 230],
 	[2, "MSFT", 50, 410],
 ];
 
-await test("a query sends its columns and rows, then ends", async () => {
+await test("a query sends its rows, then ends", async () => {
 	const { client, stop } = await start(dummy);
 	const received = [];
-	for await (const { columns, rows } of client.query({ sql: SQL })) {
-		received.push([
-			columns.map(({ name, type }) => [name, type]),
-			rows.map(valuesOf),
-		]);
+	for await (const { rows } of client.query({ sql: SQL })) {
+		received.push(rows.map(valuesOf));
 	}
-	assert.deepEqual(received, [[COLUMNS, ROWS]]);
+	assert.deepEqual(received, [ROWS]);
 	stop();
 });
 
 await test(
-	"a subscription sends its columns once, with the rows as inserts, then each change",
+	"a subscription sends its rows as inserts, then each change",
 	TIMEOUT,
 	async () => {
 		const { client, stop } = await start(dummy);
 		const received = [];
 		for await (const message of client.subscribe({ sql: SQL })) {
 			received.push({
-				columns: message.columns.map(({ name, type }) => [name, type]),
 				inserts: message.inserts.map(valuesOf),
 				updates: message.updates.map(valuesOf),
 				deletes: message.deletes.map(valuesOf),
@@ -55,9 +45,8 @@ await test(
 			}
 		}
 		assert.deepEqual(received, [
-			{ columns: COLUMNS, inserts: ROWS, updates: [], deletes: [] },
+			{ inserts: ROWS, updates: [], deletes: [] },
 			{
-				columns: [],
 				inserts: [],
 				updates: [[1, "AAPL", 100, 230.25]],
 				deletes: [],
@@ -74,7 +63,6 @@ const quiet = () => {
 		...dummy,
 		async *subscribe(_statement, _key, signal) {
 			yield {
-				columns: [],
 				timestamp: 1n,
 				inserts: [],
 				updates: [],
@@ -138,12 +126,11 @@ await test(
 			...dummy,
 			query(statement) {
 				calls.push([statement]);
-				return Promise.resolve({ columns: [], rows: [VALUES] });
+				return Promise.resolve([VALUES]);
 			},
 			async *subscribe(statement, key) {
 				calls.push([statement, key]);
 				yield await Promise.resolve({
-					columns: [],
 					timestamp: 1n,
 					inserts: [VALUES],
 					updates: [VALUES],

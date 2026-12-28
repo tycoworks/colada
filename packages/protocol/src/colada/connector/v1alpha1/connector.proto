@@ -26,24 +26,18 @@ message SubscribeRequest {
   repeated string key = 3;
 }
 
-message Column {
-  string name = 1;
-  // The database's name for its type, such as numeric, or its number if the connector has no name for it
-  string type = 2;
-}
-
 message QueryResponse {
-  // What was selected, in its order. Only the first message has them.
-  repeated Column columns = 1;
-  // Each row is a JSON list of its values, in the columns' order, such as ["AAPL", 600, "192.09"]
+  // Held the columns, which nothing read
+  reserved 1;
+  // Each row is a JSON list of its values, in the order the SELECT gives them, such as ["AAPL", 600, "192.09"]
   repeated string rows = 2;
 }
 
 // One timestamp's changes. A subscription's first message is its rows as inserts, even when it has none.
 // The changes in a message have no order, so a caller that wants its rows sorted has to sort them.
 message SubscribeResponse {
-  // What was selected, in its order. Only the first message has them.
-  repeated Column columns = 1;
+  // Held the columns, which nothing read
+  reserved 1;
   // The database's timestamp for these changes
   uint64 timestamp = 2;
   // The rows that are new, each written as in QueryResponse. A row is in one of these three at most.

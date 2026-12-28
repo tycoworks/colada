@@ -64,7 +64,7 @@ async function changesOf(rows: SubscribeRow[], key = ID) {
 	}));
 }
 
-await test("the first batch has the columns, and its rows as inserts", async () => {
+await test("the first batch has its rows as inserts", async () => {
 	const batches = await batchesOf([
 		[
 			progress(1),
@@ -75,11 +75,6 @@ await test("the first batch has the columns, and its rows as inserts", async () 
 	]);
 	assert.deepEqual(batches, [
 		{
-			columns: [
-				{ name: "id", type: "int4" },
-				{ name: "symbol", type: "text" },
-				{ name: "quantity", type: "int4" },
-			],
 			timestamp: 1n,
 			inserts: [
 				[1, "AAPL", 100],
@@ -94,16 +89,14 @@ await test("the first batch has the columns, and its rows as inserts", async () 
 await test("the first batch comes even with no rows", async () => {
 	const batches = await batchesOf([[progress(1), progress(2)]]);
 	assert.equal(batches.length, 1);
-	assert.equal(batches[0].columns.length, 3);
 	assert.deepEqual(batches[0].inserts, []);
 });
 
-await test("a later batch has its own timestamp, and no columns", async () => {
+await test("a later batch has its own timestamp", async () => {
 	const batches = await batchesOf([
 		[progress(1), added(5, "1", "AAPL", "100"), progress(6)],
 	]);
 	assert.deepEqual(batches[1], {
-		columns: [],
 		timestamp: 5n,
 		inserts: [[1, "AAPL", 100]],
 		updates: [],

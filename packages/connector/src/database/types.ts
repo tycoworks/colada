@@ -3,7 +3,7 @@ import type { JsonValue } from "@bufbuild/protobuf";
 // What the API asks of a database
 export interface Database {
 	// The rows a statement selects, once
-	query(statement: Statement, signal: AbortSignal): Promise<Result>;
+	query(statement: Statement, signal: AbortSignal): Promise<Row[]>;
 	// The same rows, then every change to them, until the signal aborts. The key is the columns that
 	// identify a row, by name.
 	subscribe(
@@ -21,25 +21,11 @@ export interface Statement {
 	params: unknown[];
 }
 
-// What the SQL selects, in its order
-interface Column {
-	name: string;
-	// The database's name for its type, or its number if there's no name for it here
-	type: string;
-}
-
-// A row's values, in the columns' order
+// A row's values, in the order the statement selects them
 export type Row = JsonValue[];
-
-export interface Result {
-	columns: Column[];
-	rows: Row[];
-}
 
 // One timestamp's changes. A subscription's first batch is its rows as inserts, even when it has none.
 export interface Batch {
-	// Only the first batch has them
-	columns: Column[];
 	timestamp: bigint;
 	inserts: Row[];
 	// Rows as they are now

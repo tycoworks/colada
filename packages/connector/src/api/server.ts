@@ -20,7 +20,6 @@ import {
 	TooManySubscriptionsError,
 	type Batch,
 	type Database,
-	type Result,
 	type Row,
 	type Statement,
 } from "../database/types.ts";
@@ -45,7 +44,8 @@ export async function serve(
 					async *query(request, { signal }) {
 						try {
 							const statement = toStatement(request);
-							yield toQueryResponse(await database.query(statement, signal));
+							const rows = await database.query(statement, signal);
+							yield { rows: toJsonRows(rows) };
 						} catch (error) {
 							throw toConnectError(error, request.sql, signal);
 						}
@@ -100,13 +100,8 @@ function toStatement({
 	return { sql, params: params.map((value) => toJson(ValueSchema, value)) };
 }
 
-function toQueryResponse({ columns, rows }: Result) {
-	return { columns, rows: toJsonRows(rows) };
-}
-
 function toSubscribeResponse(batch: Batch) {
 	return {
-		columns: batch.columns,
 		timestamp: batch.timestamp,
 		inserts: toJsonRows(batch.inserts),
 		updates: toJsonRows(batch.updates),

@@ -1,7 +1,7 @@
 // Turns what Materialize's SUBSCRIBE sends into batches, one for each timestamp
 import assert from "node:assert/strict";
 import { InvalidStatementError, type Batch, type Row } from "./types.ts";
-import { TRUE, parserOf, typeNameOf, type Parser } from "./values.ts";
+import { TRUE, parserOf, type Parser } from "./values.ts";
 
 // What one FETCH gives from SUBSCRIBE (...) WITH (PROGRESS)
 export interface Fetched {
@@ -45,7 +45,6 @@ export async function* toBatches(
 		// The first is sent even when it's empty, so the caller knows there are no rows yet
 		if (first || rows.length > 0) {
 			yield {
-				columns: first ? columns.map(toColumn) : [],
 				timestamp: BigInt(timestamp),
 				...toChanges(rows, columns, places),
 			};
@@ -142,8 +141,4 @@ function placesOf(key: string[], columns: Field[]): number[] {
 		}
 		return place;
 	});
-}
-
-function toColumn({ name, dataTypeID }: Field) {
-	return { name, type: typeNameOf(dataTypeID) };
 }

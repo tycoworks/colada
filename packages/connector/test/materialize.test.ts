@@ -81,27 +81,12 @@ await describe("a connector to Materialize", options, async () => {
 		await database.drop();
 	});
 
-	await test("sends a query's columns, and its rows in order", async () => {
-		const received = [];
+	await test("sends a query's rows, and their values, in order", async () => {
 		const sql =
 			"select symbol, id, array[1] as numbers from positions order by id desc";
-		for await (const { columns, rows } of connector.client.query({ sql })) {
-			received.push(
-				columns.map(({ name, type }) => [name, type]),
-				rows.map(valuesOf),
-			);
-		}
-		assert.deepEqual(received, [
-			[
-				["symbol", "text"],
-				["id", "int4"],
-				// An array has no name here, so it's Postgres's number for one of int4s
-				["numbers", "1007"],
-			],
-			[
-				["MSFT", 2, "{1}"],
-				["AAPL", 1, "{1}"],
-			],
+		assert.deepEqual(await query(sql), [
+			["MSFT", 2, "{1}"],
+			["AAPL", 1, "{1}"],
 		]);
 	});
 
@@ -179,7 +164,6 @@ await describe("a connector to Materialize", options, async () => {
 		};
 		for await (const message of connector.client.subscribe(request)) {
 			received.push({
-				columns: message.columns.map(({ name }) => name),
 				inserts: message.inserts.map(valuesOf).sort(),
 				updates: message.updates.map(valuesOf),
 				deletes: message.deletes.map(valuesOf),
@@ -191,11 +175,10 @@ await describe("a connector to Materialize", options, async () => {
 			}
 			await database.run(change);
 		}
-		const none = { columns: [], inserts: [], updates: [], deletes: [] };
+		const none = { inserts: [], updates: [], deletes: [] };
 		assert.deepEqual(received, [
 			{
 				...none,
-				columns: ["quantity", "id"],
 				inserts: [
 					[100, 1],
 					[50, 2],

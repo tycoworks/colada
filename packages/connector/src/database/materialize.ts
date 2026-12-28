@@ -2,8 +2,7 @@
 import type pg from "pg";
 import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
 import { openConnections, run, type DatabaseSettings } from "./connections.ts";
-import type { Database, Result, Row, Statement } from "./types.ts";
-import { typeNameOf } from "./values.ts";
+import type { Database, Row, Statement } from "./types.ts";
 
 const CURSOR = "changes";
 
@@ -38,18 +37,14 @@ export function materialize(settings: DatabaseSettings): Database {
 async function readRows(
 	connection: pg.ClientBase,
 	{ sql, params }: Statement,
-): Promise<Result> {
+): Promise<Row[]> {
 	await run(connection, { text: "BEGIN READ ONLY" });
-	const { fields, rows } = await run<Row>(connection, {
+	const { rows } = await run<Row>(connection, {
 		text: sql,
 		values: params,
 	});
 	await run(connection, { text: "COMMIT" });
-	const columns = fields.map(({ name, dataTypeID }) => ({
-		name,
-		type: typeNameOf(dataTypeID),
-	}));
-	return { columns, rows };
+	return rows;
 }
 
 // Runs a statement in SUBSCRIBE, which sends its rows, and then every change to them. It's read through a
