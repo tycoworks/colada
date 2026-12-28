@@ -1,6 +1,7 @@
 // Subscriptions, through a gateway and a connector to Materialize
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { options, startOnTables } from "./database.ts";
 
@@ -63,6 +64,23 @@ function subscribe(request: string) {
 }
 
 const Message = z.object({ data: z.unknown() });
+
+// Waits until the connector's metrics are as they should be
+async function untilConnector(areRight: (metrics: string) => boolean) {
+	while (!areRight(await gateway.connectorMetrics())) {
+		await setTimeout(50);
+	}
+}
+
+function connectionsIn(metrics: string) {
+	return Number(
+		/_connection_count{.*"subscriptions".*} (.*)/.exec(metrics)?.[1],
+	);
+}
+
+function delayIn(metrics: string) {
+	return Number(/_delay{.*} (.*)/.exec(metrics)?.[1]);
+}
 
 await describe("a subscription", options, async () => {
 	before(start);
@@ -166,6 +184,17 @@ await describe("a subscription", options, async () => {
 			gateway.subscribe("subscription { positions(limit: 0) { key } }"),
 		);
 		assert.deepEqual(messages, [{ data: { positions: [] } }]);
+	});
+
+	await test("is in the connector's metrics while it's open, with how far behind it is", async () => {
+		const { next, leave } = subscribe("subscription { quotes { key } }");
+		await next();
+		await untilConnector((metrics) => connectionsIn(metrics) === 1);
+		// Materialize's time moves once a second, so it's soon this many milliseconds behind
+		await untilConnector((metrics) => delayIn(metrics) > 10);
+		await leave();
+		await untilConnector((metrics) => connectionsIn(metrics) === 0);
+		await untilConnector((metrics) => delayIn(metrics) === 0);
 	});
 
 	await test("is refused when a part of its filter could be left out", async () => {

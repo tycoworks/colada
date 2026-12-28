@@ -10,12 +10,10 @@ import { makeExecutableSchema } from "@graphql-tools/schema";
 import { isAsyncIterable, type IResolvers } from "@graphql-tools/utils";
 import { context } from "@opentelemetry/api";
 import { composeServices } from "@theguild/federation-composition";
-import { log, within } from "@tycoworks/colada-common";
+import { log, serveHttp, within } from "@tycoworks/colada-common";
 import { parse } from "graphql";
 import { useReadinessCheck } from "graphql-yoga";
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import type { Connector } from "../database/connector.ts";
 import { checkVariables } from "./validation.ts";
 
@@ -61,15 +59,9 @@ export async function serve(
 	});
 	// Otherwise it loads the schema on the first request
 	await gateway.getSchema();
-	const server = createServer((request, response) => {
+	return serveHttp(port, (request, response) => {
 		void gateway(request, response);
 	});
-	server.listen(port);
-	await once(server, "listening");
-	return () => {
-		server.close();
-		server.closeAllConnections();
-	};
 }
 
 // Whether a request is a client's. Nobody follows a health check, and Kubernetes makes them all the time.

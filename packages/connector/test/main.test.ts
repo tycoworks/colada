@@ -33,6 +33,7 @@ await test(
 			env: {
 				...process.env,
 				CONNECTOR_PORT: String(port),
+				METRICS_PORT: String(await getPort()),
 				DATABASE_HOST: "127.0.0.1",
 				DATABASE_PORT: "1",
 				DATABASE_USER: "materialize",

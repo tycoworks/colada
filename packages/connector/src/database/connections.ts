@@ -2,6 +2,7 @@
 // call that's stopped closes its connection, which fails its statement, so the caller isn't kept waiting.
 import { log } from "@tycoworks/colada-common";
 import pg from "pg";
+import type { Metrics, Usage } from "./metrics.ts";
 import {
 	DatabaseUnavailableError,
 	InvalidStatementError,
@@ -35,13 +36,22 @@ const STATEMENT_OPTIONS = {
 	queryMode: "extended",
 } as const;
 
-export function openConnections(settings: DatabaseSettings) {
+export function openConnections(settings: DatabaseSettings, metrics: Metrics) {
 	const { maxQueries, maxSubscriptions } = settings;
 	const options = toOptions(settings);
 	const pool = openPool(options, maxQueries);
+	pool.on("connect", (connection) => {
+		metrics.countIfLost(connection);
+	});
 	const subscriptions = new Set<pg.Client>();
 
 	return {
+		usage: (): Usage => ({
+			queries: pool.totalCount - pool.idleCount,
+			subscriptions: subscriptions.size,
+			waiting: pool.waitingCount,
+		}),
+
 		// Does a query's work on a connection from the pool, and gives the connection back
 		async forQuery<T>(
 			signal: AbortSignal,
@@ -77,6 +87,7 @@ export function openConnections(settings: DatabaseSettings) {
 			subscriptions.add(connection);
 			connection.on("end", () => subscriptions.delete(connection));
 			ignoreErrors(connection);
+			metrics.countIfLost(connection);
 
 			await orUnavailable(connection.connect());
 			const close = () => void connection.end();

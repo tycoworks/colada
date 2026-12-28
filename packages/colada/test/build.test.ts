@@ -83,6 +83,7 @@ const SCHEMA = stringify({
 // What the connector gets for the database in app.ts, but for its password
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
+	METRICS_PORT: "9464",
 	LOG_LEVEL: "info",
 	OTEL_SERVICE_NAME: "hello-connector",
 	OTEL_EXPORTER_OTLP_ENDPOINT: "",
@@ -98,11 +99,19 @@ const SETTINGS = {
 // What the gateway gets
 const GATEWAY_SETTINGS = {
 	GATEWAY_PORT: "4000",
+	METRICS_PORT: "9464",
 	LOG_LEVEL: "info",
 	OTEL_SERVICE_NAME: "hello-gateway",
 	OTEL_EXPORTER_OTLP_ENDPOINT: "",
 	CONNECTOR_URL: "http://hello-connector:50051",
 	SCHEMA_PATH: "/etc/colada/schema.yaml",
+};
+
+// The port each service has for its metrics, and what tells Prometheus about it
+const METRICS = { name: "metrics", containerPort: 9464 };
+const SCRAPED = {
+	"prometheus.io/scrape": "true",
+	"prometheus.io/port": "9464",
 };
 
 // A container's settings as Kubernetes has them
@@ -114,7 +123,7 @@ function deployment(name: string, pod: object) {
 	return {
 		kind: "Deployment",
 		metadata: { name },
-		spec: { template: { spec: pod } },
+		spec: { template: { metadata: { annotations: SCRAPED }, spec: pod } },
 	};
 }
 
@@ -122,7 +131,7 @@ const GATEWAY_DEPLOYMENT = deployment("hello-gateway", {
 	containers: [
 		{
 			image: `ghcr.io/tycoworks/colada-gateway:${colada.version}`,
-			ports: [{ name: "http", containerPort: 4000 }],
+			ports: [{ name: "http", containerPort: 4000 }, METRICS],
 			readinessProbe: { httpGet: { path: "/ready", port: "http" } },
 			livenessProbe: { httpGet: { path: "/healthcheck", port: "http" } },
 			env: toEnv(GATEWAY_SETTINGS),
@@ -142,7 +151,7 @@ function connector(settings: typeof SETTINGS) {
 	};
 	const container = {
 		image: `ghcr.io/tycoworks/colada-connector:${colada.version}`,
-		ports: [{ name: "grpc", containerPort: 50051 }],
+		ports: [{ name: "grpc", containerPort: 50051 }, METRICS],
 		readinessProbe: { grpc: { port: 50051 } },
 		livenessProbe: { grpc: { port: 50051, service: "liveness" } },
 		env: [...toEnv(settings), password],

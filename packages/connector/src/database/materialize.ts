@@ -2,6 +2,7 @@
 import type pg from "pg";
 import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
 import { openConnections, run, type DatabaseSettings } from "./connections.ts";
+import { createMetrics } from "./metrics.ts";
 import type { Database, Row, Statement } from "./types.ts";
 
 const CURSOR = "changes";
@@ -13,9 +14,11 @@ const FETCH_SIZE = 1000;
 const AS_TEXT = { getTypeParser: () => (text: string) => text };
 
 export function materialize(settings: DatabaseSettings): Database {
-	const connections = openConnections(settings);
+	const metrics = createMetrics();
+	const connections = openConnections(settings, metrics);
 	// Checks have one of their own, so they still work when all the others are in use
-	const checks = openConnections({ ...settings, maxQueries: 1 });
+	const checks = openConnections({ ...settings, maxQueries: 1 }, metrics);
+	metrics.reportUsage(settings, connections.usage);
 	return {
 		query: (statement, signal) =>
 			connections.forQuery(signal, (connection) =>
@@ -23,7 +26,7 @@ export function materialize(settings: DatabaseSettings): Database {
 			),
 		subscribe: (statement, key, signal) =>
 			connections.forSubscription(signal, (connection) =>
-				toBatches(readChanges(connection, statement), key),
+				toBatches(metrics.trackDelay(readChanges(connection, statement)), key),
 			),
 		check: async (signal) => {
 			await checks.forQuery(signal, (connection) =>

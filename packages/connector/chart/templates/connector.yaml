@@ -1,4 +1,5 @@
 {{- $port := 50051 }}
+{{- $metricsPort := 9464 }}
 # Runs the connector, which reads the app's database. Only the app's own services call it.
 apiVersion: apps/v1
 kind: Deployment
@@ -16,6 +17,10 @@ spec:
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: connector
+      annotations:
+        # Where Prometheus finds the metrics
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $metricsPort | quote }}
     spec:
       containers:
         - name: connector
@@ -23,6 +28,8 @@ spec:
           ports:
             - name: grpc
               containerPort: {{ $port }}
+            - name: metrics
+              containerPort: {{ $metricsPort }}
           # Not ready while the database can't be reached
           readinessProbe:
             grpc: { port: {{ $port }} }
@@ -32,6 +39,8 @@ spec:
           env:
             - name: CONNECTOR_PORT
               value: {{ $port | quote }}
+            - name: METRICS_PORT
+              value: {{ $metricsPort | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             - name: OTEL_SERVICE_NAME

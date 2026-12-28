@@ -229,7 +229,7 @@ importers:
         version: link:../../packages/colada
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
 
   packages/colada:
     dependencies:
@@ -251,7 +251,7 @@ importers:
     devDependencies:
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
 
   packages/common:
     dependencies:
@@ -264,10 +264,16 @@ importers:
       '@opentelemetry/core':
         specifier: ^3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-prometheus':
+        specifier: ^0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-http':
         specifier: ^0.303.0
         version: 0.303.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/resources':
+        specifier: ^3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
         specifier: ^3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-trace':
@@ -5424,12 +5430,6 @@ snapshots:
   drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7):
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
-      '@types/pg': 8.23.1
-      pg: 8.23.1
-      zod: 4.6.7
-
-  drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7):
-    optionalDependencies:
       '@types/pg': 8.23.1
       pg: 8.23.1
       zod: 4.6.7

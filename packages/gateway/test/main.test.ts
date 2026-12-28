@@ -122,6 +122,35 @@ await describe("a gateway", options, async () => {
 		]);
 	});
 
+	await test("counts what's asked of each view, and not a client that leaves as a failure", async () => {
+		const messages = gateway.subscribe("subscription { positions { key } }");
+		await messages.next();
+		await Array.fromAsync(
+			gateway.subscribe("subscription { unlucky { key } }"),
+		);
+		const client = new AbortController();
+		const started = once(calls, "started");
+		const answer = gateway.query("{ positions { id } }", {
+			signal: client.signal,
+		});
+		await started;
+		const left = once(calls, "ended");
+		client.abort();
+		await assert.rejects(answer, { name: "AbortError" });
+		await left;
+
+		const metrics = await gateway.metrics();
+		assert.match(metrics, /_subscription_open{view="positions".*} 1\n/);
+		assert.match(metrics, /_subscription_open{view="unlucky".*} 0\n/);
+		assert.match(metrics, /_changes_total{view="unlucky".*} [1-9]/);
+		assert.match(metrics, /_start_duration_count{view="unlucky".*} [1-9]/);
+		assert.doesNotMatch(metrics, /_query_duration_count/);
+		const failures = metrics.match(/^.*_failures_total{.*$/gm) ?? [];
+		assert.equal(failures.length, 1);
+		assert.match(failures[0], /{view="unlucky",.*reason="Unavailable"/);
+		await messages.return?.();
+	});
+
 	await test("stops when it's told to, and ends the open subscriptions", async () => {
 		const ended = once(calls, "ended");
 		const messages = gateway.subscribe("subscription { positions { key } }");

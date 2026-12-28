@@ -1,7 +1,7 @@
 {
 	"name": "@tycoworks/colada-common",
 	"version": "0.1.0-alpha.1",
-	"description": "What colada's packages share: how a service gets its settings, logs, and stops, and how to read schema.yaml.",
+	"description": "What colada's packages share: how a service gets its settings, logs, is traced and measured, and stops, and how to read schema.yaml.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"
@@ -24,8 +24,10 @@
 		"@opentelemetry/api": "^1.10.0",
 		"@opentelemetry/context-async-hooks": "^3.2.0",
 		"@opentelemetry/core": "^3.2.0",
+		"@opentelemetry/exporter-prometheus": "^0.303.0",
 		"@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
 		"@opentelemetry/resources": "^3.2.0",
+		"@opentelemetry/sdk-metrics": "^3.2.0",
 		"@opentelemetry/sdk-trace": "^3.2.0",
 		"pino": "^10.4.0",
 		"yaml": "^2.9.1",

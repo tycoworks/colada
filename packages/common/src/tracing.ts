@@ -6,20 +6,17 @@ import {
 	W3CTraceContextPropagator,
 } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import {
-	detectResources,
-	serviceNameEnvDetector,
-} from "@opentelemetry/resources";
+import type { Resource } from "@opentelemetry/resources";
 import { BatchSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import { env } from "./env.ts";
 import { log } from "./log.ts";
 
-// Gives each piece of work a trace, whose id is in its log entries. OpenTelemetry's own settings name the service, and
-// say where its traces go. They go nowhere without an address.
-export function startTracing(): void {
+// Gives each piece of work a trace, whose id is in its log entries. OpenTelemetry's own setting says where the traces go,
+// and they go nowhere without it.
+export function startTracing(resource: Resource): void {
 	const address = env("OTEL_EXPORTER_OTLP_ENDPOINT", "");
 	const provider = new TracerProvider({
-		resource: detectResources({ detectors: [serviceNameEnvDetector] }),
+		resource,
 		// The exporter reads the address itself
 		spanProcessors:
 			address === ""

@@ -18,6 +18,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const path = join(directory, "schema.yaml");
 	writeFileSync(path, schema);
 	const port = await getPort();
+	const metricsPort = await getPort();
 	const origin = `http://localhost:${String(port)}`;
 	const url = `${origin}/graphql`;
 	// These two ask as Kubernetes does
@@ -25,6 +26,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const isAlive = async () => (await fetch(`${origin}/healthcheck`)).ok;
 	const settings = {
 		GATEWAY_PORT: String(port),
+		METRICS_PORT: String(metricsPort),
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,
 	};
@@ -34,6 +36,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 		url,
 		isReady,
 		isAlive,
+		metrics: () => readMetrics(metricsPort),
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string, variables: Variables = {}) =>
 			client.iterate({ query, variables }),
@@ -68,6 +71,12 @@ export async function startService(
 			return service.exitCode;
 		},
 	};
+}
+
+// The metrics a service serves, as Prometheus reads them
+export async function readMetrics(port: number): Promise<string> {
+	const response = await fetch(`http://localhost:${String(port)}/metrics`);
+	return response.text();
 }
 
 type Variables = Record<string, unknown>;

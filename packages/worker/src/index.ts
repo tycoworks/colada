@@ -1,10 +1,8 @@
 // The worker, which serves an app's mutations on Restate. App code never imports it.
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { format } from "node:util";
 import * as restate from "@restatedev/restate-sdk";
 import type { Mutation } from "@tycoworks/colada";
-import { envInteger, log } from "@tycoworks/colada-common";
+import { envInteger, log, serveHttp } from "@tycoworks/colada-common";
 
 // Serves the app's mutations as one Restate service, named after the app, so a client calls each at
 // /<app>/<mutation>. Restate calls the worker on PORT, and Kubernetes asks whether it's alive on HEALTH_PORT.
@@ -30,11 +28,9 @@ export async function start(
 // Answers every request, for as long as the worker isn't stuck. It has a port of its own because Kubernetes asks over
 // HTTP/1, and Restate's SDK only answers HTTP/2.
 async function serveHealth(port: number): Promise<void> {
-	const server = createServer((_request, response) => {
+	await serveHttp(port, (_request, response) => {
 		response.end();
 	});
-	server.listen(port);
-	await once(server, "listening");
 }
 
 // Sends what Restate's SDK logs to the worker's own log

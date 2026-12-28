@@ -12,6 +12,7 @@ import { InvalidArgumentsError } from "../database/arguments.ts";
 import type { Connector } from "../database/connector.ts";
 import { query, subscribe } from "../nesting/operations.ts";
 import type { ArgumentValues } from "./arguments.ts";
+import { createMetrics, type Metrics } from "./metrics.ts";
 import { customScalars } from "./scalars.ts";
 import { ROOT_TYPES } from "./schema.ts";
 import { queriedSelection, subscribedSelection } from "./selection.ts";
@@ -27,13 +28,14 @@ export function buildResolvers(
 	sources: Source[],
 	connector: Connector,
 ): IResolvers {
+	const metrics = createMetrics();
 	return {
 		...scalarResolvers(sources),
 		...rootResolvers(Operation.Query, sources, (source) =>
-			queryResolver(source, connector),
+			queryResolver(source, connector, metrics),
 		),
 		...rootResolvers(Operation.Subscription, sources, (source) =>
-			subscriptionResolver(source, connector),
+			subscriptionResolver(source, connector, metrics),
 		),
 	};
 }
@@ -61,8 +63,12 @@ function rootResolvers(
 }
 
 // Gives a source's rows, as they are now
-function queryResolver(source: Source, connector: Connector): QueryResolver {
-	return async (_parent, args, _context, info) => {
+function queryResolver(
+	source: Source,
+	connector: Connector,
+	metrics: Metrics,
+): QueryResolver {
+	return metrics.query(source.name, async (_parent, args, _context, info) => {
 		try {
 			const selection = queriedSelection(source, args, info);
 			const signal = info.getAbortSignal();
@@ -70,24 +76,28 @@ function queryResolver(source: Source, connector: Connector): QueryResolver {
 		} catch (error) {
 			throw toGraphQLError(error);
 		}
-	};
+	});
 }
 
 // Gives a source's rows, then every change to them
 function subscriptionResolver(
 	source: Source,
 	connector: Connector,
+	metrics: Metrics,
 ): SubscriptionResolver {
 	return {
-		async *subscribe(_parent, args, _context, info) {
-			try {
-				const selection = subscribedSelection(source, args, info);
-				const signal = info.getAbortSignal();
-				yield* subscribe(source, selection, connector, signal);
-			} catch (error) {
-				throw toGraphQLError(error);
-			}
-		},
+		subscribe: metrics.subscription(
+			source.name,
+			async function* (_parent, args, _context, info) {
+				try {
+					const selection = subscribedSelection(source, args, info);
+					const signal = info.getAbortSignal();
+					yield* subscribe(source, selection, connector, signal);
+				} catch (error) {
+					throw toGraphQLError(error);
+				}
+			},
+		),
 		// What subscribe yields is what clients get
 		resolve: (updates) => updates,
 	};

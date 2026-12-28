@@ -6,7 +6,6 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
@@ -34,6 +33,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 - [ ] Mutations through the gateway.
 - [ ] The worker joins the traces that the gateway and the connector are in. Restate already passes a trace on.
+- [ ] Metrics for the worker, by the names the app gives its mutations and queues. How many mutations started, finished, failed, and were retried, and how long they took. How many wait in each queue, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
 - [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
 

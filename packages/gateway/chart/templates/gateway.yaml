@@ -1,4 +1,5 @@
 {{- $port := 4000 }}
+{{- $metricsPort := 9464 }}
 {{- $folder := "/etc/colada" }}
 # Runs the gateway, which serves the app's views. Only the cluster can reach it, so a deploy adds its own way in.
 apiVersion: apps/v1
@@ -20,6 +21,9 @@ spec:
       annotations:
         # The gateway reads the views when it starts, so new ones have to restart it
         checksum/schema: {{ .Values.schema | sha256sum }}
+        # Where Prometheus finds the metrics
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $metricsPort | quote }}
     spec:
       containers:
         - name: gateway
@@ -27,6 +31,8 @@ spec:
           ports:
             - name: http
               containerPort: {{ $port }}
+            - name: metrics
+              containerPort: {{ $metricsPort }}
           # Not ready while the connector isn't
           readinessProbe:
             httpGet: { path: /ready, port: http }
@@ -36,6 +42,8 @@ spec:
           env:
             - name: GATEWAY_PORT
               value: {{ $port | quote }}
+            - name: METRICS_PORT
+              value: {{ $metricsPort | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             - name: OTEL_SERVICE_NAME
