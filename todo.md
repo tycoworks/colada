@@ -2,9 +2,9 @@
 
 The one list of what's left to build. Each phase is a release that people can use, and one is finished before the next begins. Each piece arrives with its tests, logs, and metrics, and CI runs the tests from then on. Before building any of it, check what the libraries we use already do, and add only what's missing.
 
-## Phase 0: Replace tycostream
+## Phase 1: Replace tycostream
 
-GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 2, so until then anyone who can reach the gateway sees everything.
+GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
 ### The first alpha
 
@@ -32,23 +32,29 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] The repo goes public. Polish it and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
 
-## Phase 1: Developer experience
+## Phase 2: Move positions-app over
 
-Everything it takes to build a whole app on colada, from mutations to the docs. The app deploys and runs in the test environment. It isn't ready for production until phase 2.
+Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
-### App code that reads and writes
-
-- [ ] Query and subscribe from app code. A small app streams a view. The filters need types of our own, since Drizzle's refuse some that work.
+- [ ] Query from app code. The filters need types of our own, since Drizzle's refuse some that work.
 - [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
-- [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 - [ ] Mutations through the gateway.
-- [ ] Work started by a view, through Kafka and Restate. positions-app's `limit_breaches` view lists positions over their limit, and each new row starts a handler that records an alert to acknowledge. It tests durable work started once per row, through restarts.
-- [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff.
 - [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
+
+## Phase 3: Onboarding and developer experience
+
+What it takes for someone new to build their own app on colada, from the SDK's shape to the docs. It isn't ready for production until phase 4.
+
+### More that app code can do
+
+- [ ] Subscribe from app code. A small app streams a view.
+- [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
+- [ ] Work started by a view, through Kafka and Restate. positions-app's `limit_breaches` view lists positions over their limit, and each new row starts a handler that records an alert to acknowledge. It tests durable work started once per row, through restarts.
+- [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff.
 
 ### The SDK's shape, and its docs
 
@@ -72,7 +78,7 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
 - [ ] Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
 - [ ] The full docs, with an example for each thing the SDK does. They come last, once the API has settled. CI runs the examples.
 
-## Phase 2: Hardening
+## Phase 4: Hardening
 
 What it takes to run colada in production, and what happens when something goes wrong. It starts once the SDK has its shape and the whole thing runs.
 
@@ -110,6 +116,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
+- [ ] Decide whether colada needs a Kubernetes operator of its own. Kubernetes, Helm, and Restate's operator do everything so far. It would take a job that has to carry on after an install, such as cleaning up views that a stopped connector left behind, or an upgrade whose steps Helm can't put in order.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
 ### Access
