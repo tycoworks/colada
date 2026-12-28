@@ -11,6 +11,8 @@ const APP = "../../examples/hello/app.ts";
 const APP_WITH_TRADES = "test/trades.ts";
 const HELLO = "build/hello";
 const TEXT = "build/text";
+const NO_DATABASE = "build/no-database";
+const NO_MUTATIONS = "build/no-mutations";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
@@ -169,6 +171,37 @@ function connector(settings: typeof SETTINGS) {
 	return deployment("hello-connector", { containers: [container] });
 }
 
+// The worker's, which Restate's operator makes into a Deployment
+const WORKER_DEPLOYMENT = {
+	kind: "RestateDeployment",
+	metadata: { name: "hello" },
+	spec: {
+		restate: { register: { cluster: "restate" } },
+		template: {
+			spec: {
+				containers: [
+					{
+						image: "worker:1",
+						ports: [
+							{ name: "restate", containerPort: 9080 },
+							{ name: "health", containerPort: 8081 },
+						],
+						readinessProbe: { tcpSocket: { port: "restate" } },
+						livenessProbe: { httpGet: { path: "/", port: "health" } },
+						env: toEnv({
+							PORT: "9080",
+							HEALTH_PORT: "8081",
+							CONNECTOR_URL: "http://hello-connector:50051",
+							LOG_LEVEL: "info",
+							RESTATE_LOGGING: "info",
+						}),
+					},
+				],
+			},
+		},
+	},
+};
+
 await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
@@ -194,9 +227,21 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 		},
 		connector(SETTINGS),
 		GATEWAY_DEPLOYMENT,
-		{ kind: "RestateDeployment", metadata: { name: "hello" } },
+		WORKER_DEPLOYMENT,
 	]);
 	assert.equal(installed.length, 6);
+});
+
+await test("the chart runs only what an app needs", () => {
+	const noDatabase = "database: undefined, queries: {}, subscriptions: {}";
+	build(changedApp(NO_DATABASE, noDatabase), NO_DATABASE);
+	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
+	assert.equal(manifests(NO_DATABASE).length, 1);
+
+	const noMutations = "port: undefined, mutations: undefined";
+	build(changedApp(NO_MUTATIONS, noMutations), NO_MUTATIONS);
+	// All but the worker's one
+	assert.equal(manifests(NO_MUTATIONS).length, 5);
 });
 
 await test("a deploy can change the app's settings", () => {

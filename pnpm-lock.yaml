@@ -422,15 +422,9 @@ importers:
         specifier: workspace:*
         version: link:../common
     devDependencies:
-      '@restatedev/restate-server':
-        specifier: 1.8.2
-        version: 1.8.2
       drizzle-orm:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
 
 packages:
 
@@ -1768,30 +1762,6 @@ packages:
   '@restatedev/restate-sdk@1.19.1':
     resolution: {integrity: sha512-8DGmJ2MjtrcGXUpkVM725ra0bbpMSkoXwVbnvIHXzhZO/OyQDkcCxijgM2nZQGMPdpJvHG7jhxB+Jk/YXJx9tQ==}
 
-  '@restatedev/restate-server-darwin-arm64@1.8.2':
-    resolution: {integrity: sha512-kQKl8TzO8DfhLdtTaF8OAqHoepANivoeIx/dbkdFuXBX4hsj6l1Y/WIV87jqY44c4yazDz5DDujNfXtjJ5T52A==}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@restatedev/restate-server-darwin-x64@1.8.2':
-    resolution: {integrity: sha512-KNxtXHJBLAGxDUOpEWcx0ZP/++8eFDpwe6+xcV9jzy6C1zgJt9lxL50LYxYjZMBRGARxsU9MPz2GKdkewgOH6g==}
-    cpu: [x64]
-    os: [darwin]
-
-  '@restatedev/restate-server-linux-arm64@1.8.2':
-    resolution: {integrity: sha512-H3Ut9GGU0xayOkm+YmOq7G2xhTgSadkzV3WDT+220hBed1u/C+wE7r8eEZ0+wZCspXAIEVnRpWo2Ol6aF/iU1Q==}
-    cpu: [arm64]
-    os: [linux]
-
-  '@restatedev/restate-server-linux-x64@1.8.2':
-    resolution: {integrity: sha512-QuJbFTzUNbLMGHux1jvow+p9lLM8HYf8rRXGbRsKoo/3/psXey/DCpiItNCIsdVkM6krm2z5oxtYlVr3uOx7Fg==}
-    cpu: [x64]
-    os: [linux]
-
-  '@restatedev/restate-server@1.8.2':
-    resolution: {integrity: sha512-tJRsPkAboBDQajP1VlNCjyxDpLmzf+9n3S6nCJp1dLo0hqw7XEOXAhTX48LylixxW52GzcXt2S0Kg0fPL+c7Eg==}
-    hasBin: true
-
   '@rolldown/binding-android-arm-eabi@1.6.0':
     resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1895,9 +1865,6 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
-
-  '@scarf/scarf@1.4.0':
-    resolution: {integrity: sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ==}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -5000,27 +4967,6 @@ snapshots:
     dependencies:
       '@restatedev/restate-sdk-core': 1.19.1
 
-  '@restatedev/restate-server-darwin-arm64@1.8.2':
-    optional: true
-
-  '@restatedev/restate-server-darwin-x64@1.8.2':
-    optional: true
-
-  '@restatedev/restate-server-linux-arm64@1.8.2':
-    optional: true
-
-  '@restatedev/restate-server-linux-x64@1.8.2':
-    optional: true
-
-  '@restatedev/restate-server@1.8.2':
-    dependencies:
-      '@scarf/scarf': 1.4.0
-    optionalDependencies:
-      '@restatedev/restate-server-darwin-arm64': 1.8.2
-      '@restatedev/restate-server-darwin-x64': 1.8.2
-      '@restatedev/restate-server-linux-arm64': 1.8.2
-      '@restatedev/restate-server-linux-x64': 1.8.2
-
   '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
@@ -5072,8 +5018,6 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
-
-  '@scarf/scarf@1.4.0': {}
 
   '@standard-schema/spec@1.1.0': {}
 
