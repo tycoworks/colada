@@ -17,7 +17,7 @@ import {
 	toJoins,
 	type AliasedColumn,
 } from "./joins.ts";
-import type { Related, Selection } from "./selection.ts";
+import { withKeys, type Related, type Selection } from "./selection.ts";
 
 // A field that gives a list. { positions { trades { id } } } has two, which are positions and trades. The one for
 // trades covers every position's.
@@ -48,8 +48,9 @@ const ROW_NUMBER = "__row_number";
 const STACKED = "__stacked";
 
 export function toLists(source: Source, selection: Selection): Lists {
-	const own = { table: ROWS, view: source.view, selection };
-	return [own, ...listsIn(own, ROWS, selection.related)];
+	const { view } = source;
+	const own = { table: ROWS, view, selection: withKeys(view, selection) };
+	return [own, ...listsIn(own, ROWS, own.selection.related)];
 }
 
 // The holder is the list's own table, or one that's joined to it

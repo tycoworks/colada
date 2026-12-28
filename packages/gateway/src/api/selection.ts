@@ -93,14 +93,9 @@ function refuseLists(related: Related[]): void {
 	}
 }
 
-// The key is always the first, whether or not it's selected, since it tells rows apart
-function selectedColumns(view: View, fields: FieldNode[]): Column[] {
+function selectedColumns({ columns }: View, fields: FieldNode[]): Column[] {
 	const names = new Set(fields.map((field) => field.name.value));
-	names.delete(view.key.name);
-	const others = [...view.columns.values()].filter(({ name }) =>
-		names.has(name),
-	);
-	return [view.key, ...others];
+	return [...columns.values()].filter(({ name }) => names.has(name));
 }
 
 // Which of the relationships the fields select. The fields are all of the type.
