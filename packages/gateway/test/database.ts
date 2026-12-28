@@ -9,7 +9,7 @@ export async function startOnTables(tables: string[], schema: string) {
 	const database = await createDatabase(tables);
 	const port = String(await getPort());
 	const gateway = await startGateway(schema, `http://localhost:${port}`);
-	const connector = await startService("../connector/src/main.ts", {
+	const settings = {
 		CONNECTOR_PORT: port,
 		DATABASE_HOST: login.host,
 		DATABASE_PORT: String(login.port),
@@ -19,7 +19,12 @@ export async function startOnTables(tables: string[], schema: string) {
 		DATABASE_MAX_QUERIES: "4",
 		DATABASE_MAX_SUBSCRIPTIONS: "4",
 		DATABASE_CONNECTION_TIMEOUT_MS: "5000",
-	});
+	};
+	const connector = await startService(
+		"../connector/src/main.ts",
+		settings,
+		gateway.isReady,
+	);
 	return {
 		...gateway,
 		change: database.run,

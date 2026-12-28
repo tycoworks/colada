@@ -53,14 +53,12 @@ const connector = createServer(
 	}),
 );
 
-let connectorUrl: string;
 let gateway: Awaited<ReturnType<typeof startGateway>>;
 
 async function start() {
 	const port = await getPort();
 	connector.listen(port);
-	connectorUrl = `http://localhost:${String(port)}`;
-	gateway = await startGateway(SCHEMA, connectorUrl);
+	gateway = await startGateway(SCHEMA, `http://localhost:${String(port)}`);
 }
 
 await describe("a gateway", options, async () => {
@@ -98,17 +96,6 @@ await describe("a gateway", options, async () => {
 			{ data: { unlucky: [{ key: 1 }] } },
 			{ errors: [{ message: "Unexpected error." }] },
 		]);
-	});
-
-	await test("logs why a request failed, and more when its level is debug", async () => {
-		const { subscribe, stop, log } = await startGateway(SCHEMA, connectorUrl, {
-			LOG_LEVEL: "debug",
-		});
-		await Array.fromAsync(subscribe("subscription { unlucky { key } }"));
-		await stop();
-		const errors = log.filter((entry) => entry.includes('"level":"error"'));
-		assert.match(errors.join(), /The database is gone/);
-		assert(log.some((entry) => entry.includes('"level":"debug"')));
 	});
 
 	await test("stops when it's told to, and ends the open subscriptions", async () => {

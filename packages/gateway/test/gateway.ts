@@ -1,41 +1,42 @@
 // Runs the gateway as its container does, and sends it GraphQL
 import getPort from "get-port";
 import { createClient } from "graphql-sse";
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+import { setTimeout } from "node:timers/promises";
+
+// How long to wait before asking again whether a service is up
+const POLL_MS = 50;
 
 // Starts a gateway on a schema.yaml and a connector
-export async function startGateway(
-	schema: string,
-	connectorUrl: string,
-	settings: Record<string, string> = {},
-) {
+export async function startGateway(schema: string, connectorUrl: string) {
 	const directory = mkdtempSync(join(tmpdir(), "gateway-"));
 	const path = join(directory, "schema.yaml");
 	writeFileSync(path, schema);
 	const port = await getPort();
-	const gateway = await startService("src/main.ts", {
+	const origin = `http://localhost:${String(port)}`;
+	const url = `${origin}/graphql`;
+	// These two ask as Kubernetes does
+	const isReady = async () => (await fetch(`${origin}/ready`)).ok;
+	const isAlive = async () => (await fetch(`${origin}/healthcheck`)).ok;
+	const settings = {
 		GATEWAY_PORT: String(port),
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,
-		...settings,
-	});
-	const origin = `http://localhost:${String(port)}`;
-	const url = `${origin}/graphql`;
+	};
+	const gateway = await startService("src/main.ts", settings, isAlive);
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		url,
-		// These two ask as Kubernetes does
-		isReady: async () => (await fetch(`${origin}/ready`)).ok,
-		isAlive: async () => (await fetch(`${origin}/healthcheck`)).ok,
+		isReady,
+		isAlive,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string, variables: Variables = {}) =>
 			client.iterate({ query, variables }),
-		log: gateway.log,
 		stop: async () => {
 			rmSync(directory, { recursive: true });
 			return gateway.stop();
@@ -43,23 +44,23 @@ export async function startGateway(
 	};
 }
 
-// Starts a service with only these settings, and waits until it's listening
+// Starts a service with only these settings, and waits until it's up
 export async function startService(
 	main: string,
 	settings: Record<string, string>,
+	isUp: () => Promise<boolean>,
 ) {
 	const { PATH } = process.env;
 	const service = spawn("node", [main], {
 		env: { PATH, ...settings },
-		stdio: ["ignore", "pipe", "inherit"],
+		stdio: ["ignore", "ignore", "inherit"],
 	});
-	const log: string[] = [];
-	const output = createInterface(service.stdout);
-	output.on("line", (line) => log.push(line));
-	await once(output, "line");
+	// Nothing answers until it's listening
+	while (!(await isUp().catch(() => false))) {
+		assert.equal(service.exitCode, null, `${main} stopped as it started`);
+		await setTimeout(POLL_MS);
+	}
 	return {
-		// Each entry so far
-		log,
 		// Stops it as Kubernetes does, and returns its exit code
 		stop: async () => {
 			service.kill("SIGTERM");

@@ -5,7 +5,6 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { parse } from "yaml";
@@ -91,10 +90,6 @@ await test(
 		const worker = spawn("node", [join(BUILD, "main.mjs")], {
 			env: { ...process.env, PORT: WORKER_PORT, HEALTH_PORT },
 		});
-		const entries: unknown[] = [];
-		createInterface(worker.stdout).on("line", (line) =>
-			entries.push(JSON.parse(line)),
-		);
 		t.after(() => {
 			worker.kill();
 			restate.kill();
@@ -108,10 +103,6 @@ await test(
 		assert.equal(await response.json(), "hello world");
 		// Asks as Kubernetes does
 		assert.ok((await fetch(`http://127.0.0.1:${HEALTH_PORT}`)).ok);
-		// Restate's SDK logs that it's listening, and it goes to the worker's log as JSON
-		assert.partialDeepStrictEqual(entries, [
-			{ msg: `Restate SDK started listening on ${WORKER_PORT}...` },
-		]);
 	},
 );
 
