@@ -227,6 +227,9 @@ importers:
       '@tycoworks/colada':
         specifier: workspace:*
         version: link:../../packages/colada
+      '@tycoworks/colada-worker':
+        specifier: workspace:*
+        version: link:../../packages/worker
       drizzle-orm:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
@@ -422,6 +425,9 @@ importers:
       '@restatedev/restate-server':
         specifier: 1.8.2
         version: 1.8.2
+      drizzle-orm:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

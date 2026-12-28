@@ -8,6 +8,8 @@ export default {
 		"examples/*": {
 			// colada build reads the app's file
 			entry: ["app.ts"],
+			// Only the file that colada build writes imports it
+			ignoreDependencies: ["@tycoworks/colada-worker"],
 		},
 	},
 } satisfies KnipConfig;

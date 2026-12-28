@@ -17,6 +17,8 @@ const ADMIN = "127.0.0.1:19070";
 const NODE_PORT = "15122";
 const WORKER_PORT = "19080";
 const HEALTH_PORT = "18081";
+// The worker only calls it for a mutation that reads the database, and this app has none
+const CONNECTOR_URL = "http://127.0.0.1:50051";
 // How many times the test tries to register the worker while Restate and the worker start, and how far
 // apart
 const ATTEMPTS = 80;
@@ -55,6 +57,7 @@ await test("the chart gives the worker its ports, and checks that it's ready and
 		env: [
 			{ name: "PORT", value: "9080" },
 			{ name: "HEALTH_PORT", value: "8081" },
+			{ name: "CONNECTOR_URL", value: "http://hello-connector:50051" },
 		],
 	};
 	assert.partialDeepStrictEqual(manifest, {
@@ -88,7 +91,12 @@ await test(
 			},
 		);
 		const worker = spawn("node", [join(BUILD, "main.mjs")], {
-			env: { ...process.env, PORT: WORKER_PORT, HEALTH_PORT },
+			env: {
+				...process.env,
+				PORT: WORKER_PORT,
+				HEALTH_PORT,
+				CONNECTOR_URL,
+			},
 		});
 		t.after(() => {
 			worker.kill();

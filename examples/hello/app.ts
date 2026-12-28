@@ -1,5 +1,6 @@
 // Serves the greetings in the database
 import { app } from "@tycoworks/colada";
+import { readGreetings } from "./mutations.ts";
 import { greetings } from "./views.ts";
 
 export default app({
@@ -15,4 +16,6 @@ export default app({
 	},
 	queries: { greetings },
 	subscriptions: { greetings },
+	port: 9080,
+	mutations: { readGreetings },
 });

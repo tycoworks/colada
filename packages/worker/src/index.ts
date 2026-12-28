@@ -2,7 +2,14 @@
 import { format } from "node:util";
 import * as restate from "@restatedev/restate-sdk";
 import type { Mutation } from "@tycoworks/colada";
-import { envInteger, log, serveHttp } from "@tycoworks/colada-common";
+import {
+	connectTo,
+	env,
+	envInteger,
+	log,
+	serveHttp,
+} from "@tycoworks/colada-common";
+import { createDb } from "./db.ts";
 
 // Serves the app's mutations as one Restate service, named after the app, so a client calls each at
 // /<app>/<mutation>. Restate calls the worker on PORT, and Kubernetes asks whether it's alive on HEALTH_PORT.
@@ -12,10 +19,12 @@ export async function start(
 ): Promise<void> {
 	const port = envInteger("PORT");
 	await serveHealth(envInteger("HEALTH_PORT"));
+	const db = createDb(connectTo(env("CONNECTOR_URL")));
 	const handlers = Object.fromEntries(
 		Object.entries(mutations).map(([key, mutation]) => [
 			key,
-			() => Promise.resolve(mutation.handler()),
+			(ctx: restate.Context) =>
+				Promise.resolve(mutation.handler({ db, log: ctx.console })),
 		]),
 	);
 	await restate.serve({

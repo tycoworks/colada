@@ -40,6 +40,9 @@ spec:
               value: {{ .Values.port | quote }}
             - name: HEALTH_PORT
               value: {{ $healthPort | quote }}
+            # The Service in the connector's chart
+            - name: CONNECTOR_URL
+              value: http://{{ .Release.Name }}-connector:50051
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             # Restate's library reads its own setting for some of its entries

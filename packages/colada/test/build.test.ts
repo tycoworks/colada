@@ -54,9 +54,19 @@ export default { ...app, ${changes} };
 	return file;
 }
 
+// What each install says about the worker, which isn't in the app
+const WORKER_SETTINGS = [
+	"--set=worker.image=worker:1",
+	"--set=worker.restate.cluster=restate",
+];
+
 // What Helm would install
 function manifests(dir: string, ...options: string[]): unknown[] {
-	const values = [`--values=${join(dir, "values.yaml")}`, ...options];
+	const values = [
+		`--values=${join(dir, "values.yaml")}`,
+		...WORKER_SETTINGS,
+		...options,
+	];
 	execFileSync("helm", ["lint", CHART, ...values]);
 	const yaml = execFileSync("helm", ["template", "hello", CHART, ...values]);
 	return parseAllDocuments(yaml.toString()).map((document) => {
@@ -163,7 +173,7 @@ await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
 
-await test("the chart runs a connector on the app's database, and a gateway that serves its views", () => {
+await test("the chart runs a connector on the app's database, a gateway that serves its views, and a worker", () => {
 	build(APP, HELLO);
 	const installed = manifests(HELLO);
 	assert.partialDeepStrictEqual(installed, [
@@ -184,9 +194,9 @@ await test("the chart runs a connector on the app's database, and a gateway that
 		},
 		connector(SETTINGS),
 		GATEWAY_DEPLOYMENT,
+		{ kind: "RestateDeployment", metadata: { name: "hello" } },
 	]);
-	// No worker, since the app has no mutations
-	assert.equal(installed.length, 5);
+	assert.equal(installed.length, 6);
 });
 
 await test("a deploy can change the app's settings", () => {

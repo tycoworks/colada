@@ -1,5 +1,7 @@
-// An app with only a mutation, and the port its worker listens on. colada's App has neither yet.
-export default {
+// An app with only a mutation
+import { app, mutation } from "@tycoworks/colada";
+
+export default app({
 	port: 9080,
-	mutations: { hello: { handler: () => "hello world" } },
-};
+	mutations: { hello: mutation({ handler: () => "hello world" }) },
+});
