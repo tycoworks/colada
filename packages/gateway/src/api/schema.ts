@@ -1,10 +1,6 @@
 // Writes the app's GraphQL schema, in GraphQL's own language
 import { Operation, type Column, type View } from "@tycoworks/colada-common";
-import {
-	GraphQLBoolean,
-	isInputObjectType,
-	type GraphQLNamedType,
-} from "graphql";
+import { GraphQLBoolean } from "graphql";
 import { columnsOf, servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import {
@@ -138,14 +134,6 @@ function filterTypes(sources: Source[]): string {
 
 function filterTypeName(source: string): string {
 	return `${source}${FILTER}`;
-}
-
-// Whether it's a filter, or a part of one
-export function isFilterType(type?: GraphQLNamedType): boolean {
-	return (
-		isInputObjectType(type) &&
-		(type.name.endsWith(FILTER) || type.name.endsWith(COMPARISON))
-	);
 }
 
 // Each one takes a single column, since GraphQL wouldn't keep the order of several

@@ -2,14 +2,12 @@
 // more rows would match than the client meant.
 import type { GatewayPlugin } from "@graphql-hive/gateway-runtime";
 import {
-	getNamedType,
 	GraphQLError,
 	Kind,
 	type ASTVisitor,
 	type ValidationContext,
 	type VariableDefinitionNode,
 } from "graphql";
-import { isFilterType } from "./schema.ts";
 
 export const checkVariables: GatewayPlugin = {
 	onValidate: ({ addValidationRule }) => {
@@ -26,9 +24,11 @@ function refuseOptionalVariables(context: ValidationContext): ASTVisitor {
 					.map(({ variable }) => variable.name.value),
 			);
 			const usages = context.getRecursiveVariableUsages(operation);
-			for (const { node, parentType } of usages) {
+			for (const { node, type, parentType } of usages) {
 				const name = node.name.value;
-				if (optional.has(name) && isFilterType(getNamedType(parentType))) {
+				// GraphQL knows no type for a variable inside JSON
+				const isWholeArgument = type && !parentType;
+				if (optional.has(name) && !isWholeArgument) {
 					const problem = `The filter's variable '$${name}' needs a type that ends in '!', or a default`;
 					context.reportError(new GraphQLError(problem, { nodes: node }));
 				}

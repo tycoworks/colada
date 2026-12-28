@@ -4,16 +4,17 @@ import { after, before, describe, test } from "node:test";
 import { z } from "zod";
 import { options, startOnTables } from "./database.ts";
 
-// The statuses aren't in the order of the alphabet
+// The statuses aren't in the order of the alphabet, and the database pads each side with spaces
 const TABLES = [
-	"create table trades (id int, symbol text, quantity int, status text)",
+	"create table trades (id int, symbol text, quantity int, status text, side char(6))",
 	`insert into trades values
-		(1, 'AAPL', 100, 'Submitted'), (2, 'amzn', 5, 'Booked'), (3, 'MSFT', 50, 'Cancelled'),
-		(4, null, null, null)`,
+		(1, 'AAPL', 100, 'Submitted', 'Buy'), (2, 'amzn', 5, 'Booked', 'Sell'),
+		(3, 'MSFT', 50, 'Cancelled', 'Buy'), (4, null, null, null, null)`,
 	"create table exact (id int, int8 int8, numeric numeric, jsonb jsonb)",
 	`insert into exact values
 		(1, 9007199254740992, 0.1234567890123456789, '"buy"'),
-		(2, 9007199254740993, 0.1234567890123456788, '["buy", null]')`,
+		(2, 9007199254740993, 0.1234567890123456788, '["buy", null]'),
+		(3, null, null, '{"side": "buy"}')`,
 ];
 
 const SCHEMA = `
@@ -28,6 +29,7 @@ sources:
       symbol: text
       quantity: int4
       status: trade_status
+      side: bpchar
   exact:
     primary_key: id
     columns:
@@ -70,6 +72,15 @@ const MATCHES = [
 	['{ symbol: { _nregex: "^A.*L$" } }', [2, 3]],
 	['{ symbol: { _iregex: "^a" } }', [1, 2]],
 	['{ symbol: { _niregex: "^a" } }', [3]],
+
+	['{ side: { _like: "Buy" } }', [1, 3]],
+	['{ side: { _nlike: "Buy" } }', [2]],
+	['{ side: { _ilike: "buy" } }', [1, 3]],
+	['{ side: { _nilike: "buy" } }', [2]],
+	['{ side: { _regex: "y$" } }', [1, 3]],
+	['{ side: { _nregex: "y$" } }', [2]],
+	['{ side: { _iregex: "Y$" } }', [1, 3]],
+	['{ side: { _niregex: "Y$" } }', [2]],
 
 	["{ status: { _eq: Booked } }", [2]],
 	["{ status: { _in: [Booked, Cancelled] } }", [2, 3]],
@@ -173,12 +184,15 @@ await describe("a filter", options, async () => {
 	await test("is refused when a part of it could be left out, which would match more rows", async () => {
 		const message =
 			"The filter's variable '$given' needs a type that ends in '!', or a default";
-		for (const [type, filter] of [
-			["String", "{ symbol: { _eq: $given } }"],
-			["Int", "{ quantity: { _gt: 5, _lt: $given } }"],
-			["trades_bool_exp", "{ _or: [{ _not: $given }] }"],
+		for (const [type, source, filter] of [
+			["String", "trades", "{ symbol: { _eq: $given } }"],
+			["Int", "trades", "{ quantity: { _gt: 5, _lt: $given } }"],
+			["trades_bool_exp", "trades", "{ _or: [{ _not: $given }] }"],
+			["String", "exact", "{ jsonb: { _neq: { side: $given } } }"],
+			["String", "exact", "{ jsonb: { _neq: { trade: { side: $given } } } }"],
+			["String", "exact", "{ jsonb: { _neq: [$given] } }"],
 		]) {
-			const query = `query ($given: ${type}) { trades(where: ${filter}) { id } }`;
+			const query = `query ($given: ${type}) { ${source}(where: ${filter}) { id } }`;
 			assert.partialDeepStrictEqual(await gateway.query(query), {
 				errors: [{ message }],
 			});
@@ -195,18 +209,20 @@ await describe("a filter", options, async () => {
 
 	await test("can be left out whole, or have a variable that always has a value", async () => {
 		const answer = await gateway.query(
-			`query ($filter: trades_bool_exp, $symbol: String = "AAPL", $id: Int!) {
+			`query ($filter: trades_bool_exp, $symbol: String = "AAPL", $id: Int!, $side: String!) {
 				all: trades(where: $filter, order_by: [{ id: asc }]) { id }
 				default: trades(where: { symbol: { _eq: $symbol } }) { id }
 				given: trades(where: { id: { _eq: $id } }) { id }
+				json: exact(where: { jsonb: { _eq: { side: $side } } }) { id }
 			}`,
-			{ variables: { id: 2 } },
+			{ variables: { id: 2, side: "buy" } },
 		);
 		assert.deepEqual(answer, {
 			data: {
 				all: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
 				default: [{ id: 1 }],
 				given: [{ id: 2 }],
+				json: [{ id: 3 }],
 			},
 		});
 	});

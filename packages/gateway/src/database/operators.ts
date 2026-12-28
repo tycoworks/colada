@@ -40,26 +40,28 @@ export const COMPARISONS: Record<Operator, Comparison> = {
 		given === true
 			? isNull(qualified(view.name, column.name))
 			: isNotNull(qualified(view.name, column.name)),
-	[Operator.Like]: comparing(like),
-	[Operator.Nlike]: comparing(notLike),
-	[Operator.Ilike]: comparing(ilike),
-	[Operator.Nilike]: comparing(notIlike),
-	[Operator.Regex]: comparing((column, pattern) => sql`${column} ~ ${pattern}`),
-	[Operator.Nregex]: comparing(
-		(column, pattern) => sql`${column} !~ ${pattern}`,
-	),
-	[Operator.Iregex]: comparing(
-		(column, pattern) => sql`${column} ~* ${pattern}`,
-	),
-	[Operator.Niregex]: comparing(
-		(column, pattern) => sql`${column} !~* ${pattern}`,
-	),
+	[Operator.Like]: matching(like),
+	[Operator.Nlike]: matching(notLike),
+	[Operator.Ilike]: matching(ilike),
+	[Operator.Nilike]: matching(notIlike),
+	[Operator.Regex]: matching((text, pattern) => sql`${text} ~ ${pattern}`),
+	[Operator.Nregex]: matching((text, pattern) => sql`${text} !~ ${pattern}`),
+	[Operator.Iregex]: matching((text, pattern) => sql`${text} ~* ${pattern}`),
+	[Operator.Niregex]: matching((text, pattern) => sql`${text} !~* ${pattern}`),
 };
 
 // Compares a column with one value
 function comparing(compare: (column: SQL, value: SQL) => SQL): Comparison {
 	return (view, column, given) =>
 		compare(qualified(view.name, column.name), sql`${valueOf(column, given)}`);
+}
+
+// Compares a column's text with a pattern. The cast drops the spaces that the database pads a bpchar with, which
+// clients don't see.
+function matching(compare: (text: SQL, pattern: SQL) => SQL): Comparison {
+	return comparing((column, pattern) =>
+		compare(sql`cast(${column} as text)`, pattern),
+	);
 }
 
 // Compares where a column and one value come in order
