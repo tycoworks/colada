@@ -11,9 +11,7 @@ const program = new Command("colada");
 
 program
 	.command("build")
-	.description(
-		"Bundle an app into one file, with a Dockerfile and a Helm chart to run it on Kubernetes",
-	)
+	.description("Write the files that run an app on Kubernetes")
 	.argument("<app>", "the file that exports the app")
 	.argument("<dir>", "the folder to write them to, whose chart is replaced")
 	.requiredOption("--name <name>", "the app's name, which names its chart")

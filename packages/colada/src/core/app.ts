@@ -6,7 +6,7 @@ import type { Database } from "./database.ts";
 export type View = AnyPgView<{ existing: true }>;
 
 export interface App {
-	// The database that holds the views. Without one, the chart has no connector.
+	// The database that holds the views. Without one, the chart has no connector or gateway.
 	database?: Database;
 	// The views clients can query, and the ones they can subscribe to, each under the name they read it by
 	queries?: Record<string, View>;

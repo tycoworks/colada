@@ -51,7 +51,7 @@ export function writeSchema(views: Views): string {
 		// The names clients read them by
 		api: names(views),
 	});
-	// Reads it as the gateway does, so what would stop it stops the build
+	// Reads the file as the gateway does, so one that it can't read stops the build
 	readViews(parseSchema(schema, "schema.yaml"));
 	return schema;
 }

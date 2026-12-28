@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"declaration": true,
 		"erasableSyntaxOnly": true,
-		// The standard one, and Array.fromAsync, which it leaves out
+		// Node 26's own list without Temporal, which nothing here uses, and with Array.fromAsync, which it leaves out
 		"lib": ["ES2025", "ESNext.Array", "ESNext.Collection"],
 		"noEmit": true,
 		"resolveJsonModule": true,

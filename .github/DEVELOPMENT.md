@@ -16,10 +16,10 @@ Run [**tsdown**](https://tsdown.dev) locally to build source files from `src/` i
 pnpm build
 ```
 
-Add `--watch` to run the builder in a watch mode that continuously cleans and recreates `dist/` as you save files:
+Name a package and add `--watch` to rebuild it as you save its files:
 
 ```shell
-pnpm build --watch
+pnpm --filter @tycoworks/colada build --watch
 ```
 
 ## Formatting
@@ -38,7 +38,7 @@ pnpm format --write
 This package includes several forms of linting to enforce consistent code quality and styling.
 Each should be shown in VS Code, and can be run manually on the command-line:
 
-- `pnpm lint` ([ESLint](https://eslint.org) with [typescript-eslint](https://typescript-eslint.io)): Lints source files, including JavaScript, Markdown, and TypeScript
+- `pnpm lint` ([ESLint](https://eslint.org) with [typescript-eslint](https://typescript-eslint.io)): Lints JavaScript and TypeScript files
 - `pnpm lint:proto` ([Buf](https://buf.build/docs/lint)): Lints the contract in `packages/protocol/`
 - `pnpm lint:unused` ([knip](https://knip.dev)): Finds exports, files, and dependencies that nothing uses
 

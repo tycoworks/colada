@@ -6,8 +6,13 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 2, so until then anyone who can reach the gateway sees everything.
 
+- [ ] Publish colada while its repo stays private, so that positions-app, which is public, can use it. CI publishes `@tycoworks/colada` and `@tycoworks/colada-common` to npm, and the connector's and the gateway's images to GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public. Neither package has its licence in it today, since both files are at the repo's root.
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
-- [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
+- [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
+  - What positions-app relies on: a subscription with every type of column, `__typename` in a subscription, two lists of one row that change together, a page on another origin calling the gateway, and the names in the schema and which fields can be null.
+  - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
+  - Queries and filters: a null in every type of column, comparisons on more types, patterns only on text, and the page for trying queries.
+  - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, and a missing or wrong setting.
 - [ ] Readiness checks for the gateway and the connector, so a new pod gets no requests until it can answer them. Hive Gateway already answers `/readiness`, so the gateway's chart only has to use it. The tests that start a service then wait for its check, and not for its first log line.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
@@ -17,7 +22,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
 - [ ] A short README that takes someone from nothing to a running app, using the example with only reads. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
-- [ ] The first release. Polish the repo and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then CI publishes the images and packages, and tycostream gets its last release.
+- [ ] The first release, when the repo goes public. Polish the repo and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
 
 ## Phase 1: Developer experience
 
@@ -75,6 +80,9 @@ What it takes to run colada in production, and what happens when something goes 
   - A `float4` or `float8` key is NaN. GraphQL has no number for it, so a subscription with that row fails.
   - A client asks for related rows more than about 12 deep. The names in the SQL grow with each level, and Materialize refuses one over 255 bytes.
   - The same mistake in a filter has a different error code in a query and in a subscription, and a query's names one of our services.
+  - A `json` or `jsonb` column holds a large or a very exact number. The connector rounds it, and so does the gateway, which reads each row again.
+  - The app declares views and no database. The build writes a chart with nothing in it, without a word.
+  - Two rows of a view have the same key. A subscription fails, and a query returns both without a word.
 
 ### Proof
 
@@ -88,16 +96,19 @@ What it takes to run colada in production, and what happens when something goes 
 ### Running it
 
 - [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
-- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today.
+- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either.
 - [ ] Metrics and traces.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
+- [ ] A time limit on a query. One that never finishes holds its connection until its client leaves.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
 ### Access
 
+- [ ] Which websites can read the gateway. Hive Gateway allows any of them by default, so a page open in someone's browser can read whatever that browser can reach.
 - [ ] Logins, and each user seeing only their own rows. positions-app gets two seed books, and users with a role (trader, approver, or viewer) and their books. Trades record their book, who requested them, and who answered. It tests subscriptions that send each user only their books' rows, a guard that reads the caller so nobody approves their own trade, and a record of who did what.
+- [ ] A setting that turns off GraphiQL, the page for trying queries, which the gateway always serves.
 - [ ] Permissions on columns.
 - [ ] Only the gateway and the app's own services can reach the connector, since it runs any SQL its login allows.
 - [ ] Encrypted connections to the database.
