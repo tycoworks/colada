@@ -30,6 +30,9 @@ spec:
           # Not ready while the connector isn't
           readinessProbe:
             httpGet: { path: /ready, port: http }
+          # Restarted when it stops answering, whether or not the connector is ready
+          livenessProbe:
+            httpGet: { path: /healthcheck, port: http }
           env:
             - name: GATEWAY_PORT
               value: {{ $port | quote }}

@@ -25,7 +25,7 @@ api:
 const options = { timeout: 10_000 };
 
 await test(
-	"a gateway is ready only while its connector is",
+	"a gateway is ready only while its connector is, and alive without it",
 	options,
 	async (t) => {
 		let status: ServingStatus = ServingStatus.NOT_SERVING;
@@ -44,6 +44,7 @@ await test(
 		});
 		// Nothing is there yet
 		assert.equal(await gateway.isReady(), false);
+		assert.equal(await gateway.isAlive(), true);
 		connector.listen(port);
 		await once(connector, "listening");
 		assert.equal(await gateway.isReady(), false);

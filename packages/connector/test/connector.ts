@@ -19,14 +19,16 @@ export async function start(database: Database) {
 		baseUrl: `http://localhost:${String(port)}`,
 	});
 	const health = createClient(Health, transport);
+	// Asks as Kubernetes does
+	async function isServing(service: string) {
+		const { status } = await health.check({ service });
+		return status === ServingStatus.SERVING;
+	}
 	return {
 		stop,
 		client: createClient(ConnectorService, transport),
-		// Asks as Kubernetes does
-		isReady: async () => {
-			const { status } = await health.check({});
-			return status === ServingStatus.SERVING;
-		},
+		isReady: () => isServing(""),
+		isAlive: () => isServing("liveness"),
 	};
 }
 

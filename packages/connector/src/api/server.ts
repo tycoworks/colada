@@ -24,6 +24,9 @@ import {
 	type Statement,
 } from "../database/types.ts";
 
+// The name Kubernetes gives when it asks whether the connector is alive, and not whether it's ready
+const LIVENESS = "liveness";
+
 // Serves a database over gRPC on a port, and returns the function that stops it. Stopping ends the open
 // calls, since a subscription never ends by itself.
 export async function serve(
@@ -36,8 +39,11 @@ export async function serve(
 			shutdownSignal: shutdown.signal,
 			routes: (router) => {
 				router.service(Health, {
-					check: async (_request, { signal }) => ({
-						status: await statusOf(database, signal),
+					check: async ({ service }, { signal }) => ({
+						status:
+							service === LIVENESS
+								? ServingStatus.SERVING
+								: await statusOf(database, signal),
 					}),
 				});
 				router.service(ConnectorService, {

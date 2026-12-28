@@ -130,6 +130,7 @@ const GATEWAY_DEPLOYMENT = deployment("hello-gateway", {
 			image: `ghcr.io/tycoworks/colada-gateway:${colada.version}`,
 			ports: [{ name: "http", containerPort: 4000 }],
 			readinessProbe: { httpGet: { path: "/ready", port: "http" } },
+			livenessProbe: { httpGet: { path: "/healthcheck", port: "http" } },
 			env: toEnv(GATEWAY_SETTINGS),
 			volumeMounts: [{ name: "schema", mountPath: "/etc/colada" }],
 		},
@@ -149,6 +150,7 @@ function connector(settings: typeof SETTINGS) {
 		image: `ghcr.io/tycoworks/colada-connector:${colada.version}`,
 		ports: [{ name: "grpc", containerPort: 50051 }],
 		readinessProbe: { grpc: { port: 50051 } },
+		livenessProbe: { grpc: { port: 50051, service: "liveness" } },
 		env: [...toEnv(settings), password],
 	};
 	return deployment("hello-connector", { containers: [container] });

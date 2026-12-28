@@ -26,6 +26,9 @@ spec:
           # Not ready while the database can't be reached
           readinessProbe:
             grpc: { port: {{ $port }} }
+          # Restarted when it stops answering. This doesn't ask the database, since a restart wouldn't bring that back.
+          livenessProbe:
+            grpc: { port: {{ $port }}, service: liveness }
           env:
             - name: CONNECTOR_PORT
               value: {{ $port | quote }}

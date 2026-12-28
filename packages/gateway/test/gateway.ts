@@ -24,8 +24,9 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		url,
-		// Asks as Kubernetes does
+		// These two ask as Kubernetes does
 		isReady: async () => (await fetch(`${origin}/ready`)).ok,
+		isAlive: async () => (await fetch(`${origin}/healthcheck`)).ok,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string, variables: Variables = {}) =>
 			client.iterate({ query, variables }),

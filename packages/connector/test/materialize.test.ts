@@ -263,7 +263,7 @@ await describe("a connector to Materialize", options, async () => {
 	});
 });
 
-await test("a database that can't be reached is unavailable, and its connector isn't ready", async () => {
+await test("a database that can't be reached is unavailable, and its connector is alive but not ready", async () => {
 	const down = await start(
 		materialize({
 			...login,
@@ -286,6 +286,7 @@ await test("a database that can't be reached is unavailable, and its connector i
 		);
 		assert.equal(await down.isReady(), false);
 	}
+	assert.equal(await down.isAlive(), true);
 	down.stop();
 });
 

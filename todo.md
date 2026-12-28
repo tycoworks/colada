@@ -6,7 +6,6 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`. The connector's check for this mustn't ask the database, or every connector restarts when Materialize is away for a moment.
 - [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too, once the gateway's resolvers pass it down.
 - [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
