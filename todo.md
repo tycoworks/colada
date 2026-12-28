@@ -8,7 +8,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
 - [ ] Say that colada is still changing, and how to file an issue. A form on GitHub asks for the version, what happened, and the log entries with the failed request's trace id. An issue is public, so it asks people to take out private data first.
-- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
+- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It lists what's set at install and not in `app.ts`, which is where traces go and how much each service logs, and says where Prometheus finds the metrics.
 - [ ] tycostream gets its last release.
 
 ## Phase 2: Move positions-app over
