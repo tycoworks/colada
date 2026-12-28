@@ -23,7 +23,8 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
-		subscribe: (query: string) => client.iterate({ query }),
+		subscribe: (query: string, variables: Variables = {}) =>
+			client.iterate({ query, variables }),
 		stop: async () => {
 			rmSync(directory, { recursive: true });
 			return gateway.stop();
@@ -52,8 +53,10 @@ export async function startService(
 	};
 }
 
+type Variables = Record<string, unknown>;
+
 export interface QueryOptions {
-	variables?: Record<string, unknown>;
+	variables?: Variables;
 	signal?: AbortSignal;
 }
 

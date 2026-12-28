@@ -10,7 +10,8 @@ const {
 } = process.env;
 export const options = {
 	skip: DATABASE_HOST === "" && "DATABASE_HOST isn't set",
-	timeout: 20_000,
+	// For a whole group of tests, on a machine much slower than a laptop
+	timeout: 60_000,
 };
 
 export const login = {

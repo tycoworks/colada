@@ -60,6 +60,8 @@ sources:
       interval: interval
       jsonb: jsonb
       bytea: bytea
+    foreign_keys:
+      id: { source: trades, column: id }
   orders:
     primary_key: id
     columns:
@@ -199,6 +201,14 @@ await describe("a query", options, async () => {
 		});
 	});
 
+	await test("gives each type of value in a list", async () => {
+		const columns = Object.keys(EVERY_VALUE).join(" ");
+		const request = `{ trades(order_by: [{ id: asc }]) { every_type { ${columns} } } }`;
+		assert.deepEqual(await query(request), {
+			data: { trades: [{ every_type: [EVERY_VALUE] }, { every_type: [] }] },
+		});
+	});
+
 	await test("can find a row by each type of value, as it's given", async () => {
 		const request = `query ($same: every_type_bool_exp, $different: every_type_bool_exp) {
 			same: every_type(where: $same) { id }
@@ -269,6 +279,21 @@ await describe("a query", options, async () => {
 				none: [],
 				nulls: Array(4).fill({ __typename: "orders" }),
 			},
+		});
+	});
+
+	await test("takes variables for how to sort, and for which fields to give", async () => {
+		const request = `query ($order: [orders_order_by!], $priced: Boolean!) {
+			orders(order_by: $order, limit: 1) { id symbol @skip(if: $priced) quantity @include(if: $priced) }
+		}`;
+		const order = [{ symbol: "asc" }, { id: "desc" }];
+		const ask = (priced: boolean) =>
+			query(request, { variables: { order, priced } });
+		assert.deepEqual(await ask(true), {
+			data: { orders: [{ id: 3, quantity: 10 }] },
+		});
+		assert.deepEqual(await ask(false), {
+			data: { orders: [{ id: 3, symbol: "AAPL" }] },
 		});
 	});
 

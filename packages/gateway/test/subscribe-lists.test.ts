@@ -10,8 +10,9 @@ const TABLES = [
 	"insert into instruments values (1, 'MSFT'), (2, 'AAPL'), (3, 'IBM')",
 	"create table traders (id int, name text)",
 	"insert into traders values (1, 'Ann')",
-	"create table trades (id text, instrument_id int, trader_id int, quantity int)",
-	"insert into trades values ('1', 1, 1, 10), ('2', 1, 1, 20), ('4', 2, null, 40)",
+	"create table trades (id text, instrument_id int, trader_id int, quantity int, status text)",
+	`insert into trades values
+		('1', 1, 1, 10, 'Booked'), ('2', 1, 1, 20, 'Pending'), ('4', 2, null, 40, 'Booked')`,
 	"create table fills (id int, trade_id text, price numeric)",
 	"insert into fills values (1, '1', 1.5), (2, '1', 1.25), (3, '2', 2)",
 	"create table limits (id int, symbol text, position_limit int)",
@@ -22,6 +23,9 @@ const TABLES = [
 ];
 
 const SCHEMA = `
+enums:
+  trade_status: [Pending, Booked]
+
 sources:
   instruments:
     primary_key: id
@@ -48,6 +52,7 @@ sources:
       instrument_id: int4
       trader_id: int4
       quantity: int4
+      status: trade_status
     foreign_keys:
       instrument_id: { source: positions, column: instrument_id }
       trader_id: { source: traders, column: id }
@@ -99,8 +104,16 @@ async function start() {
 }
 
 // Subscribes, and checks the updates in each message, which can come in any order
-function subscribe(source: string, request: string) {
-	const messages = gateway.subscribe(`subscription { ${source}${request} }`);
+function subscribe(
+	source: string,
+	request: string,
+	takes = "",
+	variables: Record<string, unknown> = {},
+) {
+	const messages = gateway.subscribe(
+		`subscription ${takes} { ${source}${request} }`,
+		variables,
+	);
 	return {
 		nextIs: async (updates: unknown[]) => {
 			const message = await messages.next();
@@ -219,7 +232,9 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 			await nextIs([changedInside(1, { trades: [changed] })]);
 
 			// It's first in the list, and changes the position's total too
-			await gateway.change("insert into trades values ('5', 1, 1, 50)");
+			await gateway.change(
+				"insert into trades values ('5', 1, 1, 50, 'Booked')",
+			);
 			const added = insert("5", { quantity: 50 }, { fills: [] });
 			await nextIs([update(1, { quantity: 80 }, { trades: [added] })]);
 			await leave();
@@ -241,7 +256,9 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 			await nextIs([
 				insert(1, data, { trades: [insert("2", { quantity: 20 })] }),
 			]);
-			await gateway.change("insert into trades values ('5', 1, 1, 50)");
+			await gateway.change(
+				"insert into trades values ('5', 1, 1, 50, 'Booked')",
+			);
 			const trades = [insert("5", { quantity: 50 }), remove("2")];
 			await nextIs([changedInside(1, { trades })]);
 			await leave();
@@ -307,6 +324,33 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 			);
 			const changed = [remove(1), insert(3, { position_limit: 300 })];
 			await nextIs([update(1, { symbol: "IBM" }, { limits: changed })]);
+			await leave();
+		},
+	);
+
+	await test(
+		"takes variables for its filter, and follows rows into and out of it",
+		options,
+		async () => {
+			const { nextIs, leave } = subscribe(
+				"positions",
+				`(where: { instrument_id: { _eq: 1 } }) {
+				key
+				trades(where: { status: { _eq: $booked } }) { operation key data { status } }
+			}`,
+				"($booked: trade_status!)",
+				{ booked: "Booked" },
+			);
+			const booked = { status: "Booked" };
+			await nextIs([{ key: 1, trades: [insert("1", booked)] }]);
+			await gateway.change(
+				"update trades set status = 'Booked' where id = '2'",
+			);
+			await nextIs([{ key: 1, trades: [insert("2", booked)] }]);
+			await gateway.change(
+				"update trades set status = 'Pending' where id = '1'",
+			);
+			await nextIs([{ key: 1, trades: [remove("1")] }]);
 			await leave();
 		},
 	);

@@ -2,6 +2,8 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
+    # A test that fails can leave a service running, which would hold the job open for hours
+    timeout-minutes: 15
     # The tests make any tables they need, so it starts empty
     services:
       materialize:
