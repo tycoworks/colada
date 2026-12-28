@@ -1,3 +1,4 @@
+{{- $healthPort := 8081 }}
 # Runs the worker, in the release's namespace. Restate's operator registers it with Restate, and each
 # change to the pods is a new version, which gets new work while the old one finishes what it started.
 apiVersion: restate.dev/v1beta1
@@ -27,8 +28,15 @@ spec:
             # The operator registers the port with this name
             - name: restate
               containerPort: {{ .Values.port }}
+            - name: health
+              containerPort: {{ $healthPort }}
           readinessProbe:
             tcpSocket: { port: restate }
+          # Restarted when it stops answering
+          livenessProbe:
+            httpGet: { path: /, port: health }
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
+            - name: HEALTH_PORT
+              value: {{ $healthPort | quote }}

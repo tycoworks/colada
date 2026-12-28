@@ -10,12 +10,13 @@ import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 const BUILD = "build";
-// Restate's addresses for clients and its admin API, its port for its own nodes, and the worker's port,
+// Restate's addresses for clients and its admin API, its port for its own nodes, and the worker's two ports,
 // each clear of a Restate on its usual ports
 const INGRESS = "127.0.0.1:18080";
 const ADMIN = "127.0.0.1:19070";
 const NODE_PORT = "15122";
 const WORKER_PORT = "19080";
+const HEALTH_PORT = "18081";
 // How many times the test tries to register the worker while Restate and the worker start, and how far
 // apart
 const ATTEMPTS = 80;
@@ -53,7 +54,7 @@ await test(
 			},
 		);
 		const worker = spawn("node", [join(BUILD, "main.mjs")], {
-			env: { ...process.env, PORT: WORKER_PORT },
+			env: { ...process.env, PORT: WORKER_PORT, HEALTH_PORT },
 		});
 		const entries: unknown[] = [];
 		createInterface(worker.stdout).on("line", (line) =>
@@ -70,6 +71,8 @@ await test(
 			method: "POST",
 		});
 		assert.equal(await response.json(), "hello world");
+		// Asks as Kubernetes does
+		assert.ok((await fetch(`http://127.0.0.1:${HEALTH_PORT}`)).ok);
 		// Restate's SDK logs that it's listening, and it goes to the worker's log as JSON
 		assert.partialDeepStrictEqual(entries, [
 			{ msg: `Restate SDK started listening on ${WORKER_PORT}...` },
