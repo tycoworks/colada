@@ -8,6 +8,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
 - [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
+- [ ] Readiness checks for the gateway and the connector, so a new pod gets no requests until it can answer them. Hive Gateway already answers `/readiness`, so the gateway's chart only has to use it. The tests that start a service then wait for its check, and not for its first log line.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
@@ -86,7 +87,7 @@ What it takes to run colada in production, and what happens when something goes 
 
 ### Running it
 
-- [ ] Health checks for the connector and the gateway. Hive Gateway already answers `/healthcheck` and `/readiness`, so the gateway's chart only has to use them. The tests that start a service then wait for its health check, and not for its first log line.
+- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
 - [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today.
 - [ ] Metrics and traces.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
