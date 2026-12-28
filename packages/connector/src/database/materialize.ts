@@ -14,8 +14,8 @@ const AS_TEXT = { getTypeParser: () => (text: string) => text };
 
 export function materialize(settings: DatabaseSettings): Database {
 	const connections = openConnections(settings);
-	// Checks have their own, so they still work when all the others are in use
-	const checks = openConnections(settings);
+	// Checks have one of their own, so they still work when all the others are in use
+	const checks = openConnections({ ...settings, maxQueries: 1 });
 	return {
 		query: (statement, signal) =>
 			connections.forQuery(signal, (connection) =>
