@@ -6,9 +6,7 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Say that colada is still changing, and how to file an issue. A form on GitHub asks for the version, what happened, and the log entries with the failed request's trace id. An issue is public, so it asks people to take out private data first.
-- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It lists what's set at install and not in `app.ts`, which is where traces go and how much each service logs, and says where Prometheus finds the metrics.
-- [ ] tycostream gets its last release.
+It's all built. Its README and tycostream's last release come at the end of phase 2.
 
 ## Phase 2: Move positions-app over
 
@@ -25,6 +23,8 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] Metrics for the worker, by the names the app gives its mutations and queues. How many mutations started, finished, failed, and were retried, and how long they took. How many wait in each queue, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
 - [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
+- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It says that colada is still changing, and links to the form for reporting a problem. It lists what's set at install and not in `app.ts`, which is where traces go and how much each service logs, and says where Prometheus finds the metrics.
+- [ ] tycostream gets its last release.
 
 ## Phase 3: Onboarding and developer experience
 

@@ -1,0 +1,33 @@
+name: Report a problem
+description: Something in Colada is broken, or doesn't do what you expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public, so take out passwords and anything else you wouldn't want others to read.
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Colada are you using?
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: The view as your app declares it, and the request you sent, are usually enough.
+  - type: textarea
+    id: logs
+    attributes:
+      label: What do the logs say?
+      description: >-
+        Give us the error, and any other entries with the same trace_id. This finds the errors:
+        kubectl logs --selector app.kubernetes.io/instance=YOUR_APP --tail=-1 | grep '"level":"error"'
+      render: json
