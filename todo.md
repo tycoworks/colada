@@ -15,7 +15,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
-- [ ] A short README that takes someone from nothing to a running app, using the example with only reads.
+- [ ] A short README that takes someone from nothing to a running app, using the example with only reads. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] The first release. Polish the repo and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then CI publishes the images and packages, and tycostream gets its last release.
 
 ## Phase 1: Developer experience
