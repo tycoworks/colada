@@ -1,11 +1,16 @@
 // Writes the SQL for a request that can have lists in its rows, at any depth, and takes the result's rows apart.
 // Every list's rows are rows of their own in the result, stacked under the request's own.
-import { Operation, PostgresType, type View } from "@tycoworks/colada-common";
+import {
+	Operation,
+	PostgresType,
+	type Row,
+	type Statement,
+	type View,
+} from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship, Source } from "../config/types.ts";
 import { identifier, qualified } from "../database/columns.ts";
-import type { Row, Statement } from "../database/connector.ts";
 import { toSorts, wholeRows } from "../database/select.ts";
 import {
 	aliasedColumns,

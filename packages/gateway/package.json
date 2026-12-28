@@ -14,7 +14,6 @@
 	"dependencies": {
 		"@bufbuild/protobuf": "^2.17.0",
 		"@connectrpc/connect": "^2.4.2",
-		"@connectrpc/connect-node": "^2.4.2",
 		"@graphql-hive/gateway-runtime": "^3.3.0",
 		"@graphql-hive/logger": "^2.0.0",
 		"@graphql-hive/plugin-opentelemetry": "^2.0.7",
@@ -24,12 +23,13 @@
 		"@opentelemetry/api": "^1.10.0",
 		"@theguild/federation-composition": "^0.30.0",
 		"@tycoworks/colada-common": "workspace:*",
-		"@tycoworks/colada-protocol": "workspace:*",
 		"drizzle-orm": "1.0.0-rc.6",
 		"graphql": "^17.1.0",
 		"graphql-yoga": "^6.2.1"
 	},
 	"devDependencies": {
+		"@connectrpc/connect-node": "^2.4.2",
+		"@tycoworks/colada-protocol": "workspace:*",
 		"get-port": "^7.2.0",
 		"graphql-sse": "^2.6.4",
 		"zod": "^4.6.7"

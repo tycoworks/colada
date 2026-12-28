@@ -1,7 +1,6 @@
 // Reads a source's rows, with the related rows and lists nested in them, in one statement
-import { Operation } from "@tycoworks/colada-common";
+import { Operation, type Connector } from "@tycoworks/colada-common";
 import type { Source } from "../config/types.ts";
-import type { Connector } from "../database/connector.ts";
 import { keyColumns, selectLists, toLists } from "./lists.ts";
 import type { Selection } from "./selection.ts";
 import { toObjects, toUpdates, type RowObject } from "./tree.ts";

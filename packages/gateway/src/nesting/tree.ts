@@ -1,5 +1,5 @@
 // Turns the rows that a statement gives into nested ones, with each list's rows inside the rows they belong to
-import type { Changes, Row } from "../database/connector.ts";
+import type { Changes, Row } from "@tycoworks/colada-common";
 import { aliasOf, ROWS } from "./joins.ts";
 import {
 	parentsOf,

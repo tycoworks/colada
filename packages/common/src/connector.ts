@@ -4,12 +4,12 @@ import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { createClient, type Interceptor } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { context, propagation } from "@opentelemetry/api";
-import { log } from "@tycoworks/colada-common";
 import { ConnectorService } from "@tycoworks/colada-protocol";
 import {
 	Health,
 	HealthCheckResponse_ServingStatus as ServingStatus,
 } from "@tycoworks/colada-protocol/health";
+import { log } from "./log.ts";
 
 export interface Connector {
 	// Whether the connector answers, and can reach its database

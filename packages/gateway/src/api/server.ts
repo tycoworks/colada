@@ -10,11 +10,15 @@ import { makeExecutableSchema } from "@graphql-tools/schema";
 import { isAsyncIterable, type IResolvers } from "@graphql-tools/utils";
 import { context } from "@opentelemetry/api";
 import { composeServices } from "@theguild/federation-composition";
-import { log, serveHttp, within } from "@tycoworks/colada-common";
+import {
+	log,
+	serveHttp,
+	within,
+	type Connector,
+} from "@tycoworks/colada-common";
 import { parse } from "graphql";
 import { useReadinessCheck } from "graphql-yoga";
 import assert from "node:assert/strict";
-import type { Connector } from "../database/connector.ts";
 import { checkVariables } from "./validation.ts";
 
 // The app's views, as one of the APIs the gateway puts together, and as the way it calls that one

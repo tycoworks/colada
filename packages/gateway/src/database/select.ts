@@ -1,5 +1,5 @@
 // Writes the SQL for what a request selects from a view
-import type { Column, View } from "@tycoworks/colada-common";
+import type { Column, Statement, View } from "@tycoworks/colada-common";
 import { and, asc, desc, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import {
@@ -8,7 +8,6 @@ import {
 	type Arguments,
 } from "./arguments.ts";
 import { columnOf, fullName, qualified, rank } from "./columns.ts";
-import type { Statement } from "./connector.ts";
 import { toCondition } from "./filter.ts";
 
 // How SQL writes each direction

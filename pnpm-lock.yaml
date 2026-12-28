@@ -255,6 +255,15 @@ importers:
 
   packages/common:
     dependencies:
+      '@bufbuild/protobuf':
+        specifier: ^2.17.0
+        version: 2.17.0
+      '@connectrpc/connect':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -288,6 +297,10 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@tycoworks/colada-protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/connector:
     dependencies:
@@ -328,9 +341,6 @@ importers:
       '@connectrpc/connect':
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)
-      '@connectrpc/connect-node':
-        specifier: ^2.4.2
-        version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
       '@graphql-hive/gateway-runtime':
         specifier: ^3.3.0
         version: 3.3.0(graphql@17.1.0)(pino@10.4.0)
@@ -358,9 +368,6 @@ importers:
       '@tycoworks/colada-common':
         specifier: workspace:*
         version: link:../common
-      '@tycoworks/colada-protocol':
-        specifier: workspace:*
-        version: link:../protocol
       drizzle-orm:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
@@ -371,6 +378,12 @@ importers:
         specifier: ^6.2.1
         version: 6.2.1(graphql@17.1.0)(pino@10.4.0)
     devDependencies:
+      '@connectrpc/connect-node':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
+      '@tycoworks/colada-protocol':
+        specifier: workspace:*
+        version: link:../protocol
       get-port:
         specifier: ^7.2.0
         version: 7.2.0

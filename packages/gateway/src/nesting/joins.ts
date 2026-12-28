@@ -1,10 +1,9 @@
 // Writes the SQL for a request with related rows in its rows, which joins each one to the row it belongs to
-import type { PostgresType, View } from "@tycoworks/colada-common";
+import type { PostgresType, Statement, View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship } from "../config/types.ts";
 import { fullName, identifier, qualified } from "../database/columns.ts";
-import type { Statement } from "../database/connector.ts";
 import {
 	selectRows,
 	toFields,

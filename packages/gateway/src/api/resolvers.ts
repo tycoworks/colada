@@ -4,12 +4,11 @@ import type {
 	IFieldResolverOptions,
 	IResolvers,
 } from "@graphql-tools/utils";
-import { Operation } from "@tycoworks/colada-common";
+import { Operation, type Connector } from "@tycoworks/colada-common";
 import { GraphQLError } from "graphql";
 import { servedWith } from "../config/sources.ts";
 import type { Source } from "../config/types.ts";
 import { InvalidArgumentsError } from "../database/arguments.ts";
-import type { Connector } from "../database/connector.ts";
 import { query, subscribe } from "../nesting/operations.ts";
 import type { ArgumentValues } from "./arguments.ts";
 import { createMetrics, type Metrics } from "./metrics.ts";
