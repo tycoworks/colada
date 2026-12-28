@@ -35,4 +35,32 @@ export default defineConfig(
 			],
 		},
 	},
+	// The gateway's layers are api, then nesting, then database. None imports from one above it, and only api uses
+	// GraphQL. The database layer reads views, and doesn't know the sources they're served as.
+	{
+		files: ["packages/gateway/src/nesting/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{ patterns: ["**/api/**", "graphql", "@graphql-*/**"] },
+			],
+		},
+	},
+	{
+		files: ["packages/gateway/src/database/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						"**/api/**",
+						"**/nesting/**",
+						"**/config/**",
+						"graphql",
+						"@graphql-*/**",
+					],
+				},
+			],
+		},
+	},
 );
