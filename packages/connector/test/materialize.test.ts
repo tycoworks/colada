@@ -137,6 +137,23 @@ await describe("a connector to Materialize", options, async () => {
 		await stillWorks();
 	});
 
+	await test("doesn't run a query whose caller left while it was waiting for a connection", async () => {
+		// Takes every connection, or waits for one, until its callers leave
+		const leaveAfter = (timeoutMs: number) =>
+			Promise.all(
+				Array.from({ length: MAX_QUERIES }, () =>
+					assert.rejects(query("select id from slow", [], { timeoutMs }), {
+						code: Code.DeadlineExceeded,
+					}),
+				),
+			);
+		const running = leaveAfter(500);
+		await leaveAfter(100);
+		await running;
+		// The ones that waited would have every connection now
+		await query("select 1", [], { timeoutMs: 500 });
+	});
+
 	await test("is still ready when every query is in use", async () => {
 		const slow = Array.from({ length: MAX_QUERIES }, () =>
 			query("select id from slow", [], { timeoutMs: 2000 }),

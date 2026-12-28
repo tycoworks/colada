@@ -277,6 +277,36 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 	);
 
 	await test(
+		"comes and goes whole, with a row that moves into its limit and the one it replaces",
+		options,
+		async () => {
+			const { nextIs, leave } = subscribe(
+				"positions",
+				`(order_by: [{ quantity: desc }], limit: 1) {
+				operation key data { quantity }
+				trades { operation key data { quantity } }
+			}`,
+			);
+			const apple = [insert("4", { quantity: 40 })];
+			await nextIs([insert(2, { quantity: 40 }, { trades: apple })]);
+
+			await gateway.change(
+				"insert into trades values ('5', 1, 1, 50, 'Booked')",
+			);
+			const microsoft = [
+				insert("1", { quantity: 10 }),
+				insert("2", { quantity: 20 }),
+				insert("5", { quantity: 50 }),
+			];
+			await nextIs([
+				insert(1, { quantity: 80 }, { trades: microsoft }),
+				remove(2, { trades: [remove("4")] }),
+			]);
+			await leave();
+		},
+	);
+
+	await test(
 		"sends a row that moves as a delete and an insert, and a row that goes with everything in it",
 		options,
 		async () => {

@@ -6,14 +6,11 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
-  - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
-  - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
-  - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, a missing or wrong setting, and a subscription's trace, which is sent with its first rows and not when it ends.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
   - Who drops the views if the connector dies, and how two copies of the connector share one.
   - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
+  - What a client gets when it joins while another's rows are still loading, with a test for it.
   - The gateway turns its SQL into text in three places, which should be one first.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
@@ -99,7 +96,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] Fuzzing, starting with filters and the values in them.
 - [ ] Models in Quint or TLA+ of the parts where order matters, such as a subscription's changes, shared views, and reconnecting.
 - [ ] A load test against a real Materialize, which also shows what each subscription costs. Include a query with related rows and a limit, which reads every column of its source, selected or not.
-- [ ] Test what we've only assumed: a client too slow to keep up, many subscriptions at once, and a database login that can only read certain views.
+- [ ] Test what we've only assumed: a client too slow to keep up, many subscriptions at once, a database login that can only read certain views, and the connector's metrics for its limits, waiting queries, and lost connections.
 - [ ] Test that no log or trace ever holds a client's values, at any level. The gateway logs each request's path and the name its client gives it, and a client can put anything in either. Its traces hold more: the text of each query, with any value written into it, the whole address of a request made with GET, variables included, any value that an error quotes, and headers such as the one with the client's IP address.
 
 ### Running it
