@@ -27,6 +27,8 @@ spec:
             # The operator registers the port with this name
             - name: restate
               containerPort: {{ .Values.port }}
+          readinessProbe:
+            tcpSocket: { port: restate }
           env:
             - name: PORT
               value: {{ .Values.port | quote }}

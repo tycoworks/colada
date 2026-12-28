@@ -236,8 +236,10 @@ await test("an app that drops its database loses its connector and gateway", () 
 	build(changedApp(CHANGED, "port: 9080, database: undefined"), CHANGED);
 	const [worker, ...others] = manifests(CHANGED);
 	assert.partialDeepStrictEqual(worker, {
+		...deployment("hello", {
+			containers: [{ readinessProbe: { tcpSocket: { port: "restate" } } }],
+		}),
 		kind: "RestateDeployment",
-		metadata: { name: "hello" },
 	});
 	assert.deepEqual(others, []);
 });
