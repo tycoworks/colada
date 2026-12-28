@@ -8,15 +8,12 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 ### The first alpha
 
-`0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
+- [ ] positions-app's reads run on `0.1.0-alpha.1`, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
 
-- [ ] Publish `0.1.0-alpha.1`. npm only lets CI publish a package that's already there, so the first version of `@tycoworks/colada` and `@tycoworks/colada-common` goes up by hand. The images and the chart start private, and can't be made private again once they're public. npm can't show where a package was built until the repo is public.
-- [ ] positions-app's reads run on colada, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
+### The rest of phase 1
 
-### Before the repo goes public
-
-- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
-- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too.
+- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`. The connector's check for this mustn't ask the database, or every connector restarts when Materialize is away for a moment.
+- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too, once the gateway's resolvers pass it down.
 - [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
@@ -27,17 +24,18 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
   - Who drops the views if the connector dies, and how two copies of the connector share one.
   - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
+  - The gateway turns its SQL into text in three places, which should be one first.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
-- [ ] The repo goes public. Polish it and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
+- [ ] tycostream gets its last release.
 
 ## Phase 2: Move positions-app over
 
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
 - [ ] Query from app code. The filters need types of our own, since Drizzle's refuse some that work.
-- [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
+- [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. The gateway's checks on names and relationships move too, so the build makes them. Today an app with two references between the same two views builds, and then its gateway fails at every start. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
@@ -116,6 +114,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
+- [ ] A service that's told to stop while its code is still loading ignores it, so Kubernetes waits 30 seconds and ends it. A small init process in each image, such as tini, would cover that.
 - [ ] Decide whether colada needs a Kubernetes operator of its own. Kubernetes, Helm, and Restate's operator do everything so far. It would take a job that has to carry on after an install, such as cleaning up views that a stopped connector left behind, or an upgrade whose steps Helm can't put in order.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
