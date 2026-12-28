@@ -1,8 +1,9 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-	// What colada build gives an app for each service, which the service's own package holds
 	copy: [
+		"../../LICENSE-*",
+		// What colada build gives an app for each service, which the service's own package holds
 		{ from: "../worker/Dockerfile" },
 		{ from: "../worker/chart", to: "dist/charts", rename: "worker" },
 		{ from: "../connector/chart", to: "dist/charts", rename: "connector" },

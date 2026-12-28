@@ -17,9 +17,7 @@
 		"colada": "./dist/cli/index.mjs"
 	},
 	"files": [
-		"dist/",
-		"LICENSE-MIT",
-		"LICENSE-APACHE"
+		"dist/"
 	],
 	"scripts": {
 		"build": "tsdown",
