@@ -102,4 +102,4 @@ git tag v0.1.0-alpha.1
 git push origin main v0.1.0-alpha.1
 ```
 
-The tag starts [`release.yaml`](workflows/release.yaml), which runs CI, then publishes the images and the npm packages.
+The tag starts [`release.yaml`](workflows/release.yaml), which runs CI, then publishes the images, the Helm chart, and the npm packages.

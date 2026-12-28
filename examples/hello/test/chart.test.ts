@@ -27,6 +27,17 @@ const SERVICE_CHARTS = [
 	"../../packages/connector/chart",
 	"../../packages/gateway/chart",
 ];
+const CHARTS = "build/charts";
+const CHART = join(CHARTS, `colada-${colada.version}.tgz`);
+
+// Packages colada's chart as a release does
+execFileSync("helm", [
+	"package",
+	"../../packages/colada/chart",
+	"--dependency-update",
+	`--version=${colada.version}`,
+	`--destination=${CHARTS}`,
+]);
 
 function build(app: string, dir: string) {
 	execFileSync(
@@ -52,14 +63,14 @@ export default { ...app, ${changes} };
 
 // What Helm would install, with everything a deploy has to set
 function manifests(dir: string, ...options: string[]): unknown[] {
-	const chart = join(dir, "chart");
 	const values = [
+		`--values=${join(dir, "values.yaml")}`,
 		"--set=worker.image=worker:1",
 		"--set=worker.restate.cluster=restate",
 		...options,
 	];
-	execFileSync("helm", ["lint", chart, ...values]);
-	const yaml = execFileSync("helm", ["template", "hello", chart, ...values]);
+	execFileSync("helm", ["lint", CHART, ...values]);
+	const yaml = execFileSync("helm", ["template", "hello", CHART, ...values]);
 	return parseAllDocuments(yaml.toString()).map((document) => {
 		const manifest: unknown = document.toJS();
 		return manifest;

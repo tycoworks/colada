@@ -1,0 +1,18 @@
+apiVersion: v2
+name: colada
+description: Runs the services an app needs, with the settings that colada build writes
+# A release gives it colada's own version
+version: 0.0.0
+dependencies:
+  - name: worker
+    version: "*"
+    repository: file://../../worker/chart
+    condition: worker.enabled
+  - name: connector
+    version: "*"
+    repository: file://../../connector/chart
+    condition: connector.enabled
+  - name: gateway
+    version: "*"
+    repository: file://../../gateway/chart
+    condition: gateway.enabled

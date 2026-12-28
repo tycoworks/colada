@@ -1,0 +1,7 @@
+# colada build turns on the services an app needs, and gives each its settings
+worker:
+  enabled: false
+connector:
+  enabled: false
+gateway:
+  enabled: false

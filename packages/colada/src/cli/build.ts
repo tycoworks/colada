@@ -1,5 +1,5 @@
 // colada build: writes what Kubernetes needs to run an app
-import { imageOf, type Service, ServiceName, writeChart } from "./chart.ts";
+import { imageOf, type Service, ServiceName, writeValues } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
 import { readSettings } from "./settings.ts";
 import { bundleWorker } from "./worker.ts";
@@ -29,5 +29,5 @@ export async function build(
 			},
 		);
 	}
-	await writeChart(dir, name, services);
+	await writeValues(dir, services);
 }

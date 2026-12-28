@@ -30,7 +30,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
           registry: ghcr.io
           username: ${{ github.actor }}
-      # The images go first, since the packages name them
+      # The images go first, since what comes after names them
       - name: Publish Images
         run: |
           for service in connector gateway; do
@@ -38,6 +38,11 @@ jobs:
               --platform linux/amd64,linux/arm64 \
               --tag "ghcr.io/tycoworks/colada-$service:${GITHUB_REF_NAME#v}"
           done
+      - name: Publish Chart
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          helm package packages/colada/chart --dependency-update --version "$version" --destination dist
+          helm push "dist/colada-$version.tgz" oci://ghcr.io/tycoworks
       # Every version is the latest, until there's a stable one
       - name: Publish Packages
         run: pnpm publish --recursive --access public --tag latest
