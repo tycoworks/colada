@@ -4,18 +4,7 @@
 
 <h1 align="center">Colada</h1>
 
-<p align="center">Durable, streaming apps in TypeScript, over the data you already have.</p>
-
-Colada builds durable, streaming apps in TypeScript over the databases you already run. You bind
-your tables and views, write each change as a workflow, and name what clients can read and do.
-Colada runs each workflow on your durable execution platform, such as Restate, and serves each read
-live from your streaming database, such as Materialize. It never creates or changes the databases
-it binds to.
-
-## Status
-
-Early, and being rebuilt one capability at a time, with
-[positions-app](https://github.com/tycoworks/positions-app) as the example app.
+Colada is a framework for building durable streaming apps in TypeScript, over Materialize and Restate. Under development.
 
 ## Licence
 
