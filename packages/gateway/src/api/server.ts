@@ -43,7 +43,12 @@ export async function serve(
 		logging: new Logger({ writers: [new PinoLogWriter(log)] }),
 		healthCheckEndpoint: ALIVE,
 		plugins: (config) => [
-			useOpenTelemetry({ ...config, traces: { spans: { http: isTraced } } }),
+			useOpenTelemetry({
+				...config,
+				traces: { spans: { http: isTraced } },
+				// Its hash of a query throws for a list in JSON, or where one value goes, and the query then fails
+				hashOperation: null,
+			}),
 			keepTrace,
 			checkVariables,
 			readiness,

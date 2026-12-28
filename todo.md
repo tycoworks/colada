@@ -111,6 +111,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
 - [ ] A service that's told to stop while its code is still loading ignores it, so Kubernetes waits 30 seconds and ends it. A small init process in each image, such as tini, would cover that.
 - [ ] A service with thousands of traces to send, and nowhere to send them, takes about 40 seconds to stop, so Kubernetes ends it first. A shorter limit on sending them would cover that.
+- [ ] A connection to the connector that never sends anything keeps it from stopping, until Kubernetes ends it.
 - [ ] Decide whether colada needs a Kubernetes operator of its own. Kubernetes, Helm, and Restate's operator do everything so far. It would take a job that has to carry on after an install, such as cleaning up views that a stopped connector left behind, or an upgrade whose steps Helm can't put in order.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
