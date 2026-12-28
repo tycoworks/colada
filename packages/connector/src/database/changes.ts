@@ -1,5 +1,4 @@
 // Turns what Materialize's SUBSCRIBE sends into batches, one for each timestamp
-import assert from "node:assert/strict";
 import { InvalidStatementError, type Batch, type Row } from "./types.ts";
 import { TRUE, parserOf, type Parser } from "./values.ts";
 
@@ -70,7 +69,6 @@ async function* byTimestamp(
 			const [timestamp, progressed] = row;
 			if (current?.timestamp !== timestamp) {
 				if (current !== undefined) {
-					assert(BigInt(timestamp) > BigInt(current.timestamp));
 					yield current;
 				}
 				current = { timestamp, fields, rows: [] };

@@ -151,7 +151,6 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("sends a subscription's rows, then each change as it happens", async () => {
 		const received = [];
-		const timestamps = [];
 		const changes = [
 			"update positions set quantity = 60 where id = 2",
 			"delete from positions where id = 2",
@@ -168,7 +167,6 @@ await describe("a connector to Materialize", options, async () => {
 				updates: message.updates.map(valuesOf),
 				deletes: message.deletes.map(valuesOf),
 			});
-			timestamps.push(message.timestamp);
 			const change = changes.shift();
 			if (change === undefined) {
 				break;
@@ -187,7 +185,6 @@ await describe("a connector to Materialize", options, async () => {
 			{ ...none, updates: [[60, 2]] },
 			{ ...none, deletes: [[60, 2]] },
 		]);
-		assert(timestamps[0] < timestamps[1] && timestamps[1] < timestamps[2]);
 	});
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {

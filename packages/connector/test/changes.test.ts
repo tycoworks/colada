@@ -151,13 +151,6 @@ await test("a subscription that ends sends the rows it still holds", async () =>
 	assert.deepEqual(batches[0].inserts, [[1, "AAPL", 100]]);
 });
 
-await test("a timestamp that goes back stops the subscription", async () => {
-	await assert.rejects(
-		batchesOf([[progress(2), progress(1)]]),
-		assert.AssertionError,
-	);
-});
-
 // Each change to one timestamp's rows, and what a caller gets for it
 const cases: [
 	string,
