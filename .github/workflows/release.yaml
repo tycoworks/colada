@@ -1,0 +1,53 @@
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yaml
+
+  release:
+    name: Release
+    needs: ci
+    permissions:
+      contents: read
+      # npm trusts this workflow by its identity, so there's no token to store
+      id-token: write
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check The Tag Matches The Version
+        run: |
+          version="v$(jq -r .version packages/colada/package.json)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the packages are $version"
+            exit 1
+          fi
+      - uses: ./.github/actions/prepare
+      - run: pnpm build
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+      # The images go first, since the packages name them
+      - name: Publish Images
+        run: |
+          for service in connector gateway; do
+            docker buildx build "packages/$service" --push \
+              --platform linux/amd64,linux/arm64 \
+              --tag "ghcr.io/tycoworks/colada-$service:${GITHUB_REF_NAME#v}"
+          done
+      # Every version is the latest, until there's a stable one
+      - name: Publish Packages
+        run: pnpm publish --recursive --access public --tag latest
+
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: read

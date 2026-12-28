@@ -90,3 +90,16 @@ Add `--watch` to keep the type checker running in a watch mode that updates the 
 ```shell
 pnpm typecheck --watch
 ```
+
+## Releasing
+
+Give every package the same version, then push a tag with that version:
+
+```shell
+pnpm version --recursive 0.1.0-alpha.1
+git commit --all --message "chore: release 0.1.0-alpha.1"
+git tag v0.1.0-alpha.1
+git push origin main v0.1.0-alpha.1
+```
+
+The tag starts [`release.yaml`](workflows/release.yaml), which runs CI, then publishes the images and the npm packages.

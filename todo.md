@@ -10,7 +10,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 `0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
 
-- [ ] CI publishes each version tag, with `@tycoworks/colada` and `@tycoworks/colada-common` on npm, and the connector's and the gateway's images in GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public.
+- [ ] Publish `0.1.0-alpha.1`. npm only lets CI publish a package that's already there, so the first version of `@tycoworks/colada` and `@tycoworks/colada-common` goes up by hand. The images start private, and one can't be made private again once it's public. npm can't show where a package was built until the repo is public.
 - [ ] positions-app's reads run on colada, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
 
 ### Before the repo goes public
@@ -40,7 +40,7 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
 
 - [ ] Query and subscribe from app code. A small app streams a view. The filters need types of our own, since Drizzle's refuse some that work.
 - [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
-- [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today.
+- [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
