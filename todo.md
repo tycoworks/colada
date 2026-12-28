@@ -1,6 +1,6 @@
 # To do
 
-The one list of what's left to build. Each phase is a release that people can use, and one is finished before the next begins. Each piece arrives with its tests, and CI runs them from then on. Before building any of it, check what the libraries we use already do, and add only what's missing.
+The one list of what's left to build. Each phase is a release that people can use, and one is finished before the next begins. Each piece arrives with its tests, logs, and metrics, and CI runs the tests from then on. Before building any of it, check what the libraries we use already do, and add only what's missing.
 
 ## Phase 0: Replace tycostream
 
@@ -19,6 +19,9 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 ### Before the repo goes public
 
+- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
+- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either.
+- [ ] Metrics for the gateway and the connector.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
@@ -105,9 +108,7 @@ What it takes to run colada in production, and what happens when something goes 
 
 ### Running it
 
-- [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`.
-- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either.
-- [ ] Metrics and traces.
+- [ ] Traces.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves.
