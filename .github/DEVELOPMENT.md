@@ -96,13 +96,22 @@ pnpm typecheck --watch
 
 ## Releasing
 
-Give every package the same version, then push a tag with that version:
+Give every package the same version, on a branch of its own:
 
 ```shell
+git switch --create release
 pnpm version --recursive 0.1.0-alpha.1
 git commit --all --message "chore: release 0.1.0-alpha.1"
+git push origin release
+```
+
+Open a pull request for it, since `main` only takes commits that have passed CI.
+Then move `main` to that commit, and push a tag with the version:
+
+```shell
+git push origin release:main
 git tag v0.1.0-alpha.1
-git push origin main v0.1.0-alpha.1
+git push origin v0.1.0-alpha.1
 ```
 
 The tag starts [`release.yaml`](workflows/release.yaml), which runs CI, then publishes the images, the Helm chart, and the npm packages.
