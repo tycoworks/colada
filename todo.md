@@ -22,6 +22,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] A mutation that can never work, such as one that reads a view that isn't there, fails and says why. Restate runs it again and again today, and its caller waits.
 - [ ] A read in app code always sees what the app has just written, even if it has to wait, and without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 - [ ] Mutations through the gateway.
+- [ ] Triggers. An app declares one on a view, and the worker runs its handler on Restate once for each new row, through a subscription. A row that comes and goes while the worker is down is missed, and so is an update or a delete, until colada can create views.
 - [ ] Metrics for queues, by the names the app gives them. How many mutations wait in each, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
 - [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
@@ -34,7 +35,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 
 ### More that app code can do
 
-- [ ] Subscribe from app code. A small app streams a view.
+- [ ] Once app code can query, write, and react to changes, compare the gateway's plugin with the core. The core may do some of the same work by then, so the plugin could reuse it and get simpler.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Views that an app defines itself, made at deploy and private unless clients are given them. The app says which schema colada creates them in, and the database login needs permission to create views there. The README can't say after this that colada creates nothing. To settle first:
   - How a view says its key when it groups rows, or when its key is two columns. A key is one column today.
