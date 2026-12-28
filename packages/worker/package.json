@@ -1,6 +1,6 @@
 {
 	"name": "@tycoworks/colada-worker",
-	"version": "0.0.0",
+	"version": "0.1.0-alpha.1",
 	"private": true,
 	"description": "Serves a colada app's mutations on Restate.",
 	"repository": {

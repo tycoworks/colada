@@ -1,6 +1,6 @@
 {
 	"name": "@tycoworks/colada-protocol",
-	"version": "0.0.0",
+	"version": "0.1.0-alpha.1",
 	"private": true,
 	"description": "The contract between the connector and the services that read from it.",
 	"license": "MIT OR Apache-2.0",

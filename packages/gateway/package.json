@@ -1,6 +1,6 @@
 {
 	"name": "@tycoworks/colada-gateway",
-	"version": "0.0.0",
+	"version": "0.1.0-alpha.1",
 	"private": true,
 	"description": "Serves an app's views to clients as GraphQL.",
 	"license": "MIT OR Apache-2.0",
@@ -21,8 +21,8 @@
 		"@graphql-tools/schema": "^11.0.11",
 		"@graphql-tools/utils": "^13.2.4",
 		"@theguild/federation-composition": "^0.30.0",
-		"@tycoworks/colada-protocol": "workspace:*",
 		"@tycoworks/colada-common": "workspace:*",
+		"@tycoworks/colada-protocol": "workspace:*",
 		"drizzle-orm": "1.0.0-rc.6",
 		"graphql": "^17.1.0",
 		"graphql-yoga": "^6.2.1"
