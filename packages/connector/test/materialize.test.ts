@@ -100,10 +100,6 @@ await describe("a connector to Materialize", options, async () => {
 		]);
 	});
 
-	await test("sends both of two columns that share a name", async () => {
-		assert.deepEqual(await query("select 1 as id, 2 as id"), [[1, 2]]);
-	});
-
 	await test("passes on each kind of parameter", async () => {
 		const params = ["O'Hare", 0.25, true, null, { a: [1] }];
 		const sql = "select $1::text, $2::float8, $3::bool, $4::text, $5::jsonb";

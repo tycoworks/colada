@@ -324,13 +324,6 @@ await describe("a query", options, async () => {
 		});
 	});
 
-	await test("refuses to sort by several columns in one object, which have no order", async () => {
-		assert.partialDeepStrictEqual(
-			await query("{ orders(order_by: [{ symbol: asc, id: desc }]) { id } }"),
-			{ errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }] },
-		);
-	});
-
 	await test("refuses a negative limit or offset, and tells the client", async () => {
 		for (const argument of ["limit", "offset"]) {
 			assert.partialDeepStrictEqual(

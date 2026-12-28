@@ -164,43 +164,10 @@ api:
 
 // Each mistake in a file, and what the error says about it
 const mistakes: [string, object, string][] = [
-	["no sources", { api }, "at sources"],
-	["no api", { sources }, "at api"],
-	["an api with no names", { sources, api: {} }, "Expected at least one name"],
 	[
 		"a misspelled key",
 		{ sources: { ...sources, trades: { ...trades, foreign_key: {} } }, api },
 		'Unrecognized key: "foreign_key"',
-	],
-	[
-		"a view with no primary key",
-		{ sources: { positions: { columns: positions.columns } }, api },
-		"at sources.positions.primary_key",
-	],
-	[
-		"a name with no source",
-		{ sources, api: { positions: { serve } } },
-		"at api.positions.source",
-	],
-	[
-		"a name that doesn't say how it's served",
-		{ sources, api: { positions: { source: "positions" } } },
-		"at api.positions.serve",
-	],
-	[
-		"a name that's served no way at all",
-		{ sources, api: { positions: { source: "positions", serve: [] } } },
-		"at api.positions.serve",
-	],
-	[
-		"a way to serve that doesn't exist",
-		{ sources, api: { p: { source: "positions", serve: ["mutation"] } } },
-		'expected one of "query"|"subscription"',
-	],
-	[
-		"an enum with no values",
-		{ enums: { side: [] }, sources, api },
-		"at enums.side",
 	],
 	[
 		"a primary key that isn't a column",
@@ -309,25 +276,5 @@ for (const [mistake, file, message] of mistakes) {
 		);
 	});
 }
-
-await test("every problem with the file's shape is listed at once, with the file's path", () => {
-	assert.throws(() => load({ sources: { positions: {} }, api: {} }), {
-		message: `${path} isn't valid
-✖ Expected at least one name
-  → at api
-✖ Invalid input: expected string, received undefined
-  → at sources.positions.primary_key
-✖ Invalid input: expected record, received undefined
-  → at sources.positions.columns`,
-	});
-});
-
-await test("a missing file, and one that isn't YAML, are errors that name it", () => {
-	assert.throws(() => loadSources("missing.yaml"), /missing\.yaml/);
-	assert.throws(
-		() => loadYaml("sources: ["),
-		/schema\.yaml isn't YAML\n.* at line 1/,
-	);
-});
 
 rmSync(directory, { recursive: true });

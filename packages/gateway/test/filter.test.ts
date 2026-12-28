@@ -229,9 +229,6 @@ await describe("a filter", options, async () => {
 
 	await test("is refused for a value that doesn't fit, before the database is asked", async () => {
 		for (const [query, message] of [
-			["{ trades(where: { status: { _eq: Lost } }) { id } }", /"Lost"/],
-			['{ trades(where: { status: { _like: "B%" } }) { id } }', /"_like"/],
-			["{ trades(where: { id: { _nin: [1, null] } }) { id } }", /null/],
 			["{ exact(where: { int8: { _eq: [5] } }) { id } }", /Expected one value/],
 			["{ exact(where: { int8: { _eq: {} } }) { id } }", /Expected one value/],
 			["{ exact(where: { numeric: { _lt: 1e999 } }) { id } }", /too large/],

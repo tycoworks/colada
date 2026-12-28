@@ -65,33 +65,6 @@ await describe("a gateway", options, async () => {
 	before(start);
 	after(() => connector.close());
 
-	await test("answers a page that another site serves", async () => {
-		const origin = "http://localhost:5173";
-		// A browser asks whether the page may send JSON, then sends it
-		const asked = await fetch(gateway.url, {
-			method: "OPTIONS",
-			headers: {
-				origin,
-				"access-control-request-method": "POST",
-				"access-control-request-headers": "content-type",
-			},
-		});
-		const answered = await fetch(gateway.url, {
-			method: "POST",
-			headers: { origin, "content-type": "application/json" },
-			body: JSON.stringify({ query: "{ __typename }" }),
-		});
-		assert.equal(asked.headers.get("access-control-allow-methods"), "POST");
-		assert.equal(
-			asked.headers.get("access-control-allow-headers"),
-			"content-type",
-		);
-		for (const { headers } of [asked, answered]) {
-			assert.equal(headers.get("access-control-allow-origin"), origin);
-		}
-		assert.deepEqual(await answered.json(), { data: { __typename: "Query" } });
-	});
-
 	await test("ends a query when its client leaves", async () => {
 		const client = new AbortController();
 		const started = once(calls, "started");

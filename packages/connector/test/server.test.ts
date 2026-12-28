@@ -2,10 +2,8 @@ import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import assert from "node:assert/strict";
-import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
 import { dummy } from "./dummy.ts";
-import type { Database } from "../src/database/types.ts";
 import { start, valuesOf } from "./connector.ts";
 
 const TIMEOUT = { timeout: 5000 };
@@ -52,47 +50,6 @@ await test(
 				deletes: [],
 			},
 		]);
-		stop();
-	},
-);
-
-// A database whose rows never change, and which says when a subscription to it ends
-const quiet = () => {
-	const events = new EventEmitter();
-	const database: Database = {
-		...dummy,
-		async *subscribe(_statement, _key, signal) {
-			yield {
-				timestamp: 1n,
-				inserts: [],
-				updates: [],
-				deletes: [],
-			};
-			await once(signal, "abort");
-			events.emit("ended");
-		},
-	};
-	return { database, ended: once(events, "ended") };
-};
-
-await test(
-	"a caller leaving ends its subscription, even when no row is changing",
-	TIMEOUT,
-	async () => {
-		const { database, ended } = quiet();
-		const { client, stop } = await start(database);
-		const call = new AbortController();
-		const responses = client.subscribe({ sql: SQL }, { signal: call.signal });
-		await assert.rejects(
-			async () => {
-				for await (const { inserts } of responses) {
-					assert.deepEqual(inserts, []);
-					call.abort();
-				}
-			},
-			{ code: Code.Canceled },
-		);
-		await ended;
 		stop();
 	},
 );

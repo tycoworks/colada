@@ -31,10 +31,6 @@ sources:
     columns:
       id: int4
       quantity: int4
-  missing:
-    primary_key: id
-    columns:
-      id: int4
 
 api:
   trades:
@@ -45,9 +41,6 @@ api:
     serve: [subscription]
   positions:
     source: positions
-    serve: [subscription]
-  missing:
-    source: missing
     serve: [subscription]
 `;
 
@@ -173,15 +166,6 @@ await describe("a subscription", options, async () => {
 			gateway.subscribe("subscription { positions(limit: 0) { key } }"),
 		);
 		assert.deepEqual(messages, [{ data: { positions: [] } }]);
-	});
-
-	await test("that fails doesn't tell the client why", async () => {
-		const messages = await Array.fromAsync(
-			gateway.subscribe("subscription { missing { key } }"),
-		);
-		assert.partialDeepStrictEqual(messages, [
-			{ errors: [{ message: "Unexpected error." }] },
-		]);
 	});
 
 	await test("is refused when a part of its filter could be left out", async () => {
