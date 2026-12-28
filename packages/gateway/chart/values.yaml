@@ -1,0 +1,4 @@
+# The gateway's image
+image: ""
+# The schema.yaml that colada build writes from the app's views
+schema: ""

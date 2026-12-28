@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gateway
+description: Serves the app's views to its clients as GraphQL
+version: 0.1.0

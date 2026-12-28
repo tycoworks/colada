@@ -18,10 +18,10 @@ export async function build(
 	}
 	if (database !== undefined) {
 		const schema = writeSchema({ queries, subscriptions });
-		services.push({
-			name: ServiceName.Connector,
-			settings: { database, schema },
-		});
+		services.push(
+			{ name: ServiceName.Connector, settings: { database } },
+			{ name: ServiceName.Gateway, settings: { schema } },
+		);
 	}
 	await writeChart(dir, name, services);
 }

@@ -22,6 +22,7 @@ const VERSION = "0.1.0";
 export const ServiceName = {
 	Worker: "worker",
 	Connector: "connector",
+	Gateway: "gateway",
 } as const;
 export type ServiceName = (typeof ServiceName)[keyof typeof ServiceName];
 

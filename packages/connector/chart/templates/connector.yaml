@@ -49,15 +49,6 @@ spec:
                   key: password
             {{- end }}
 ---
-# The views clients can read, for the gateway, which has no chart yet
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ .Release.Name }}-connector
-  namespace: {{ .Release.Namespace }}
-data:
-  schema.yaml: {{ required "Set schema to the contents of schema.yaml, which colada build writes" .Values.schema | quote }}
----
 # The connector's address, which is this Service's name and port
 apiVersion: v1
 kind: Service

@@ -2,5 +2,3 @@
 image: ""
 # The database it reads, as the app names it
 database: {}
-# The schema.yaml that colada build writes from the app's views
-schema: ""

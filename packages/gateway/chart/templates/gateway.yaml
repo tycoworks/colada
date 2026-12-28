@@ -1,0 +1,68 @@
+{{- $port := 4000 }}
+{{- $folder := "/etc/colada" }}
+# Runs the gateway, which serves the app's views. Only the cluster can reach it, so a deploy adds its own way in.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: gateway
+      annotations:
+        # The gateway reads the views when it starts, so new ones have to restart it
+        checksum/schema: {{ .Values.schema | sha256sum }}
+    spec:
+      containers:
+        - name: gateway
+          image: {{ required "Set image, the gateway's image" .Values.image }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+          env:
+            - name: GATEWAY_PORT
+              value: {{ $port | quote }}
+            # The Service in the connector's chart
+            - name: CONNECTOR_URL
+              value: http://{{ .Release.Name }}-connector:50051
+            - name: SCHEMA_PATH
+              value: {{ $folder }}/schema.yaml
+          volumeMounts:
+            - name: schema
+              mountPath: {{ $folder }}
+      volumes:
+        - name: schema
+          configMap:
+            name: {{ .Release.Name }}-gateway
+---
+# The views clients can read
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-gateway
+  namespace: {{ .Release.Namespace }}
+data:
+  schema.yaml: {{ required "Set schema to the contents of schema.yaml, which colada build writes" .Values.schema | quote }}
+---
+# The gateway's address, which is this Service's name and port
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: gateway
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http

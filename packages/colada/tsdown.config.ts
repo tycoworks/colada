@@ -6,6 +6,7 @@ export default defineConfig({
 		{ from: "../worker/Dockerfile" },
 		{ from: "../worker/chart", to: "dist/charts", rename: "worker" },
 		{ from: "../connector/chart", to: "dist/charts", rename: "connector" },
+		{ from: "../gateway/chart", to: "dist/charts", rename: "gateway" },
 	],
 	entry: ["src/index.ts", "src/cli/index.ts"],
 	unbundle: true,

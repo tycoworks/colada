@@ -17,11 +17,14 @@ const CHANGED = "build/changed";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
+const SCHEMA_FILE = join(HELLO, "schema.yaml");
 
 const CONNECTOR = "../../packages/connector/dist/main.mjs";
+const GATEWAY = "../../packages/gateway/dist/main.mjs";
 const SERVICE_CHARTS = [
 	"../../packages/worker/chart",
 	"../../packages/connector/chart",
+	"../../packages/gateway/chart",
 ];
 
 function build(app: string, dir: string) {
@@ -53,6 +56,7 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 		"--set=worker.image=worker:1",
 		"--set=worker.restate.cluster=restate",
 		"--set=connector.image=connector:1",
+		"--set=gateway.image=gateway:1",
 		...options,
 	];
 	execFileSync("helm", ["lint", chart, ...values]);
@@ -90,12 +94,40 @@ const SETTINGS = {
 	DATABASE_CONNECTION_TIMEOUT_MS: "10000",
 };
 
-// The connector's Deployment, with its settings as Kubernetes has them
+// What the gateway gets
+const GATEWAY_SETTINGS = {
+	GATEWAY_PORT: "4000",
+	CONNECTOR_URL: "http://hello-connector:50051",
+	SCHEMA_PATH: "/etc/colada/schema.yaml",
+};
+
+// A container's settings as Kubernetes has them
+function toEnv(settings: Record<string, string>) {
+	return Object.entries(settings).map(([name, value]) => ({ name, value }));
+}
+
+function deployment(name: string, pod: object) {
+	return {
+		kind: "Deployment",
+		metadata: { name },
+		spec: { template: { spec: pod } },
+	};
+}
+
+const GATEWAY_DEPLOYMENT = deployment("hello-gateway", {
+	containers: [
+		{
+			image: "gateway:1",
+			ports: [{ name: "http", containerPort: 4000 }],
+			env: toEnv(GATEWAY_SETTINGS),
+			volumeMounts: [{ name: "schema", mountPath: "/etc/colada" }],
+		},
+	],
+	volumes: [{ name: "schema", configMap: { name: "hello-gateway" } }],
+});
+
+// The connector's Deployment, with the settings it gets
 function connector(settings: typeof SETTINGS) {
-	const env = Object.entries(settings).map(([name, value]) => ({
-		name,
-		value,
-	}));
 	const password = {
 		name: "DATABASE_PASSWORD",
 		valueFrom: {
@@ -105,26 +137,22 @@ function connector(settings: typeof SETTINGS) {
 	const container = {
 		image: "connector:1",
 		ports: [{ name: "grpc", containerPort: 50051 }],
-		env: [...env, password],
+		env: [...toEnv(settings), password],
 	};
-	return {
-		kind: "Deployment",
-		metadata: { name: "hello-connector" },
-		spec: { template: { spec: { containers: [container] } } },
-	};
+	return deployment("hello-connector", { containers: [container] });
 }
 
 await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
 
-await test("the chart runs a connector on the app's database, and holds its views", () => {
+await test("the chart runs a connector on the app's database, and a gateway that serves its views", () => {
 	build(APP, HELLO);
 	const installed = manifests(HELLO);
 	assert.partialDeepStrictEqual(installed, [
 		{
 			kind: "ConfigMap",
-			metadata: { name: "hello-connector" },
+			metadata: { name: "hello-gateway" },
 			data: { "schema.yaml": SCHEMA },
 		},
 		{
@@ -132,10 +160,16 @@ await test("the chart runs a connector on the app's database, and holds its view
 			metadata: { name: "hello-connector" },
 			spec: { ports: [{ port: 50051, targetPort: "grpc" }] },
 		},
+		{
+			kind: "Service",
+			metadata: { name: "hello-gateway" },
+			spec: { ports: [{ port: 4000, targetPort: "http" }] },
+		},
 		connector(SETTINGS),
+		GATEWAY_DEPLOYMENT,
 	]);
 	// No worker, since the app has no mutations
-	assert.equal(installed.length, 3);
+	assert.equal(installed.length, 5);
 });
 
 await test("a deploy can change the app's settings", () => {
@@ -155,22 +189,38 @@ await test("a deploy can change the app's settings", () => {
 	);
 });
 
-await test(
-	"the settings the chart gives are all that the connector needs",
-	{ timeout: 10_000 },
-	async () => {
-		const { PATH } = process.env;
-		// Any free port, since another program may have the chart's
-		const settings = { ...SETTINGS, CONNECTOR_PORT: "0" };
-		const running = spawn("node", [CONNECTOR], {
-			env: { PATH, ...settings, DATABASE_PASSWORD: "" },
-			stdio: ["ignore", "pipe", "inherit"],
-		});
-		const output: unknown[] = await once(running.stdout, "data");
-		assert.match(output.join(), /"msg":"Listening"/);
-		running.kill();
-	},
-);
+writeFileSync(SCHEMA_FILE, SCHEMA);
+// Each service and the chart's settings for it. The port is any free one, since another program may have the chart's,
+// and the rest is what the cluster would add.
+const SERVICES: [string, string, object][] = [
+	[
+		"connector",
+		CONNECTOR,
+		{ ...SETTINGS, CONNECTOR_PORT: "0", DATABASE_PASSWORD: "" },
+	],
+	[
+		"gateway",
+		GATEWAY,
+		{ ...GATEWAY_SETTINGS, GATEWAY_PORT: "0", SCHEMA_PATH: SCHEMA_FILE },
+	],
+];
+
+for (const [service, main, settings] of SERVICES) {
+	await test(
+		`the settings the chart gives are all that the ${service} needs`,
+		{ timeout: 10_000 },
+		async () => {
+			const { PATH } = process.env;
+			const running = spawn("node", [main], {
+				env: { PATH, ...settings },
+				stdio: ["ignore", "pipe", "inherit"],
+			});
+			const output: unknown[] = await once(running.stdout, "data");
+			assert.match(output.join(), /"msg":"Listening"/);
+			running.kill();
+		},
+	);
+}
 
 await test("a setting that looks like a number stays text", () => {
 	const user = "1_000";
@@ -181,7 +231,7 @@ await test("a setting that looks like a number stays text", () => {
 	]);
 });
 
-await test("an app that drops its database loses its connector", () => {
+await test("an app that drops its database loses its connector and gateway", () => {
 	build(APP_WITH_WORKER, CHANGED);
 	build(changedApp(CHANGED, "port: 9080, database: undefined"), CHANGED);
 	const [worker, ...others] = manifests(CHANGED);
