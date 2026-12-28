@@ -14,3 +14,7 @@ allowBuilds:
   # Their install scripts only warn about the version range that names them
   "@apollo/protobufjs": false
   protobufjs: false
+
+# Packages can't give instructions to the AI tools that work on this repo
+skills:
+  dirs: []
