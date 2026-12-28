@@ -93,8 +93,8 @@ function relateSources({ sources: views }: Schema, sources: Source[]): void {
 	for (const [view, { foreign_keys }] of views) {
 		for (const [column, referenced] of foreign_keys) {
 			for (const source of reading(view)) {
-				for (const target of reading(referenced)) {
-					relate(source, column, target);
+				for (const target of reading(referenced.source)) {
+					relate(source, column, target, referenced.column);
 				}
 			}
 		}
@@ -102,17 +102,21 @@ function relateSources({ sources: views }: Schema, sources: Source[]): void {
 }
 
 // Relates a source to the one its column references, and that one back to it
-function relate(source: Source, column: string, target: Source): void {
-	const key = target.view.key.name;
+function relate(
+	source: Source,
+	column: string,
+	target: Source,
+	relatedColumn: string,
+): void {
 	addRelationship(source, {
 		source: target,
 		column,
-		relatedColumn: key,
+		relatedColumn,
 		many: false,
 	});
 	addRelationship(target, {
 		source,
-		column: key,
+		column: relatedColumn,
 		relatedColumn: column,
 		many: true,
 	});

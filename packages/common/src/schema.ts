@@ -21,8 +21,10 @@ const Schema = z.strictObject({
 			primary_key: Name,
 			// Each column's type, which is a Postgres type or one of the enums
 			columns: mapping(Name),
-			// The source each column references
-			foreign_keys: optionalMapping(Name),
+			// The column of another source that each column references
+			foreign_keys: optionalMapping(
+				z.strictObject({ source: Name, column: Name }),
+			),
 		}),
 	),
 	// The names callers use

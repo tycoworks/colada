@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { options, startOnTables } from "./database.ts";
 
-// A position is the total of its trades, so one change can reach both. Trade 4 has no fills.
+// A position is the total of its trades, so one change can reach both. Trade 4 has no fills. A limit is on a symbol,
+// which isn't a position's key, and no position has the last one's.
 const TABLES = [
 	"create table instruments (id int, symbol text)",
 	"insert into instruments values (1, 'MSFT'), (2, 'AAPL'), (3, 'IBM')",
@@ -13,10 +14,11 @@ const TABLES = [
 	"insert into trades values ('1', 1, 1, 10), ('2', 1, 1, 20), ('4', 2, null, 40)",
 	"create table fills (id int, trade_id text, price numeric)",
 	"insert into fills values (1, '1', 1.5), (2, '1', 1.25), (3, '2', 2)",
-	"create table limits (id int, instrument_id int, position_limit int)",
-	"insert into limits values (1, 1, 100), (2, 2, 200)",
-	`create view positions as select instrument_id, sum(quantity)::int4 as quantity
-		from trades group by instrument_id`,
+	"create table limits (id int, symbol text, position_limit int)",
+	"insert into limits values (1, 'MSFT', 100), (2, 'AAPL', 200), (3, 'IBM', 300)",
+	`create view positions as select instrument_id, symbol, sum(quantity)::int4 as quantity
+		from trades join instruments on instruments.id = instrument_id
+		group by instrument_id, symbol`,
 ];
 
 const SCHEMA = `
@@ -35,9 +37,10 @@ sources:
     primary_key: instrument_id
     columns:
       instrument_id: int4
+      symbol: text
       quantity: int4
     foreign_keys:
-      instrument_id: instruments
+      instrument_id: { source: instruments, column: id }
   trades:
     primary_key: id
     columns:
@@ -46,8 +49,8 @@ sources:
       trader_id: int4
       quantity: int4
     foreign_keys:
-      instrument_id: positions
-      trader_id: traders
+      instrument_id: { source: positions, column: instrument_id }
+      trader_id: { source: traders, column: id }
   fills:
     primary_key: id
     columns:
@@ -55,15 +58,15 @@ sources:
       trade_id: text
       price: numeric
     foreign_keys:
-      trade_id: trades
+      trade_id: { source: trades, column: id }
   limits:
     primary_key: id
     columns:
       id: int4
-      instrument_id: int4
+      symbol: text
       position_limit: int4
     foreign_keys:
-      instrument_id: positions
+      symbol: { source: positions, column: symbol }
 
 api:
   instruments:
@@ -281,6 +284,29 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 			await gateway.change("delete from trades where instrument_id = 1");
 			const closed = remove("2", { fills: [remove(3)] });
 			await nextIs([remove(1, { trades: [closed] })]);
+			await leave();
+		},
+	);
+
+	await test(
+		"has other rows once the column they match changes",
+		options,
+		async () => {
+			const { nextIs, leave } = subscribe(
+				"positions",
+				`(where: { instrument_id: { _eq: 1 } }) {
+				operation key data { symbol }
+				limits { operation key data { position_limit } }
+			}`,
+			);
+			const limits = [insert(1, { position_limit: 100 })];
+			await nextIs([insert(1, { symbol: "MSFT" }, { limits })]);
+
+			await gateway.change(
+				"update instruments set symbol = 'IBM' where id = 1",
+			);
+			const changed = [remove(1), insert(3, { position_limit: 300 })];
+			await nextIs([update(1, { symbol: "IBM" }, { limits: changed })]);
 			await leave();
 		},
 	);

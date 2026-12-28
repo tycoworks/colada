@@ -2,6 +2,7 @@
 import type { Column, View } from "@tycoworks/colada-common";
 import type { Relationship } from "../config/types.ts";
 import type { Arguments } from "../database/arguments.ts";
+import { columnOf } from "../database/columns.ts";
 
 export interface Selection {
 	columns: Column[];
@@ -17,15 +18,17 @@ export interface Related {
 	selection: Selection;
 }
 
-// The same selection with each view's key as its first column, whether or not the request selects it, since it tells
-// rows apart
+// The same selection with the columns that nesting needs, whether or not the request selects them. Each view's key is
+// first, since it tells rows apart, and then the columns that its lists match.
 export function withKeys(
-	{ key }: View,
+	view: View,
 	{ columns, args, related }: Selection,
 ): Selection {
-	const others = columns.filter(({ name }) => name !== key.name);
+	const matched = related
+		.filter(({ relationship }) => relationship.many)
+		.map(({ relationship }) => columnOf(view, relationship.column));
 	return {
-		columns: [key, ...others],
+		columns: [...new Set([view.key, ...matched, ...columns])],
 		args,
 		related: related.map(({ name, relationship, selection }) => ({
 			name,

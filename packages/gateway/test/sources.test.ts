@@ -33,10 +33,11 @@ const positions = {
 	primary_key: "id",
 	columns: { id: "int4", symbol: "text" },
 };
+const position = { source: "positions", column: "id" };
 const trades = {
 	primary_key: "id",
 	columns: { id: "int4", position_id: "int4" },
-	foreign_keys: { position_id: "positions" },
+	foreign_keys: { position_id: position },
 };
 const sources = { positions, trades };
 const serve = ["query", "subscription"];
@@ -63,7 +64,7 @@ sources:
       instrument_id: int4
       status: trade_status
     foreign_keys:
-      instrument_id: positions
+      instrument_id: { source: positions, column: instrument_id }
 
 api:
   positions:
@@ -215,7 +216,10 @@ const mistakes: [string, object, string][] = [
 	[
 		"a foreign key on an unknown column, even in a view api doesn't name",
 		{
-			sources: { positions, trades: { ...trades, foreign_keys: { a: "b" } } },
+			sources: {
+				positions,
+				trades: { ...trades, foreign_keys: { a: position } },
+			},
 			api: { positions: api.positions },
 		},
 		"Source 'trades' has a foreign key on unknown column 'a'",
@@ -224,6 +228,20 @@ const mistakes: [string, object, string][] = [
 		"a foreign key to an unknown source",
 		{ sources: { trades }, api: { trades: api.trades } },
 		"Source 'trades' has a foreign key to unknown source 'positions'",
+	],
+	[
+		"a foreign key to an unknown column",
+		{
+			sources: {
+				positions,
+				trades: {
+					...trades,
+					foreign_keys: { position_id: { ...position, column: "key" } },
+				},
+			},
+			api,
+		},
+		"Source 'trades' has a foreign key to unknown column 'key' of source 'positions'",
 	],
 	[
 		"a name that reads an unknown source",
@@ -261,7 +279,7 @@ const mistakes: [string, object, string][] = [
 				positions,
 				trades: {
 					...trades,
-					foreign_keys: { id: "positions", position_id: "positions" },
+					foreign_keys: { id: position, position_id: position },
 				},
 			},
 			api,
@@ -272,7 +290,7 @@ const mistakes: [string, object, string][] = [
 		"a foreign key from a source to itself",
 		{
 			sources: {
-				positions: { ...positions, foreign_keys: { id: "positions" } },
+				positions: { ...positions, foreign_keys: { id: position } },
 			},
 			api: { positions: api.positions },
 		},

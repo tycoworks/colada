@@ -66,7 +66,16 @@ function checkForeignKeys({ sources: views }: Schema): void {
 		const use = `Source '${view}' has a foreign key`;
 		for (const [column, referenced] of foreign_keys) {
 			lookup(columns, column, `${use} on unknown column '${column}'`);
-			lookup(views, referenced, `${use} to unknown source '${referenced}'`);
+			const { columns: others } = lookup(
+				views,
+				referenced.source,
+				`${use} to unknown source '${referenced.source}'`,
+			);
+			lookup(
+				others,
+				referenced.column,
+				`${use} to unknown column '${referenced.column}' of source '${referenced.source}'`,
+			);
 		}
 	}
 }

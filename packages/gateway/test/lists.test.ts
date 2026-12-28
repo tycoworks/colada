@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import { options, startOnTables } from "./database.ts";
 
 // Position 3 has no trades and no limits, and trade 9 has no fills and no position. A trade's key is text, and
-// trade 1 shares its key with a position and a limit.
+// trade 1 shares its key with a position and a limit. A limit is on a symbol, which isn't a position's key.
 const TABLES = [
 	"create table traders (id int, name text)",
 	"insert into traders values (1, 'Ann'), (2, 'Bea')",
@@ -16,8 +16,8 @@ const TABLES = [
 		('4', 2, 2, 40, 'Booked'), ('5', 2, null, 50, 'Submitted'), ('9', null, 1, 90, 'Booked')`,
 	"create table fills (id int, trade_id text, price numeric)",
 	"insert into fills values (1, '1', 1.5), (2, '1', 1.25), (3, '4', 2)",
-	"create table limits (id int, instrument_id int, position_limit int)",
-	"insert into limits values (1, 1, 100), (2, 1, 200), (3, 2, 300)",
+	"create table limits (id int, symbol text, position_limit int)",
+	"insert into limits values (1, 'MSFT', 100), (2, 'MSFT', 200), (3, 'AAPL', 300)",
 ];
 
 // The statuses aren't in the order of the alphabet
@@ -38,7 +38,7 @@ sources:
       symbol: text
       trader_id: int4
     foreign_keys:
-      trader_id: traders
+      trader_id: { source: traders, column: id }
   trades:
     primary_key: id
     columns:
@@ -48,8 +48,8 @@ sources:
       quantity: int4
       status: trade_status
     foreign_keys:
-      instrument_id: positions
-      trader_id: traders
+      instrument_id: { source: positions, column: instrument_id }
+      trader_id: { source: traders, column: id }
   fills:
     primary_key: id
     columns:
@@ -57,15 +57,15 @@ sources:
       trade_id: text
       price: numeric
     foreign_keys:
-      trade_id: trades
+      trade_id: { source: trades, column: id }
   limits:
     primary_key: id
     columns:
       id: int4
-      instrument_id: int4
+      symbol: text
       position_limit: int4
     foreign_keys:
-      instrument_id: positions
+      symbol: { source: positions, column: symbol }
 
 api:
   traders:
@@ -157,7 +157,7 @@ await describe("a list in a row", options, async () => {
 				id
 				positions {
 					symbol
-					limits(order_by: [{ id: asc }]) { position_limit }
+					limits(order_by: [{ id: asc }]) { position_limit positions { instrument_id } }
 					trades(order_by: [{ id: desc }], limit: 2) {
 						id
 						traders { name }
@@ -175,7 +175,10 @@ await describe("a list in a row", options, async () => {
 						id: "1",
 						positions: {
 							symbol: "MSFT",
-							limits: [{ position_limit: 100 }, { position_limit: 200 }],
+							limits: [
+								{ position_limit: 100, positions: { instrument_id: 1 } },
+								{ position_limit: 200, positions: { instrument_id: 1 } },
+							],
 							trades: [
 								{ id: "3", traders, fills: [] },
 								{ id: "2", traders: { name: "Bea" }, fills: [] },
@@ -190,7 +193,9 @@ await describe("a list in a row", options, async () => {
 						id: "5",
 						positions: {
 							symbol: "AAPL",
-							limits: [{ position_limit: 300 }],
+							limits: [
+								{ position_limit: 300, positions: { instrument_id: 2 } },
+							],
 							trades: [
 								{ id: "5", traders: null, fills: [] },
 								{

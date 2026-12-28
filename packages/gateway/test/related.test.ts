@@ -33,8 +33,8 @@ sources:
       quantity: int4
       status: trade_status
     foreign_keys:
-      instrument_id: positions
-      trader_id: traders
+      instrument_id: { source: positions, column: instrument_id }
+      trader_id: { source: traders, column: id }
   traders:
     primary_key: id
     columns:
@@ -47,7 +47,7 @@ sources:
       symbol: text
       limit_id: int4
     foreign_keys:
-      limit_id: limits
+      limit_id: { source: limits, column: id }
   limits:
     primary_key: id
     columns:
