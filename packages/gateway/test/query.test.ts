@@ -132,11 +132,14 @@ const EVERY_VALUE = {
 	bytea: "\\x0102",
 };
 
-let query: Awaited<ReturnType<typeof startOnTables>>["query"];
+type Gateway = Awaited<ReturnType<typeof startOnTables>>;
+
+let query: Gateway["query"];
+let subscribe: Gateway["subscribe"];
 let stop: () => Promise<void>;
 
 async function start() {
-	({ query, stop } = await startOnTables(TABLES, SCHEMA));
+	({ query, subscribe, stop } = await startOnTables(TABLES, SCHEMA));
 }
 
 const Answer = z.object({
@@ -207,6 +210,17 @@ await describe("a query", options, async () => {
 		assert.deepEqual(await query(request), {
 			data: { trades: [{ every_type: [EVERY_VALUE] }, { every_type: [] }] },
 		});
+	});
+
+	await test("gives each type of value in a subscription", async () => {
+		const columns = Object.keys(EVERY_VALUE).join(" ");
+		const messages = subscribe(
+			`subscription { live { key data { ${columns} } } }`,
+		);
+		assert.deepEqual((await messages.next()).value, {
+			data: { live: [{ key: 1, data: EVERY_VALUE }] },
+		});
+		await messages.return?.();
 	});
 
 	await test("can find a row by each type of value, as it's given", async () => {

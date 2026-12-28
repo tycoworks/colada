@@ -20,6 +20,7 @@ const TABLES = [
 	`create view positions as select instrument_id, symbol, sum(quantity)::int4 as quantity
 		from trades join instruments on instruments.id = instrument_id
 		group by instrument_id, symbol`,
+	"create view requests as select id, instrument_id from trades where status = 'Pending'",
 ];
 
 const SCHEMA = `
@@ -56,6 +57,13 @@ sources:
     foreign_keys:
       instrument_id: { source: positions, column: instrument_id }
       trader_id: { source: traders, column: id }
+  requests:
+    primary_key: id
+    columns:
+      id: text
+      instrument_id: int4
+    foreign_keys:
+      instrument_id: { source: positions, column: instrument_id }
   fills:
     primary_key: id
     columns:
@@ -92,6 +100,9 @@ api:
   trades:
     source: trades
     serve: [subscription]
+  requests:
+    source: requests
+    serve: [query]
   fills:
     source: fills
     serve: [query]
@@ -351,6 +362,36 @@ await describe("a list in a subscription", { skip: options.skip }, async () => {
 				"update trades set status = 'Pending' where id = '1'",
 			);
 			await nextIs([{ key: 1, trades: [remove("1")] }]);
+			await leave();
+		},
+	);
+
+	await test(
+		"changes together with another, when one change reaches both",
+		options,
+		async () => {
+			const { nextIs, leave } = subscribe(
+				"positions",
+				`(where: { instrument_id: { _eq: 1 } }) {
+				key
+				trades(where: { status: { _eq: Booked } }) { operation key }
+				requests { operation key }
+			}`,
+			);
+			const first = {
+				trades: [{ operation: "INSERT", key: "1" }],
+				requests: [{ operation: "INSERT", key: "2" }],
+			};
+			await nextIs([{ key: 1, ...first }]);
+
+			await gateway.change(
+				"update trades set status = 'Booked' where id = '2'",
+			);
+			const booked = {
+				trades: [{ operation: "INSERT", key: "2" }],
+				requests: [{ operation: "DELETE", key: "2" }],
+			};
+			await nextIs([{ key: 1, ...booked }]);
 			await leave();
 		},
 	);

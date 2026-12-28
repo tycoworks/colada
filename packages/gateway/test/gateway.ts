@@ -22,6 +22,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const url = `http://localhost:${String(port)}/graphql`;
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
+		url,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string, variables: Variables = {}) =>
 			client.iterate({ query, variables }),
