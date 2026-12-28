@@ -1,4 +1,3 @@
-{{- $healthPort := 8081 }}
 {{- $metricsPort := 9464 }}
 # Runs the worker, in the release's namespace. Restate's operator registers it with Restate, and each
 # change to the pods is a new version, which gets new work while the old one finishes what it started.
@@ -33,20 +32,16 @@ spec:
             # The operator registers the port with this name
             - name: restate
               containerPort: {{ .Values.port }}
-            - name: health
-              containerPort: {{ $healthPort }}
             - name: metrics
               containerPort: {{ $metricsPort }}
           readinessProbe:
             tcpSocket: { port: restate }
-          # Restarted when it stops answering
+          # Restarted when it stops answering. Kubernetes asks over HTTP/1, and Restate's SDK only answers HTTP/2.
           livenessProbe:
-            httpGet: { path: /, port: health }
+            httpGet: { path: /metrics, port: metrics }
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
-            - name: HEALTH_PORT
-              value: {{ $healthPort | quote }}
             - name: METRICS_PORT
               value: {{ $metricsPort | quote }}
             - name: OTEL_SERVICE_NAME

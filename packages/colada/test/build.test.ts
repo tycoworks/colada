@@ -183,16 +183,11 @@ const WORKER_DEPLOYMENT = {
 				containers: [
 					{
 						image: "worker:1",
-						ports: [
-							{ name: "restate", containerPort: 9080 },
-							{ name: "health", containerPort: 8081 },
-							METRICS,
-						],
+						ports: [{ name: "restate", containerPort: 9080 }, METRICS],
 						readinessProbe: { tcpSocket: { port: "restate" } },
-						livenessProbe: { httpGet: { path: "/", port: "health" } },
+						livenessProbe: { httpGet: { path: "/metrics", port: "metrics" } },
 						env: toEnv({
 							PORT: "9080",
-							HEALTH_PORT: "8081",
 							METRICS_PORT: "9464",
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
