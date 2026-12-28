@@ -3,10 +3,17 @@ import { fromJsonString } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
+import { log } from "@tycoworks/colada-common";
 import { ConnectorService } from "@tycoworks/colada-protocol";
+import {
+	Health,
+	HealthCheckResponse_ServingStatus as ServingStatus,
+} from "@tycoworks/colada-protocol/health";
 import assert from "node:assert/strict";
 
 export interface Connector {
+	// Whether the connector answers, and can reach its database
+	isReady(signal: AbortSignal): Promise<boolean>;
 	// Aborting a call's signal ends it
 	query(statement: Statement, signal?: AbortSignal): Promise<Row[]>;
 	// The rows, then every change to them. The key is the columns that identify a row, by name.
@@ -37,11 +44,19 @@ export interface Changes {
 export type Row = unknown[];
 
 export function connectTo(url: string): Connector {
-	const client = createClient(
-		ConnectorService,
-		createGrpcTransport({ baseUrl: url }),
-	);
+	const transport = createGrpcTransport({ baseUrl: url });
+	const client = createClient(ConnectorService, transport);
+	const health = createClient(Health, transport);
 	return {
+		async isReady(signal) {
+			try {
+				const { status } = await health.check({}, { signal });
+				return status === ServingStatus.SERVING;
+			} catch (error) {
+				log.warn({ err: error }, "The connector didn't answer");
+				return false;
+			}
+		},
 		async query(statement, signal) {
 			const responses = await Array.fromAsync(
 				client.query(toRequest(statement), { signal }),

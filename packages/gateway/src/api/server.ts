@@ -7,9 +7,11 @@ import type { IResolvers } from "@graphql-tools/utils";
 import { composeServices } from "@theguild/federation-composition";
 import { log } from "@tycoworks/colada-common";
 import { parse } from "graphql";
+import { useReadinessCheck } from "graphql-yoga";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import type { Connector } from "../database/connector.ts";
 import { checkVariables } from "./validation.ts";
 
 // The app's views, as one of the APIs the gateway puts together, and as the way it calls that one
@@ -21,17 +23,24 @@ export async function serve(
 	port: number,
 	schema: string,
 	resolvers: IResolvers,
+	connector: Connector,
 ): Promise<() => void> {
+	const readiness = useReadinessCheck({
+		endpoint: "/ready",
+		check: ({ request }) => connector.isReady(request.signal),
+	});
 	const views = makeExecutableSchema({ typeDefs: schema, resolvers });
 	const gateway = createGatewayRuntime({
 		logging: new Logger({ writers: [new PinoLogWriter(log)] }),
-		plugins: () => [checkVariables],
+		plugins: () => [checkVariables, readiness],
 		supergraph: toSupergraph(schema),
 		transportEntries: { [VIEWS]: { kind: VIEWS } },
 		transports: {
 			[VIEWS]: { getSubgraphExecutor: () => createDefaultExecutor(views) },
 		},
 	});
+	// Otherwise it loads the schema on the first request
+	await gateway.getSchema();
 	const server = createServer((request, response) => {
 		void gateway(request, response);
 	});

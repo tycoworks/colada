@@ -9,6 +9,7 @@ const port = envInteger("GATEWAY_PORT");
 const connector = connectTo(env("CONNECTOR_URL"));
 const sources = loadSources(env("SCHEMA_PATH"));
 const schema = generateSchema(sources);
-const stop = await serve(port, schema, buildResolvers(sources, connector));
+const resolvers = buildResolvers(sources, connector);
+const stop = await serve(port, schema, resolvers, connector);
 log.info({ port }, "Listening");
 stopOnSigterm(stop);

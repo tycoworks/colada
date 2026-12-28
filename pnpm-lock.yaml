@@ -344,6 +344,9 @@ importers:
       graphql:
         specifier: ^17.1.0
         version: 17.1.0
+      graphql-yoga:
+        specifier: ^6.2.1
+        version: 6.2.1(graphql@17.1.0)(pino@10.4.0)
     devDependencies:
       get-port:
         specifier: ^7.2.0

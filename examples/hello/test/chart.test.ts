@@ -119,6 +119,7 @@ const GATEWAY_DEPLOYMENT = deployment("hello-gateway", {
 		{
 			image: "gateway:1",
 			ports: [{ name: "http", containerPort: 4000 }],
+			readinessProbe: { httpGet: { path: "/ready", port: "http" } },
 			env: toEnv(GATEWAY_SETTINGS),
 			volumeMounts: [{ name: "schema", mountPath: "/etc/colada" }],
 		},

@@ -19,10 +19,13 @@ export async function startGateway(schema: string, connectorUrl: string) {
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,
 	});
-	const url = `http://localhost:${String(port)}/graphql`;
+	const origin = `http://localhost:${String(port)}`;
+	const url = `${origin}/graphql`;
 	const client = createClient({ url, retryAttempts: 0 });
 	return {
 		url,
+		// Asks as Kubernetes does
+		isReady: async () => (await fetch(`${origin}/ready`)).ok,
 		query: (query: string, options?: QueryOptions) => ask(url, query, options),
 		subscribe: (query: string, variables: Variables = {}) =>
 			client.iterate({ query, variables }),

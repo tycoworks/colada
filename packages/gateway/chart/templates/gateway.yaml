@@ -27,6 +27,9 @@ spec:
           ports:
             - name: http
               containerPort: {{ $port }}
+          # Not ready while the connector isn't
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
           env:
             - name: GATEWAY_PORT
               value: {{ $port | quote }}
