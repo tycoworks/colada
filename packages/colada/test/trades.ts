@@ -1,14 +1,16 @@
 // The hello app with trades, which have an enum and reference their positions by key, and limits, which reference
-// them by symbol
-import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
+// them by symbol. The positions are in a schema.
+import { integer, pgEnum, pgSchema, pgView, text } from "drizzle-orm/pg-core";
 import app from "../../../examples/hello/app.ts";
 
 const tradeStatus = pgEnum("trade_status", ["Submitted", "Booked"]);
 
-const positions = pgView("positions", {
-	instrument_id: integer().primaryKey(),
-	symbol: text().unique(),
-}).existing();
+const positions = pgSchema("risk")
+	.view("positions", {
+		instrument_id: integer().primaryKey(),
+		symbol: text().unique(),
+	})
+	.existing();
 
 const trades = pgView("trades", {
 	id: text().primaryKey(),

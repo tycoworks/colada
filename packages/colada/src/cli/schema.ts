@@ -44,6 +44,7 @@ export interface Views {
 
 // Throws if a view has a mistake
 export function writeSchema(views: Views): string {
+	checkViewNames(views);
 	const schema = stringify({
 		enums: enums(views),
 		// The views in the database
@@ -68,11 +69,21 @@ function enums(views: Views) {
 	);
 }
 
+// Every view is listed by its name, so two can't share one, even in different schemas
+function checkViewNames(views: Views): void {
+	const names = [...new Set(allOf(views))].map(nameOf);
+	const repeated = names.find((name, index) => names.indexOf(name) < index);
+	if (repeated !== undefined) {
+		throw new Error(`Two views are called '${repeated}'`);
+	}
+}
+
 function sources(views: Views) {
 	return Object.fromEntries(
 		allOf(views).map((view) => [
 			nameOf(view),
 			{
+				schema: getViewConfig(view).schema,
 				primary_key: keyOf(view),
 				columns: columnTypes(view),
 				foreign_keys: foreignKeysOf(view),

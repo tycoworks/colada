@@ -3,7 +3,7 @@ import type { PostgresType, View } from "@tycoworks/colada-common";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { QueryBuilder, type PgSelectQueryBuilder } from "drizzle-orm/pg-core";
 import type { Relationship } from "../config/types.ts";
-import { identifier, qualified } from "../database/columns.ts";
+import { fullName, identifier, qualified } from "../database/columns.ts";
 import type { Statement } from "../database/connector.ts";
 import {
 	selectRows,
@@ -63,7 +63,7 @@ export function joinRelated(rows: PgSelectQueryBuilder, joins: Join[]): void {
 	for (const { table, holder, relationship } of joins) {
 		const { source, column, relatedColumn } = relationship;
 		rows.leftJoin(
-			sql`${identifier(source.view.name)} as ${identifier(table)}`,
+			sql`${fullName(source.view)} as ${identifier(table)}`,
 			eq(qualified(table, relatedColumn), qualified(holder, column)),
 		);
 	}

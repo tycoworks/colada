@@ -282,12 +282,13 @@ await test("each column has its name in the database, and its type's name in Pos
 	]);
 });
 
-await test("the chart holds the views' enums, and the columns they reference", () => {
+await test("the chart holds the views' schemas and enums, and the columns they reference", () => {
 	build(APP_WITH_TRADES, TRADES);
 	const schema = stringify({
 		enums: { trade_status: ["Submitted", "Booked"] },
 		sources: {
 			positions: {
+				schema: "risk",
 				primary_key: "instrument_id",
 				columns: { instrument_id: "int4", symbol: "text" },
 				foreign_keys: {},
@@ -302,7 +303,9 @@ await test("the chart holds the views' enums, and the columns they reference", (
 			limits: {
 				primary_key: "id",
 				columns: { id: "int4", symbol: "text" },
-				foreign_keys: { symbol: { source: "positions", column: "symbol" } },
+				foreign_keys: {
+					symbol: { source: "positions", column: "symbol" },
+				},
 			},
 		},
 		api: {
@@ -329,6 +332,14 @@ const MISTAKES: [string, string, RegExp][] = [
 		"a view with two keys",
 		`queries: { trades: pg.pgView("trades", { ${ID}, side: pg.text().primaryKey() }).existing() }`,
 		/View 'trades' needs one column marked with \.primaryKey\(\)/,
+	],
+	[
+		"two views with one name, in different schemas",
+		`queries: {
+			trades: pg.pgView("trades", { ${ID} }).existing(),
+			risks: pg.pgSchema("risk").view("trades", { ${ID} }).existing(),
+		}`,
+		/Two views are called 'trades'/,
 	],
 	[
 		"a type the gateway doesn't know",

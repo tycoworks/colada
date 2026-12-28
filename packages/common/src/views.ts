@@ -3,6 +3,7 @@ import type { Schema } from "./schema.ts";
 
 // A table or view in the database. We call either one a view.
 export interface View {
+	schema?: string;
 	name: string;
 	key: Column;
 	columns: Map<string, Column>;
@@ -49,14 +50,15 @@ export type PostgresType = (typeof PostgresType)[keyof typeof PostgresType];
 export function readViews(schema: Schema): Map<string, View> {
 	checkForeignKeys(schema);
 	const views = new Map<string, View>();
-	for (const [name, { primary_key, columns: types }] of schema.sources) {
+	for (const [name, source] of schema.sources) {
+		const { primary_key, columns: types } = source;
 		const columns = readColumns(name, types, schema.enums);
 		const key = lookup(
 			columns,
 			primary_key,
 			`Source '${name}' has unknown column '${primary_key}' as its primary key`,
 		);
-		views.set(name, { name, key, columns });
+		views.set(name, { schema: source.schema, name, key, columns });
 	}
 	return views;
 }

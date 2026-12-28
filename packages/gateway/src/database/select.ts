@@ -7,7 +7,7 @@ import {
 	InvalidArgumentsError,
 	type Arguments,
 } from "./arguments.ts";
-import { columnOf, identifier, qualified, rank } from "./columns.ts";
+import { columnOf, fullName, qualified, rank } from "./columns.ts";
 import type { Statement } from "./connector.ts";
 import { toCondition } from "./filter.ts";
 
@@ -35,7 +35,7 @@ function viewRows(view: View, columns: Column[], args: Arguments, match?: SQL) {
 	const { where, limit, offset } = args;
 	const rows = new QueryBuilder()
 		.select(toFields(view.name, columns))
-		.from(identifier(view.name))
+		.from(fullName(view))
 		.where(and(match, where ? toCondition(view, where) : undefined))
 		.orderBy(...toSorts(view, view.name, args))
 		.$dynamic();

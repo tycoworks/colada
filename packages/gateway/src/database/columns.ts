@@ -1,4 +1,4 @@
-// Finds a view's columns, and writes them in SQL
+// Finds a view's columns, and writes them and the view's name in SQL
 import { lookup, type Column, type View } from "@tycoworks/colada-common";
 import { sql, type SQL } from "drizzle-orm";
 
@@ -8,6 +8,10 @@ export function columnOf({ name, columns }: View, column: string): Column {
 
 export function identifier(name: string): SQL {
 	return sql`${sql.identifier(name)}`;
+}
+
+export function fullName({ schema, name }: View): SQL {
+	return schema === undefined ? identifier(name) : qualified(schema, name);
 }
 
 // A column with its table's name before it, as in "positions"."symbol"
