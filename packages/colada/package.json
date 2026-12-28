@@ -21,6 +21,8 @@
 	],
 	"scripts": {
 		"build": "tsdown",
+		"test": "node --test \"test/**/*.test.ts\"",
+		"test:deploy": "node --test test/deploy.ts",
 		"typecheck": "tsc"
 	},
 	"engines": {

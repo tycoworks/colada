@@ -3,17 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test \"test/**/*.test.ts\"",
-		"test:deploy": "node --test test/deploy.ts",
 		"typecheck": "tsc"
 	},
 	"dependencies": {
 		"@tycoworks/colada": "workspace:*",
-		"@tycoworks/colada-worker": "workspace:*",
 		"drizzle-orm": "1.0.0-rc.6"
-	},
-	"devDependencies": {
-		"@restatedev/restate-server": "1.8.2",
-		"yaml": "^2.9.1"
 	}
 }

@@ -24,8 +24,8 @@ jobs:
       - parallel:
           - name: Worker Image
             run: |
-              pnpm --filter hello exec colada build test/worker.ts build/image --name hello
-              docker build examples/hello/build/image
+              pnpm --filter @tycoworks/colada-worker exec colada build test/app.ts build/image --name hello
+              docker build packages/worker/build/image
           - name: Format Check
             run: pnpm format --list-different
           - name: Lint
@@ -67,20 +67,20 @@ jobs:
         run: kind load docker-image connector:test gateway:test
       - name: Start Materialize
         run: |
-          kubectl apply --filename examples/hello/test/materialize.yaml
+          kubectl apply --filename packages/colada/test/materialize.yaml
           kubectl rollout status deployment/materialize
           kubectl exec deployment/materialize -- \
             psql --host=localhost --port=6875 --username=materialize \
             --command="CREATE VIEW greetings AS SELECT 1 AS id, 'hello world' AS message"
       - name: Install The App
         run: |
-          pnpm --filter hello exec colada build app.ts build/deploy --name hello
+          pnpm --filter hello exec colada build app.ts build --name hello
           helm install hello packages/colada/chart --dependency-update --wait \
-            --values examples/hello/build/deploy/values.yaml \
+            --values examples/hello/build/values.yaml \
             --set connector.image=connector:test \
             --set gateway.image=gateway:test
       - name: Test
-        run: pnpm --filter hello test:deploy
+        run: pnpm --filter @tycoworks/colada test:deploy
       - name: Show The Pods
         if: failure()
         run: |

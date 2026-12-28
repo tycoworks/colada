@@ -60,7 +60,7 @@ Run each package's tests, once everything is built:
 pnpm test
 ```
 
-The hello example's tests need [Helm](https://helm.sh).
+The tests of colada and its worker need [Helm](https://helm.sh).
 
 The tests that read a database are skipped unless you name one.
 They create a database of their own and drop it at the end, so give them a Materialize that holds nothing you need:

@@ -1,7 +1,7 @@
 // The hello app with trades, which have an enum and reference their positions by key, and limits, which reference
 // them by symbol
 import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
-import app from "../app.ts";
+import app from "../../../examples/hello/app.ts";
 
 const tradeStatus = pgEnum("trade_status", ["Submitted", "Booked"]);
 

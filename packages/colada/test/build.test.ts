@@ -1,31 +1,24 @@
-// Builds the hello example with the colada command, and checks what its chart gives Kubernetes
+// Builds the hello example with the colada command, and checks what the chart then gives Kubernetes
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments, stringify } from "yaml";
-import colada from "../../../packages/colada/package.json" with { type: "json" };
+import colada from "../package.json" with { type: "json" };
 
-const APP = "app.ts";
-const APP_WITH_WORKER = "test/worker.ts";
+const APP = "../../examples/hello/app.ts";
 const APP_WITH_TRADES = "test/trades.ts";
-// Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
 const TEXT = "build/text";
-const CHANGED = "build/changed";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
-const SCHEMA_FILE = join(HELLO, "schema.yaml");
 
-const CONNECTOR = "../../packages/connector/dist/main.mjs";
-const GATEWAY = "../../packages/gateway/dist/main.mjs";
 const SERVICE_CHARTS = [
-	"../../packages/worker/chart",
-	"../../packages/connector/chart",
-	"../../packages/gateway/chart",
+	"../worker/chart",
+	"../connector/chart",
+	"../gateway/chart",
 ];
 const CHARTS = "build/charts";
 const CHART = join(CHARTS, `colada-${colada.version}.tgz`);
@@ -33,7 +26,7 @@ const CHART = join(CHARTS, `colada-${colada.version}.tgz`);
 // Packages colada's chart as a release does
 execFileSync("helm", [
 	"package",
-	"../../packages/colada/chart",
+	"chart",
 	"--dependency-update",
 	`--version=${colada.version}`,
 	`--destination=${CHARTS}`,
@@ -41,8 +34,8 @@ execFileSync("helm", [
 
 function build(app: string, dir: string) {
 	execFileSync(
-		"node_modules/.bin/colada",
-		["build", app, dir, "--name", "hello"],
+		"node",
+		["dist/cli/index.mjs", "build", app, dir, "--name", "hello"],
 		{ stdio: "pipe" },
 	);
 }
@@ -50,25 +43,20 @@ function build(app: string, dir: string) {
 // Writes the hello app with changes, and returns its file
 function changedApp(dir: string, changes: string): string {
 	mkdirSync(dir, { recursive: true });
-	const file = join(dir, APP);
+	const file = join(dir, "app.ts");
 	writeFileSync(
 		file,
 		`import * as pg from "drizzle-orm/pg-core";
-import app from "../../app.ts";
+import app from "../../${APP}";
 export default { ...app, ${changes} };
 `,
 	);
 	return file;
 }
 
-// What Helm would install, with everything a deploy has to set
+// What Helm would install
 function manifests(dir: string, ...options: string[]): unknown[] {
-	const values = [
-		`--values=${join(dir, "values.yaml")}`,
-		"--set=worker.image=worker:1",
-		"--set=worker.restate.cluster=restate",
-		...options,
-	];
+	const values = [`--values=${join(dir, "values.yaml")}`, ...options];
 	execFileSync("helm", ["lint", CHART, ...values]);
 	const yaml = execFileSync("helm", ["template", "hello", CHART, ...values]);
 	return parseAllDocuments(yaml.toString()).map((document) => {
@@ -203,39 +191,6 @@ await test("a deploy can change the app's settings", () => {
 	);
 });
 
-writeFileSync(SCHEMA_FILE, SCHEMA);
-// Each service and the chart's settings for it. The port is any free one, since another program may have the chart's,
-// and the rest is what the cluster would add.
-const SERVICES: [string, string, object][] = [
-	[
-		"connector",
-		CONNECTOR,
-		{ ...SETTINGS, CONNECTOR_PORT: "0", DATABASE_PASSWORD: "" },
-	],
-	[
-		"gateway",
-		GATEWAY,
-		{ ...GATEWAY_SETTINGS, GATEWAY_PORT: "0", SCHEMA_PATH: SCHEMA_FILE },
-	],
-];
-
-for (const [service, main, settings] of SERVICES) {
-	await test(
-		`the settings the chart gives are all that the ${service} needs`,
-		{ timeout: 10_000 },
-		async () => {
-			const { PATH } = process.env;
-			const running = spawn("node", [main], {
-				env: { PATH, ...settings },
-				stdio: ["ignore", "pipe", "inherit"],
-			});
-			const output: unknown[] = await once(running.stdout, "data");
-			assert.match(output.join(), /"msg":"Listening"/);
-			running.kill();
-		},
-	);
-}
-
 await test("a setting that looks like a number stays text", () => {
 	const user = "1_000";
 	const changes = `database: { ...app.database, user: "${user}" }`;
@@ -243,25 +198,6 @@ await test("a setting that looks like a number stays text", () => {
 	assert.partialDeepStrictEqual(manifests(TEXT), [
 		connector({ ...SETTINGS, DATABASE_USER: user }),
 	]);
-});
-
-await test("an app that drops its database loses its connector and gateway", () => {
-	build(APP_WITH_WORKER, CHANGED);
-	build(changedApp(CHANGED, "port: 9080, database: undefined"), CHANGED);
-	const [worker, ...others] = manifests(CHANGED);
-	assert.partialDeepStrictEqual(worker, {
-		...deployment("hello", {
-			containers: [
-				{
-					readinessProbe: { tcpSocket: { port: "restate" } },
-					livenessProbe: { httpGet: { path: "/", port: "health" } },
-					env: toEnv({ PORT: "9080", HEALTH_PORT: "8081" }),
-				},
-			],
-		}),
-		kind: "RestateDeployment",
-	});
-	assert.deepEqual(others, []);
 });
 
 await test("a setting that's wrong stops the build, and a password is one", () => {

@@ -1,13 +1,14 @@
-// Builds the hello example's worker with the colada command, runs it behind a Restate server on this machine, and calls
-// its mutation through Restate
+// Builds an app's worker with the colada command, runs it behind a Restate server on this machine, and calls its
+// mutation through Restate
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { parse } from "yaml";
 
 const BUILD = "build";
 // Restate's addresses for clients and its admin API, its port for its own nodes, and the worker's two ports,
@@ -22,17 +23,51 @@ const HEALTH_PORT = "18081";
 const ATTEMPTS = 80;
 const ATTEMPT_MS = 250;
 
+execFileSync("node_modules/.bin/colada", [
+	"build",
+	"test/app.ts",
+	BUILD,
+	"--name",
+	"hello",
+]);
+
+await test("an app with only a mutation gets a worker, and no connector or gateway", () => {
+	const values: unknown = parse(
+		readFileSync(join(BUILD, "values.yaml"), "utf8"),
+	);
+	assert.deepEqual(values, { worker: { enabled: true, port: 9080 } });
+});
+
+await test("the chart gives the worker its ports, and checks that it's ready and alive", () => {
+	const yaml = execFileSync("helm", [
+		"template",
+		"hello",
+		"chart",
+		"--set=image=worker:1,port=9080,restate.cluster=restate",
+	]);
+	const manifest: unknown = parse(yaml.toString());
+	const container = {
+		ports: [
+			{ name: "restate", containerPort: 9080 },
+			{ name: "health", containerPort: 8081 },
+		],
+		readinessProbe: { tcpSocket: { port: "restate" } },
+		livenessProbe: { httpGet: { path: "/", port: "health" } },
+		env: [
+			{ name: "PORT", value: "9080" },
+			{ name: "HEALTH_PORT", value: "8081" },
+		],
+	};
+	assert.partialDeepStrictEqual(manifest, {
+		kind: "RestateDeployment",
+		spec: { template: { spec: { containers: [container] } } },
+	});
+});
+
 await test(
-	"the hello example's mutation says hello",
+	"a worker runs its app's mutation, and says that it's alive",
 	{ timeout: 30_000 },
 	async (t) => {
-		execFileSync("node_modules/.bin/colada", [
-			"build",
-			"test/worker.ts",
-			BUILD,
-			"--name",
-			"hello",
-		]);
 		const data = mkdtempSync(join(tmpdir(), "restate-"));
 		const restate = spawn(
 			"node_modules/.bin/restate-server",
