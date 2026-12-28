@@ -10,7 +10,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 `0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
 
-- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] CI publishes each version tag, with `@tycoworks/colada` and `@tycoworks/colada-common` on npm, and the connector's and the gateway's images in GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public.
 - [ ] positions-app's reads run on colada, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
 
@@ -30,6 +29,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
+- [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] The repo goes public. Polish it and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
 
 ## Phase 1: Developer experience
