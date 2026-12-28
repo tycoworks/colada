@@ -6,13 +6,23 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 2, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Publish colada while its repo stays private, so that positions-app, which is public, can use it. CI publishes `@tycoworks/colada` and `@tycoworks/colada-common` to npm, and the connector's and the gateway's images to GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public. Neither package has its licence in it today, since both files are at the repo's root.
-- [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
+### The first alpha
+
+`0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
+
+- [ ] Readiness checks for the gateway and the connector, so a new pod gets no requests until it can answer them. Hive Gateway already answers `/readiness`, so the gateway's chart only has to use it. The tests that start a service then wait for its check, and not for its first log line.
+- [ ] The chart that `colada build` writes names the images of its own version. Today whoever deploys has to.
+- [ ] The licence files go in the npm packages. Both are at the repo's root, so neither package has them today.
+- [ ] The README takes someone from nothing to a running app, using the example with only reads. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
+- [ ] CI publishes each version tag, with `@tycoworks/colada` and `@tycoworks/colada-common` on npm, and the connector's and the gateway's images in GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public.
+- [ ] positions-app's reads run on colada, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
+
+### Before the repo goes public
+
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
   - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, and a missing or wrong setting.
-- [ ] Readiness checks for the gateway and the connector, so a new pod gets no requests until it can answer them. Hive Gateway already answers `/readiness`, so the gateway's chart only has to use it. The tests that start a service then wait for its check, and not for its first log line.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
@@ -20,8 +30,7 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
-- [ ] A short README that takes someone from nothing to a running app, using the example with only reads. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
-- [ ] The first release, when the repo goes public. Polish the repo and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
+- [ ] The repo goes public. Polish it and drop the commits before the rebuild, c55591a, along with the `prototype` tag. Every commit after it stays, which is why merges into main are fast-forward. Then tycostream gets its last release.
 
 ## Phase 1: Developer experience
 
@@ -52,9 +61,11 @@ Everything it takes to build a whole app on colada, from mutations to the docs. 
   - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
   - How a view changes while the old version of the app is still reading it.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand.
+- [ ] A type for one row of a view, such as a `Position` for each row of `positions`, so an app's functions can take one. It comes from the view, so the columns are written once. Two views of the same thing, such as positions-app's `trades` and `requests`, share one.
 - [ ] Make clear what the SDK exposes and how it works.
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
+- [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] A typed client.
 - [ ] Show a mutation's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
 - [ ] Maybe a state machine on a status column, as a layer on the core.
