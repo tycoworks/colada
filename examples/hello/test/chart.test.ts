@@ -185,11 +185,11 @@ await test("the chart runs a connector on the app's database, and a gateway that
 });
 
 await test("a deploy can change the app's settings", () => {
-	const changes = { host: "materialize.example.com", maxSubscriptions: 1e6 };
 	assert.partialDeepStrictEqual(
 		manifests(
 			HELLO,
-			`--set-json=connector.database=${JSON.stringify(changes)}`,
+			'--set-json=connector.database.host="materialize.example.com"',
+			"--set-json=connector.database.maxSubscriptions=1000000",
 		),
 		[
 			connector({
