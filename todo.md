@@ -7,12 +7,6 @@ The one list of what's left to build. Each phase is a release that people can us
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
-- [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
-  - Who drops the views if the connector dies, and how two copies of the connector share one.
-  - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
-  - What a client gets when it joins while another's rows are still loading, with a test for it.
-  - The gateway turns its SQL into text in three places, which should be one first.
-  - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Decide what pnpm does with the instructions for AI tools that tsdown ships. It asks about them at every install, and nothing here needs them.
 - [ ] Say that colada is still changing, and how to file an issue. A form on GitHub asks for the version, what happened, and the log entries with the failed request's trace id. An issue is public, so it asks people to take out private data first.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
@@ -42,7 +36,18 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 
 - [ ] Subscribe from app code. A small app streams a view.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
-- [ ] Work started by a view, through Kafka and Restate. positions-app's `limit_breaches` view lists positions over their limit, and each new row starts a handler that records an alert to acknowledge. It tests durable work started once per row, through restarts.
+- [ ] Views that an app defines itself, made at deploy and private unless clients are given them. The app says which schema colada creates them in, and the database login needs permission to create views there. The README can't say after this that colada creates nothing. To settle first:
+  - How a view says its key when it groups rows, or when its key is two columns. A key is one column today.
+  - How a view that an app defines gets its relationships, since Drizzle only takes them on a view the database already has.
+  - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
+  - How a view changes while the old version of the app is still reading it.
+- [ ] Work started by a view, through Kafka and Restate. positions-app gets a `limit_breaches` view, which lists positions over their limit, and each new row starts a handler that records an alert to acknowledge. Materialize only sends a materialized view to Kafka, so it's one of those. It tests durable work started once per row, through restarts.
+- [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. It uses the same schema and permission as the views that an app defines. Until then each subscription is work of its own for the database, even when many clients ask for the same thing. To settle first:
+  - Who drops the views if the connector dies, and how two copies of the connector share one.
+  - Whether a subscription to a whole view needs a second view over it, and whether one that only filters does.
+  - What a client gets when it joins while another's rows are still loading, with a test for it.
+  - The gateway turns its SQL into text in three places, which should be one first.
+  - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
 - [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff.
 
 ### The SDK's shape, and its docs
@@ -51,11 +56,6 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] The rest of what a view can be in TypeScript: tables, materialized views, and columns that hold a list. The build refuses a list today.
 - [ ] The same list twice in one request with different filters, such as a position's latest trades beside its largest. It's refused today.
 - [ ] Two foreign keys between the same two views, such as a buyer and a seller, and one from a view to itself. Both are refused today, because each relationship takes the other view's name.
-- [ ] Views that an app defines itself, made at deploy and private unless clients are given them. To settle first:
-  - How a view says its key when it groups rows, or when its key is two columns. A key is one column today.
-  - How a view that an app defines gets its relationships, since Drizzle only takes them on a view the database already has.
-  - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
-  - How a view changes while the old version of the app is still reading it.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
 - [ ] A type for one row of a view, such as a `Position` for each row of `positions`, so an app's functions can take one. It comes from the view, so the columns are written once. Two views of the same thing, such as positions-app's `trades` and `requests`, share one.
 - [ ] Make clear what the SDK exposes and how it works.
