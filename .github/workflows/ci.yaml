@@ -22,6 +22,8 @@ jobs:
       - parallel:
           - name: Connector Image
             run: docker build packages/connector
+          - name: Gateway Image
+            run: docker build packages/gateway
           - name: Worker Image
             run: |
               pnpm --filter hello exec colada build test/worker.ts build/image --name hello
