@@ -2,10 +2,13 @@
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
+import colada from "../../package.json" with { type: "json" };
 
 // The services' own charts, which colada's build copies here from their packages
 const SERVICES = new URL("../charts/", import.meta.url);
 const CHART = "chart";
+// Where colada's own images are published
+const REGISTRY = "ghcr.io/tycoworks";
 // The names Helm looks for in a chart
 const ABOUT = "Chart.yaml";
 const VALUES = "values.yaml";
@@ -29,6 +32,11 @@ export type ServiceName = (typeof ServiceName)[keyof typeof ServiceName];
 export interface Service {
 	name: ServiceName;
 	settings: object;
+}
+
+// The image of a service that's the same for every app. It has colada's own version, since they're released together.
+export function imageOf(name: ServiceName): string {
+	return `${REGISTRY}/colada-${name}:${colada.version}`;
 }
 
 // The last build's chart goes first, so a service the app no longer needs goes with it

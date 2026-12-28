@@ -10,7 +10,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 `0.1.0-alpha.1`, which positions-app moves to. The repo stays private.
 
-- [ ] The chart that `colada build` writes names the images of its own version. Today whoever deploys has to.
 - [ ] The licence files go in the npm packages. Both are at the repo's root, so neither package has them today.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`.
 - [ ] CI publishes each version tag, with `@tycoworks/colada` and `@tycoworks/colada-common` on npm, and the connector's and the gateway's images in GitHub's container registry. An image can't be made private again once it's public, and npm can't show where a package was built until the repo is public.

@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments, stringify } from "yaml";
+import colada from "../../../packages/colada/package.json" with { type: "json" };
 
 const APP = "app.ts";
 const APP_WITH_WORKER = "test/worker.ts";
@@ -55,8 +56,6 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 	const values = [
 		"--set=worker.image=worker:1",
 		"--set=worker.restate.cluster=restate",
-		"--set=connector.image=connector:1",
-		"--set=gateway.image=gateway:1",
 		...options,
 	];
 	execFileSync("helm", ["lint", chart, ...values]);
@@ -117,7 +116,7 @@ function deployment(name: string, pod: object) {
 const GATEWAY_DEPLOYMENT = deployment("hello-gateway", {
 	containers: [
 		{
-			image: "gateway:1",
+			image: `ghcr.io/tycoworks/colada-gateway:${colada.version}`,
 			ports: [{ name: "http", containerPort: 4000 }],
 			readinessProbe: { httpGet: { path: "/ready", port: "http" } },
 			env: toEnv(GATEWAY_SETTINGS),
@@ -136,7 +135,7 @@ function connector(settings: typeof SETTINGS) {
 		},
 	};
 	const container = {
-		image: "connector:1",
+		image: `ghcr.io/tycoworks/colada-connector:${colada.version}`,
 		ports: [{ name: "grpc", containerPort: 50051 }],
 		readinessProbe: { grpc: { port: 50051 } },
 		env: [...toEnv(settings), password],
