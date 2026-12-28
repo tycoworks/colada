@@ -6,7 +6,7 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-- [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too, once the gateway's resolvers pass it down.
+- [ ] Tracing with OpenTelemetry, which Hive Gateway and Restate both support. Whatever starts the work starts its trace, so a scheduled job can too, and each log entry gives its trace's id. The call from the gateway to the connector needs a little code of ours, since its library has no support yet.
 - [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
 - [ ] Tests for what tycostream tests and colada doesn't, though colada already does it:
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
@@ -49,6 +49,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 
 ### The SDK's shape, and its docs
 
+- [ ] First, choose how app code asks for live data. It could subscribe to a query, listen for a table's changes, or declare a handler that runs on each change. Look at how established SDKs do it, as a developer uses them, then pick one way.
 - [ ] The rest of what a view can be in TypeScript: tables, materialized views, and columns that hold a list. The build refuses a list today.
 - [ ] The same list twice in one request with different filters, such as a position's latest trades beside its largest. It's refused today.
 - [ ] Two foreign keys between the same two views, such as a buyer and a seller, and one from a view to itself. Both are refused today, because each relationship takes the other view's name.
@@ -98,11 +99,10 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] Models in Quint or TLA+ of the parts where order matters, such as a subscription's changes, shared views, and reconnecting.
 - [ ] A load test against a real Materialize, which also shows what each subscription costs. Include a query with related rows and a limit, which reads every column of its source, selected or not.
 - [ ] Test what we've only assumed: a client too slow to keep up, many subscriptions at once, and a database login that can only read certain views.
-- [ ] Test that no log ever holds a client's values.
+- [ ] Test that no log ever holds a client's values, at any level. The gateway logs each request's path and the name its client gives it, and a client can put anything in either.
 
 ### Running it
 
-- [ ] Traces.
 - [ ] A client that reconnects carries on from its last position, or gets a clear error if that's too old.
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.

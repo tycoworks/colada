@@ -2,8 +2,8 @@
 // missing or wrong
 import assert from "node:assert/strict";
 
-export function env(name: string): string {
-	const value = process.env[name];
+export function env(name: string, fallback?: string): string {
+	const value = process.env[name] ?? fallback;
 	assert(value !== undefined, `${name} isn't set`);
 	return value;
 }

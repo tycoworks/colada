@@ -1,5 +1,7 @@
 # The worker's image, built from the Dockerfile that colada build writes
 image: ""
+# The least serious entries it logs, which can be debug, info, warn, or error
+logLevel: info
 # The port Restate calls the worker on, as the app names it
 port: 0
 restate:

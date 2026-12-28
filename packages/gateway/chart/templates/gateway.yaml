@@ -36,6 +36,8 @@ spec:
           env:
             - name: GATEWAY_PORT
               value: {{ $port | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
             # The Service in the connector's chart
             - name: CONNECTOR_URL
               value: http://{{ .Release.Name }}-connector:50051

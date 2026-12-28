@@ -83,6 +83,7 @@ const SCHEMA = stringify({
 // What the connector gets for the database in app.ts, but for its password
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
+	LOG_LEVEL: "info",
 	DATABASE_HOST: "materialize",
 	DATABASE_PORT: "6875",
 	DATABASE_USER: "materialize",
@@ -95,6 +96,7 @@ const SETTINGS = {
 // What the gateway gets
 const GATEWAY_SETTINGS = {
 	GATEWAY_PORT: "4000",
+	LOG_LEVEL: "info",
 	CONNECTOR_URL: "http://hello-connector:50051",
 	SCHEMA_PATH: "/etc/colada/schema.yaml",
 };

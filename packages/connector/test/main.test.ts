@@ -55,9 +55,9 @@ await test(
 		assert.equal(connector.exitCode, 0);
 		const entries = lines.map((line): unknown => JSON.parse(line));
 		assert.partialDeepStrictEqual(entries, [
-			{ msg: "Listening", port },
-			{ msg: "A call failed", sql: SQL },
-			{ msg: "Stopping" },
+			{ level: "info", msg: "Listening", port },
+			{ level: "error", msg: "A call failed", sql: SQL },
+			{ level: "info", msg: "Stopping" },
 		]);
 		// The reason is the driver's own, and what the caller sent as a parameter stays out
 		assert.match(lines[1], /ECONNREFUSED/);
