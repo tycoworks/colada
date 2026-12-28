@@ -9,7 +9,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 - [ ] The gateway's image and chart. Its chart takes over `schema.yaml`, which the connector's chart holds until then.
 - [ ] positions-app's reads run on colada. Its subscription, with nested limits, trades, and requests, is the test that colada matches tycostream.
 - [ ] Go through tycostream's tests, about 350 of them, and check that a test here covers each thing colada also does.
-- [ ] Enums and relationships in `views.ts`, which positions-app's reads need.
 - [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
@@ -68,7 +67,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] The failures we know of:
   - A filter has a value the database can't read, such as text for a number or a broken regular expression. The client gets "Unexpected error.", and the logs quote the value.
   - The app declares a view the database doesn't have, or one with other columns. Nothing notices until a client asks for it.
-  - The app declares a view twice, gives two views one name, or names a view's schema. The build keeps only part of what the app said, without a word.
+  - The app declares a view twice, gives two views one name, gives one column two references, or names a view's schema. The build keeps only part of what the app said, without a word.
   - A name isn't one that GraphQL allows, it's also a type the gateway makes, such as `trades_update`, a column has the name of a related source, or a list has the name of an update's own field, such as `data`. The gateway stops when it starts, and the reason isn't always clear. An enum called `uuid` beside a `uuid` column isn't noticed at all. `buildSchema` and `assertValidSchema`, which GraphQL already has, name most of the clashes clearly.
   - A client writes a large or a very exact number in a query, and not in a variable as text. GraphQL rounds it, so `9007199254740993` finds the row with `9007199254740992`.
   - The app declares a view with its own SQL, which TypeScript refuses and the build doesn't. Its computed columns are left out.

@@ -1,0 +1,28 @@
+// The hello app with trades, which have an enum and reference their positions by key, and limits, which reference
+// them by symbol
+import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
+import app from "../app.ts";
+
+const tradeStatus = pgEnum("trade_status", ["Submitted", "Booked"]);
+
+const positions = pgView("positions", {
+	instrument_id: integer().primaryKey(),
+	symbol: text().unique(),
+}).existing();
+
+const trades = pgView("trades", {
+	id: text().primaryKey(),
+	instrument_id: integer().references(() => positions.instrument_id),
+	status: tradeStatus(),
+}).existing();
+
+const limits = pgView("limits", {
+	id: integer().primaryKey(),
+	symbol: text().references(() => positions.symbol),
+}).existing();
+
+export default {
+	...app,
+	queries: { positions, trades, limits },
+	subscriptions: {},
+};

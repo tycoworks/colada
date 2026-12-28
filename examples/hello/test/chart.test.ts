@@ -9,11 +9,13 @@ import { parseAllDocuments, stringify } from "yaml";
 
 const APP = "app.ts";
 const APP_WITH_WORKER = "test/worker.ts";
+const APP_WITH_TRADES = "test/trades.ts";
 // Folders of their own, since the other tests build into build/ at the same time
 const HELLO = "build/hello";
 const TEXT = "build/text";
 const CHANGED = "build/changed";
 const VIEWS = "build/views";
+const TRADES = "build/trades";
 const WRONG = "build/wrong";
 
 const CONNECTOR = "../../packages/connector/dist/main.mjs";
@@ -63,10 +65,12 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 
 // The schema.yaml in the chart for the view in views.ts
 const SCHEMA = stringify({
+	enums: {},
 	sources: {
 		greetings: {
 			primary_key: "id",
 			columns: { id: "int4", message: "text" },
+			foreign_keys: {},
 		},
 	},
 	api: {
@@ -226,6 +230,7 @@ await test("each column has its name in the database, and its type's name in Pos
 	);
 	build(app, VIEWS);
 	const schema = stringify({
+		enums: {},
 		sources: {
 			types: {
 				primary_key: "id",
@@ -244,11 +249,46 @@ await test("each column has its name in the database, and its type's name in Pos
 					timestamptz: "timestamptz",
 					jsonb: "jsonb",
 				},
+				foreign_keys: {},
 			},
 		},
 		api: { every_type: { source: "types", serve: ["query"] } },
 	});
 	assert.partialDeepStrictEqual(manifests(VIEWS), [
+		{ kind: "ConfigMap", data: { "schema.yaml": schema } },
+	]);
+});
+
+await test("the chart holds the views' enums, and the columns they reference", () => {
+	build(APP_WITH_TRADES, TRADES);
+	const schema = stringify({
+		enums: { trade_status: ["Submitted", "Booked"] },
+		sources: {
+			positions: {
+				primary_key: "instrument_id",
+				columns: { instrument_id: "int4", symbol: "text" },
+				foreign_keys: {},
+			},
+			trades: {
+				primary_key: "id",
+				columns: { id: "text", instrument_id: "int4", status: "trade_status" },
+				foreign_keys: {
+					instrument_id: { source: "positions", column: "instrument_id" },
+				},
+			},
+			limits: {
+				primary_key: "id",
+				columns: { id: "int4", symbol: "text" },
+				foreign_keys: { symbol: { source: "positions", column: "symbol" } },
+			},
+		},
+		api: {
+			positions: { source: "positions", serve: ["query"] },
+			trades: { source: "trades", serve: ["query"] },
+			limits: { source: "limits", serve: ["query"] },
+		},
+	});
+	assert.partialDeepStrictEqual(manifests(TRADES), [
 		{ kind: "ConfigMap", data: { "schema.yaml": schema } },
 	]);
 });
@@ -271,6 +311,11 @@ const MISTAKES: [string, string, RegExp][] = [
 		"a type the gateway doesn't know",
 		`queries: { trades: pg.pgView("trades", { ${ID}, tags: pg.text().array() }).existing() }`,
 		/Column 'tags' of source 'trades' has unknown type 'text\[\]'/,
+	],
+	[
+		"a reference to a column that isn't a key or unique",
+		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => app.queries.greetings.message) }).existing() }`,
+		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
 	[
 		"something that isn't a view",

@@ -5,8 +5,21 @@ import {
 	PostgresType,
 	readViews,
 } from "@tycoworks/colada-common";
-import { getViewSelectedFields, is } from "drizzle-orm";
-import { getViewConfig, PgColumn, type PgView } from "drizzle-orm/pg-core";
+import {
+	getColumnTable,
+	getTableName,
+	getViewSelectedFields,
+	is,
+} from "drizzle-orm";
+import {
+	getTableConfig,
+	getViewConfig,
+	PgColumn,
+	PgEnumColumn,
+	PgEnumObjectColumn,
+	type PgTable,
+	type PgView,
+} from "drizzle-orm/pg-core";
 import { stringify } from "yaml";
 
 // The types whose names in SQL, which Drizzle uses, aren't their names in Postgres's catalog
@@ -32,6 +45,7 @@ export interface Views {
 // Throws if a view has a mistake
 export function writeSchema(views: Views): string {
 	const schema = stringify({
+		enums: enums(views),
 		// The views in the database
 		sources: sources(views),
 		// The names clients read them by
@@ -42,14 +56,33 @@ export function writeSchema(views: Views): string {
 	return schema;
 }
 
-function sources({ queries, subscriptions }: Views) {
-	const views = [...Object.values(queries), ...Object.values(subscriptions)];
+// The values of each enum the views use, lowest first
+function enums(views: Views) {
+	const columns = allOf(views)
+		.flatMap((view) => columnsOf(view))
+		.filter(
+			(column) => is(column, PgEnumColumn) || is(column, PgEnumObjectColumn),
+		);
 	return Object.fromEntries(
-		views.map((view) => [
+		columns.map((column) => [column.enum.enumName, column.enum.enumValues]),
+	);
+}
+
+function sources(views: Views) {
+	return Object.fromEntries(
+		allOf(views).map((view) => [
 			nameOf(view),
-			{ primary_key: keyOf(view), columns: columnTypes(view) },
+			{
+				primary_key: keyOf(view),
+				columns: columnTypes(view),
+				foreign_keys: foreignKeysOf(view),
+			},
 		]),
 	);
+}
+
+function allOf({ queries, subscriptions }: Views): PgView[] {
+	return [...Object.values(queries), ...Object.values(subscriptions)];
 }
 
 function names(views: Views) {
@@ -96,6 +129,27 @@ function keyOf(view: PgView): string {
 		);
 	}
 	return keys[0].name;
+}
+
+// The column of another view that each column marked with .references() points to
+function foreignKeysOf(view: PgView) {
+	// Drizzle keeps them on the table that all of a view's columns share
+	const table = getColumnTable<PgTable>(columnsOf(view)[0]);
+	return Object.fromEntries(
+		getTableConfig(table).foreignKeys.map((foreignKey) => {
+			const { columns, foreignColumns, foreignTable } = foreignKey.reference();
+			const [column] = columns;
+			const [referenced] = foreignColumns;
+			const source = getTableName(foreignTable);
+			// Postgres has the same rule, so that a reference finds one row at most
+			if (!referenced.primary && !referenced.isUnique) {
+				throw new Error(
+					`Column '${column.name}' of view '${nameOf(view)}' references '${referenced.name}' of '${source}', which needs .primaryKey() or .unique()`,
+				);
+			}
+			return [column.name, { source, column: referenced.name }];
+		}),
+	);
 }
 
 // Every field is a column, since only a view with its own SQL can hold anything else
