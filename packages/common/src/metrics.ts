@@ -20,7 +20,8 @@ export async function serveMetrics(
 }
 
 // Gives a function that starts timing something. That one gives the function that stops it, and counts it under some
-// labels. It's in milliseconds, since that's what OpenTelemetry's own ranges suit.
+// labels. It's in milliseconds, since that's what OpenTelemetry's own ranges suit. The name has to say so, as
+// Prometheus's names do, because the exporter doesn't add the unit.
 export function createTimer(meter: Meter, name: string, description: string) {
 	const durations = meter.createHistogram(name, { description, unit: "ms" });
 	return () => {

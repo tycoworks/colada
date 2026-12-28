@@ -43,11 +43,14 @@ export function createMetrics() {
 	});
 	// Prometheus doesn't see an increase in a count that wasn't there before
 	lost.add(0);
-	const delay = meter.createObservableGauge("colada.connector.delay", {
-		description:
-			"How old the data of the subscription furthest behind is, in milliseconds. It can be its client that's slow.",
-		unit: "ms",
-	});
+	const delay = meter.createObservableGauge(
+		"colada.connector.delay.milliseconds",
+		{
+			description:
+				"How old the data of the subscription furthest behind is, in milliseconds. It can be its client that's slow.",
+			unit: "ms",
+		},
+	);
 
 	// The time that each open subscription's data is from, or when it opened if it has none yet
 	const times = new Map<AsyncIterable<Fetched>, number>();

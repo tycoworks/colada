@@ -20,12 +20,12 @@ export function createMetrics() {
 	const meter = metrics.getMeter("gateway");
 	const startQuery = createTimer(
 		meter,
-		"colada.gateway.query.duration",
+		"colada.gateway.query.duration.milliseconds",
 		"How long each query that worked took, in milliseconds",
 	);
 	const startSubscription = createTimer(
 		meter,
-		"colada.gateway.subscription.start.duration",
+		"colada.gateway.subscription.start.duration.milliseconds",
 		"How long each subscription waited for its first rows, in milliseconds",
 	);
 	const open = meter.createUpDownCounter("colada.gateway.subscription.open", {

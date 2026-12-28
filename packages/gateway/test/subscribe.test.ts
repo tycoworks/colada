@@ -79,7 +79,7 @@ function connectionsIn(metrics: string) {
 }
 
 function delayIn(metrics: string) {
-	return Number(/_delay{.*} (.*)/.exec(metrics)?.[1]);
+	return Number(/_delay_milliseconds{.*} (.*)/.exec(metrics)?.[1]);
 }
 
 await describe("a subscription", options, async () => {

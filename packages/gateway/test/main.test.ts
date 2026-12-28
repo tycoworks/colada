@@ -143,8 +143,11 @@ await describe("a gateway", options, async () => {
 		assert.match(metrics, /_subscription_open{view="positions".*} 1\n/);
 		assert.match(metrics, /_subscription_open{view="unlucky".*} 0\n/);
 		assert.match(metrics, /_changes_total{view="unlucky".*} [1-9]/);
-		assert.match(metrics, /_start_duration_count{view="unlucky".*} [1-9]/);
-		assert.doesNotMatch(metrics, /_query_duration_count/);
+		assert.match(
+			metrics,
+			/_start_duration_milliseconds_count{view="unlucky".*} [1-9]/,
+		);
+		assert.doesNotMatch(metrics, /_query_duration_milliseconds_count/);
 		const failures = metrics.match(/^.*_failures_total{.*$/gm) ?? [];
 		assert.equal(failures.length, 1);
 		assert.match(failures[0], /{view="unlucky",.*reason="Unavailable"/);
