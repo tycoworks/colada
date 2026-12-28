@@ -133,4 +133,9 @@ What it takes to run colada in production, and what happens when something goes 
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml`. It fits the first database that can be queried but not streamed, such as Postgres.
 - Other databases, such as RisingWave and Feldera. Neither has been tried with this design.
+- Consider Bun or Deno in place of Node. In a trial on a Mac, all three services ran on Bun 1.5.0 with no change to their code, at very roughly 1.5 times the queries per second. To settle first:
+  - Two open Bun bugs touch what the services do. One crashes an HTTP server that runs for a long time (oven-sh/bun #46993), and one leaves idle connections open when a server stops (oven-sh/bun #49375).
+  - The gRPC library between the gateway and the connector doesn't say it supports either. Restate's and Hive Gateway's libraries say they support Bun.
+  - Linux, tracing, and long runs weren't tried.
+  - Deno's makers have said they'll stop developing its runtime.
 - Not tested by positions-app yet: changes after booking, such as cancelling, amending, or back-dating a trade, stale prices, business calendars and settlement dates, reconciliation against an outside statement, market data volume, and rebuilding a view after its SQL changes.
