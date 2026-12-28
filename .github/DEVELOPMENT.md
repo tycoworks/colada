@@ -75,6 +75,9 @@ Once it has started, which takes a few seconds, run the tests on it:
 DATABASE_HOST=127.0.0.1 DATABASE_PORT=6875 DATABASE_USER=materialize DATABASE_NAME=materialize pnpm test
 ```
 
+CI also installs the hello example on a small cluster made with [kind](https://kind.sigs.k8s.io), then asks it for its greetings.
+The `deploy` job in [`ci.yaml`](workflows/ci.yaml) has each step.
+
 ## Type Checking
 
 You should be able to see suggestions from [TypeScript](https://typescriptlang.org) in your editor for all open files.

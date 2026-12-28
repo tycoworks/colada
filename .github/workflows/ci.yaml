@@ -22,10 +22,6 @@ jobs:
       - uses: ./.github/actions/prepare
       - run: pnpm build
       - parallel:
-          - name: Connector Image
-            run: docker build packages/connector
-          - name: Gateway Image
-            run: docker build packages/gateway
           - name: Worker Image
             run: |
               pnpm --filter hello exec colada build test/worker.ts build/image --name hello
@@ -48,6 +44,48 @@ jobs:
               DATABASE_PASSWORD: ""
               DATABASE_PORT: 6875
               DATABASE_USER: materialize
+
+  # Installs the hello example on a small cluster, with the images and the chart built here
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - run: pnpm build
+      - parallel:
+          - name: Create Cluster
+            run: kind create cluster
+          - name: Connector Image
+            run: docker build packages/connector --tag connector:test
+          - name: Gateway Image
+            run: docker build packages/gateway --tag gateway:test
+      - name: Load Images
+        run: kind load docker-image connector:test gateway:test
+      - name: Start Materialize
+        run: |
+          kubectl apply --filename examples/hello/test/materialize.yaml
+          kubectl rollout status deployment/materialize
+          kubectl exec deployment/materialize -- \
+            psql --host=localhost --port=6875 --username=materialize \
+            --command="CREATE VIEW greetings AS SELECT 1 AS id, 'hello world' AS message"
+      - name: Install The App
+        run: |
+          pnpm --filter hello exec colada build app.ts build/deploy --name hello
+          helm install hello packages/colada/chart --dependency-update --wait \
+            --values examples/hello/build/deploy/values.yaml \
+            --set connector.image=connector:test \
+            --set gateway.image=gateway:test
+      - name: Test
+        run: pnpm --filter hello test:deploy
+      - name: Show The Pods
+        if: failure()
+        run: |
+          kubectl describe pods
+          kubectl logs --selector app.kubernetes.io/instance=hello --prefix
 
   engines_check:
     name: Engines Check

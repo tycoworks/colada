@@ -7,8 +7,8 @@ export default {
 			// colada build reads the app's file, and writes the file that imports the worker
 			entry: ["app.ts"],
 			ignoreDependencies: ["@tycoworks/colada-worker"],
-			// A program of its own, which npm doesn't install
-			ignoreBinaries: ["helm"],
+			// Programs of their own, which npm doesn't install
+			ignoreBinaries: ["helm", "kubectl"],
 		},
 	},
 } satisfies KnipConfig;

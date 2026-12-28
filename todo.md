@@ -6,12 +6,6 @@ The one list of what's left to build. Each phase is a release that people can us
 
 GraphQL queries and live subscriptions over your Materialize, installed on Kubernetes with Helm. It covers what happens when everything works. Logins, and what happens when something fails, come in phase 4, so until then anyone who can reach the gateway sees everything.
 
-### The first alpha
-
-- [ ] positions-app's reads run on `0.1.0-alpha.1`, in one change that doesn't depend on this repo. Its page worked in a trial, with no change to the frontend.
-
-### The rest of phase 1
-
 - [ ] Full health checks for the gateway and the connector, such as restarting one that has stopped answering. Hive Gateway already answers `/healthcheck`. The connector's check for this mustn't ask the database, or every connector restarts when Materialize is away for a moment.
 - [ ] Logging, looked at as a whole: what each service says, how one request is followed through all of them, and tests that a failure's reason is logged. Nothing tests the gateway's log today. A request's path and the name its client gives it both go into that log, and a client can put anything in either. Hive Gateway already gives each request an id, which the connector could log too, once the gateway's resolvers pass it down.
 - [ ] Metrics for the gateway and the connector. Hive Gateway has a plugin for Prometheus. Its label for a request's name has to be off, since clients write it.
@@ -19,7 +13,6 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
   - Subscriptions: each type of key, a view under another name, a view that only queries can read, a client that joins while another's rows load, a row that enters or leaves the limit with its lists, one list under two aliases, and one list with different arguments, which is refused.
   - Queries and filters: a null in every type of column, comparisons on more types, and the page for trying queries.
   - The connector: a query whose client leaves, a client that leaves before it has a connection, more queries than connections, a slow reader, a lost idle connection, and a missing or wrong setting.
-- [ ] A test that deploys the hello example. It builds the images, installs the chart with Helm, and calls the app through the cluster, so CI starts a small cluster for it. It replaces `examples/hello/test/hello.test.ts`.
 - [ ] Database schemas. The app says which schema each view it reads is in, and which one colada creates its own views in. They can be the same. For now a view is found by its name alone, wherever the login looks first, and a view's own schema is ignored.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. colada then needs one schema in the streaming database where it can create views, so the README can't say that it creates nothing. To settle first:
   - Who drops the views if the connector dies, and how two copies of the connector share one.
@@ -34,9 +27,10 @@ GraphQL queries and live subscriptions over your Materialize, installed on Kuber
 
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
+- [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. Its page worked in a trial on `0.1.0-alpha.1`, with no change to the frontend.
 - [ ] Query from app code. The filters need types of our own, since Drizzle's refuse some that work.
 - [ ] A core that the SDK and the gateway share: the views, turning a filter, sort, or limit into SQL, and calling the connector. It moves out of the gateway, which keeps GraphQL and nesting. The gateway's checks on names and relationships move too, so the build makes them. Today an app with two references between the same two views builds, and then its gateway fails at every start. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
-- [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
+- [ ] Mutations come back to `app.ts`, with the port their worker listens on. The build then refuses one without the other, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on. The deploy test then calls a mutation too, with Restate in its cluster, which replaces `examples/hello/test/hello.test.ts`.
 - [ ] Mutations that write to Postgres. They're short and run to the end, with `step`, `push`, `after`, and queues, and the state lives in the row. No state machines or events for now.
 - [ ] Reading your own writes, without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
 - [ ] Mutations through the gateway.
