@@ -1,6 +1,6 @@
 {
 	"name": "@tycoworks/colada-gateway",
-	"version": "0.1.0-alpha.1",
+	"version": "0.1.0-alpha.2",
 	"private": true,
 	"description": "Serves an app's views to clients as GraphQL.",
 	"license": "MIT OR Apache-2.0",
