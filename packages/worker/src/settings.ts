@@ -4,5 +4,6 @@ import { z } from "zod";
 
 export const SETTINGS = SERVICE.extend({
 	...CONNECTOR_CLIENT.shape,
+	RESTATE_URL: z.url(),
 	RETENTION_DAYS: z.coerce.number().int().positive(),
 });

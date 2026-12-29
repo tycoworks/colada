@@ -8,6 +8,8 @@ import type { Config } from "../core/config.ts";
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();
+// Checked for its protocol, since localhost:8080 alone is a URL too
+const HTTP_URL = z.url({ protocol: /^https?$/ });
 
 const CONFIG: z.ZodType<Config> = z.strictObject({
 	database: z
@@ -22,7 +24,9 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 			connectionTimeoutMs: LIMIT,
 		})
 		.optional(),
-	engine: z.strictObject({ port: PORT, retentionDays: LIMIT }).optional(),
+	engine: z
+		.strictObject({ url: HTTP_URL, port: PORT, retentionDays: LIMIT })
+		.optional(),
 	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
 });
 

@@ -44,6 +44,8 @@ spec:
               value: {{ .Values.port | quote }}
             - name: METRICS_PORT
               value: {{ $metricsPort | quote }}
+            - name: RESTATE_URL
+              value: {{ .Values.url | quote }}
             - name: RETENTION_DAYS
               value: {{ .Values.retentionDays | quote }}
             - name: OTEL_SERVICE_NAME

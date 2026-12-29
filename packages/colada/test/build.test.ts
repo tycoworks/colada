@@ -212,6 +212,7 @@ const WORKER_DEPLOYMENT = {
 						env: toEnv({
 							PORT: "9080",
 							METRICS_PORT: "9464",
+							RESTATE_URL: "http://restate.restate:8080",
 							RETENTION_DAYS: "30",
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
