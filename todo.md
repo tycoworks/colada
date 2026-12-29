@@ -128,7 +128,6 @@ What it takes to run colada in production, and what happens when something goes 
 
 - [ ] Which websites can read the gateway. Hive Gateway allows any of them by default, so a page open in someone's browser can read whatever that browser can reach.
 - [ ] Logins, and each user seeing only their own rows. Hive Gateway has a plugin that checks login tokens. Nothing found so far limits the rows, so the gateway may have to filter every view. positions-app gets two seed books, and users with a role (trader, approver, or viewer) and their books. Trades record their book, who requested them, and who answered. It tests subscriptions that send each user only their books' rows, a guard that reads the caller so nobody approves their own trade, and a record of who did what.
-- [ ] A setting that turns off GraphiQL, the page for trying queries, which the gateway always serves.
 - [ ] Permissions on columns.
 - [ ] Only the gateway and the app's own services can reach the connector, since it runs any SQL its login allows.
 - [ ] Encrypted connections to the database.

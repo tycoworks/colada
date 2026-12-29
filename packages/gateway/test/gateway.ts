@@ -13,7 +13,11 @@ import { setTimeout } from "node:timers/promises";
 const POLL_MS = 50;
 
 // Starts a gateway on a schema.yaml and a connector
-export async function startGateway(schema: string, connectorUrl: string) {
+export async function startGateway(
+	schema: string,
+	connectorUrl: string,
+	{ ui = false } = {},
+) {
 	const directory = mkdtempSync(join(tmpdir(), "gateway-"));
 	const path = join(directory, "schema.yaml");
 	writeFileSync(path, schema);
@@ -29,6 +33,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 		METRICS_PORT: String(metricsPort),
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,
+		UI: String(ui),
 	};
 	const gateway = await startService("src/main.ts", settings, isAlive);
 	const client = createClient({ url, retryAttempts: 0 });

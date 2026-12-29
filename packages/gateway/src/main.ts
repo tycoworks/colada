@@ -10,5 +10,5 @@ await runService(SETTINGS, (settings) => {
 	const sources = loadSources(settings.SCHEMA_PATH);
 	const schema = generateSchema(sources);
 	const resolvers = buildResolvers(sources, connector);
-	return serve(settings.PORT, schema, resolvers, connector);
+	return serve(settings.PORT, schema, resolvers, connector, settings.UI);
 });

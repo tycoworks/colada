@@ -128,6 +128,7 @@ const SETTINGS = {
 const GATEWAY_SETTINGS = {
 	PORT: "4000",
 	METRICS_PORT: "9464",
+	UI: "true",
 	LOG_LEVEL: "info",
 	OTEL_SERVICE_NAME: "hello-gateway",
 	OTEL_EXPORTER_OTLP_ENDPOINT: "",
@@ -293,7 +294,7 @@ await test("the config has what the app needs", () => {
 
 await test("each service listens on its own port, and finds the connector on its", () => {
 	const ports =
-		"engine: { ...original.engine, port: 1111 }, gateway: { port: 2222 }";
+		"engine: { ...original.engine, port: 1111 }, gateway: { ...original.gateway, port: 2222 }";
 	build(PORTS, { config: changedConfig(PORTS, ports) });
 	const url = "http://hello-connector:3333";
 	const service = (name: string, port: number) => ({

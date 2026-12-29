@@ -56,7 +56,7 @@ function gateway(
 	const schema = writeSchema({ queries, subscriptions });
 	return {
 		name: ServiceName.Gateway,
-		settings: { image, port: config.gateway.port, schema },
+		settings: { image, ...config.gateway, schema },
 	};
 }
 

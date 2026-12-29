@@ -29,12 +29,13 @@ const READY = "/ready";
 const ALIVE = "/healthcheck";
 
 // Serves the app's schema over HTTP on a port, and returns the function that stops it. Stopping ends the open
-// requests.
+// requests. The UI is GraphiQL, a page for trying queries in a browser.
 export async function serve(
 	port: number,
 	schema: string,
 	resolvers: IResolvers,
 	connector: Connector,
+	ui: boolean,
 ): Promise<() => void> {
 	const readiness = useReadinessCheck({
 		endpoint: READY,
@@ -44,6 +45,7 @@ export async function serve(
 	const gateway = createGatewayRuntime({
 		logging: new Logger({ writers: [new PinoLogWriter(log)] }),
 		healthCheckEndpoint: ALIVE,
+		graphiql: ui,
 		plugins: (config) => [
 			useOpenTelemetry({
 				...config,

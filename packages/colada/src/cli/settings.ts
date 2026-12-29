@@ -23,7 +23,7 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 		})
 		.optional(),
 	engine: z.strictObject({ port: PORT, retentionDays: LIMIT }).optional(),
-	gateway: z.strictObject({ port: PORT }).optional(),
+	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
 });
 
 // TypeScript checks an app where it's written, so nothing here does

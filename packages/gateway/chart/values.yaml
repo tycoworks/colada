@@ -4,6 +4,8 @@ image: ""
 logLevel: info
 # The port clients reach it on
 port: 0
+# Whether it serves GraphiQL, a page for trying queries in a browser
+ui: false
 # The schema.yaml that colada build writes from the app's views
 schema: ""
 global:
