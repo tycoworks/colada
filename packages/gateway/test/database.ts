@@ -11,7 +11,7 @@ export async function startOnTables(tables: string[], schema: string) {
 	const metricsPort = await getPort();
 	const gateway = await startGateway(schema, `http://localhost:${port}`);
 	const settings = {
-		CONNECTOR_PORT: port,
+		PORT: port,
 		METRICS_PORT: String(metricsPort),
 		DATABASE_HOST: login.host,
 		DATABASE_PORT: String(login.port),

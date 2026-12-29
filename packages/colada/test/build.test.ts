@@ -110,7 +110,7 @@ const SCHEMA = stringify({
 
 // What the connector gets for the database, but for its password
 const SETTINGS = {
-	CONNECTOR_PORT: "50051",
+	PORT: "50051",
 	METRICS_PORT: "9464",
 	LOG_LEVEL: "info",
 	OTEL_SERVICE_NAME: "hello-connector",
@@ -126,7 +126,7 @@ const SETTINGS = {
 
 // What the gateway gets
 const GATEWAY_SETTINGS = {
-	GATEWAY_PORT: "4000",
+	PORT: "4000",
 	METRICS_PORT: "9464",
 	LOG_LEVEL: "info",
 	OTEL_SERVICE_NAME: "hello-gateway",
@@ -318,9 +318,9 @@ await test("each service listens on its own port, and finds the connector on its
 		[
 			service("hello-connector", 3333),
 			service("hello-gateway", 2222),
-			workload("hello-connector", 3333, { CONNECTOR_PORT: "3333" }),
+			workload("hello-connector", 3333, { PORT: "3333" }),
 			workload("hello-gateway", 2222, {
-				GATEWAY_PORT: "2222",
+				PORT: "2222",
 				CONNECTOR_URL: url,
 			}),
 			workload("hello", 1111, { PORT: "1111", CONNECTOR_URL: url }),

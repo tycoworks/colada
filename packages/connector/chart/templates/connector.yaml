@@ -37,7 +37,7 @@ spec:
           livenessProbe:
             grpc: { port: {{ $port }}, service: liveness }
           env:
-            - name: CONNECTOR_PORT
+            - name: PORT
               value: {{ $port | quote }}
             - name: METRICS_PORT
               value: {{ $metricsPort | quote }}

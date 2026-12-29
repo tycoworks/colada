@@ -3,24 +3,26 @@ import {
 	detectResources,
 	serviceNameEnvDetector,
 } from "@opentelemetry/resources";
-import { envInteger } from "./env.ts";
+import type { z } from "zod";
 import { log } from "./log.ts";
 import { serveMetrics } from "./metrics.ts";
+import { readSettings, type ServiceSettings } from "./settings.ts";
 import { startTracing } from "./tracing.ts";
 
-// Serves on the port that a setting names, until Kubernetes stops it, with its metrics on a port of their own. What
-// serves it returns the function that stops it.
-export async function runService(
-	portSetting: string,
-	serve: (port: number) => Promise<() => void>,
+// Serves with the settings that a type describes, until Kubernetes stops it, with its metrics on a port of their own.
+// What serves it returns the function that stops it.
+export async function runService<T extends ServiceSettings>(
+	type: z.ZodType<T>,
+	serve: (settings: T) => Promise<() => void>,
 ): Promise<void> {
+	const settings = readSettings(type);
+	log.level = settings.LOG_LEVEL;
 	// Names the service in its traces and metrics
 	const resource = detectResources({ detectors: [serviceNameEnvDetector] });
-	startTracing(resource);
-	const stopMetrics = await serveMetrics(envInteger("METRICS_PORT"), resource);
-	const port = envInteger(portSetting);
-	const stop = await serve(port);
-	log.info({ port }, "Listening");
+	startTracing(resource, settings.OTEL_EXPORTER_OTLP_ENDPOINT);
+	const stopMetrics = await serveMetrics(settings.METRICS_PORT, resource);
+	const stop = await serve(settings);
+	log.info({ port: settings.PORT }, "Listening");
 	stopOnSigterm(() => {
 		stop();
 		stopMetrics();

@@ -25,13 +25,13 @@
 		"@tycoworks/colada-common": "workspace:*",
 		"drizzle-orm": "1.0.0-rc.6",
 		"graphql": "^17.1.0",
-		"graphql-yoga": "^6.2.1"
+		"graphql-yoga": "^6.2.1",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@connectrpc/connect-node": "^2.4.2",
 		"@tycoworks/colada-protocol": "workspace:*",
 		"get-port": "^7.2.0",
-		"graphql-sse": "^2.6.4",
-		"zod": "^4.6.7"
+		"graphql-sse": "^2.6.4"
 	}
 }

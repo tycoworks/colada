@@ -85,8 +85,8 @@ await test(
 
 await test("a setting that's missing or wrong stops the connector, and says which", async () => {
 	for (const [settings, reason] of [
-		[{ DATABASE_HOST: undefined }, /DATABASE_HOST isn't set/],
-		[{ DATABASE_PORT: "6875x" }, /DATABASE_PORT must be a whole number/],
+		[{ DATABASE_HOST: undefined }, /at DATABASE_HOST/],
+		[{ DATABASE_PORT: "6875x" }, /at DATABASE_PORT/],
 	] as const) {
 		const connector = await run({ ...UNREACHABLE, ...settings });
 		const [errors] = await Promise.all([
@@ -114,7 +114,7 @@ async function start(database: Settings) {
 	collector.listen(collectorPort);
 	const port = await getPort();
 	const connector = await run({
-		CONNECTOR_PORT: String(port),
+		PORT: String(port),
 		OTEL_SERVICE_NAME: "hello-connector",
 		OTEL_EXPORTER_OTLP_ENDPOINT: `http://localhost:${String(collectorPort)}`,
 		...database,
@@ -145,7 +145,7 @@ async function run(settings: Settings) {
 	return spawn("node", ["src/main.ts"], {
 		env: {
 			...process.env,
-			CONNECTOR_PORT: String(await getPort()),
+			PORT: String(await getPort()),
 			METRICS_PORT: String(await getPort()),
 			DATABASE_MAX_QUERIES: "1",
 			DATABASE_MAX_SUBSCRIPTIONS: "1",

@@ -25,7 +25,7 @@ export async function startGateway(schema: string, connectorUrl: string) {
 	const isReady = async () => (await fetch(`${origin}/ready`)).ok;
 	const isAlive = async () => (await fetch(`${origin}/healthcheck`)).ok;
 	const settings = {
-		GATEWAY_PORT: String(port),
+		PORT: String(port),
 		METRICS_PORT: String(metricsPort),
 		CONNECTOR_URL: connectorUrl,
 		SCHEMA_PATH: path,

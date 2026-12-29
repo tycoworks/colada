@@ -40,7 +40,7 @@ spec:
           livenessProbe:
             httpGet: { path: /healthcheck, port: http }
           env:
-            - name: GATEWAY_PORT
+            - name: PORT
               value: {{ $port | quote }}
             - name: METRICS_PORT
               value: {{ $metricsPort | quote }}
