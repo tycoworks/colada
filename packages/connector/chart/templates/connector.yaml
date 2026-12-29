@@ -1,4 +1,4 @@
-{{- $port := 50051 }}
+{{- $port := .Values.global.connectorPort }}
 {{- $metricsPort := 9464 }}
 # Runs the connector, which reads the app's database. Only the app's own services call it.
 apiVersion: apps/v1

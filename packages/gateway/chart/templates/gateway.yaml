@@ -52,7 +52,7 @@ spec:
               value: {{ .Values.global.tracesUrl | quote }}
             # The Service in the connector's chart
             - name: CONNECTOR_URL
-              value: http://{{ .Release.Name }}-connector:50051
+              value: http://{{ .Release.Name }}-connector:{{ .Values.global.connectorPort }}
             - name: SCHEMA_PATH
               value: {{ $folder }}/schema.yaml
           volumeMounts:

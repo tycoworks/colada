@@ -244,6 +244,24 @@ await test("the chart runs only what an app needs", () => {
 	assert.equal(manifests(NO_MUTATIONS).length, 5);
 });
 
+await test("every service finds the connector on the port it listens on", () => {
+	const url = { CONNECTOR_URL: "http://hello-connector:3333" };
+	const container = (name: string, settings: Record<string, string>) => ({
+		metadata: { name },
+		spec: {
+			template: { spec: { containers: [{ env: toEnv(settings) }] } },
+		},
+	});
+	assert.partialDeepStrictEqual(
+		manifests(HELLO, "--set=global.connectorPort=3333"),
+		[
+			container("hello-connector", { CONNECTOR_PORT: "3333" }),
+			container("hello-gateway", url),
+			container("hello", url),
+		],
+	);
+});
+
 await test("a deploy can change the app's settings", () => {
 	assert.partialDeepStrictEqual(
 		manifests(

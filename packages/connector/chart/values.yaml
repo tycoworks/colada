@@ -5,5 +5,7 @@ logLevel: info
 # The database it reads, as the app names it
 database: {}
 global:
+  # The port the connector listens on
+  connectorPort: 0
   # Where to send traces, such as http://collector:4318. None are sent without it.
   tracesUrl: ""

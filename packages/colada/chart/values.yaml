@@ -7,5 +7,7 @@ gateway:
   enabled: false
 # What every service gets
 global:
+  # The port the connector listens on, which only the other services call
+  connectorPort: 50051
   # Where to send traces, such as http://collector:4318. None are sent without it.
   tracesUrl: ""
