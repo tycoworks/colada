@@ -27,8 +27,7 @@ function toService(name: string, mutations: Record<string, Mutation>, db: Db) {
 	const handlers = Object.fromEntries(
 		Object.entries(mutations).map(([key, mutation]) => [
 			key,
-			(ctx: restate.Context) =>
-				Promise.resolve(mutation.handler({ db, log: ctx.console })),
+			() => Promise.resolve(mutation.handler({ db })),
 		]),
 	);
 	const tracer = trace.getTracer("worker");
