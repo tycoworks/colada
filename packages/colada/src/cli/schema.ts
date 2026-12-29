@@ -5,22 +5,18 @@ import {
 	PostgresType,
 	readViews,
 } from "@tycoworks/colada-common";
-import {
-	getColumnTable,
-	getTableName,
-	getViewSelectedFields,
-	is,
-} from "drizzle-orm";
+import { getColumnTable, getTableName, is } from "drizzle-orm";
 import {
 	getTableConfig,
 	getViewConfig,
-	PgColumn,
 	PgEnumColumn,
 	PgEnumObjectColumn,
+	type PgColumn,
 	type PgTable,
 } from "drizzle-orm/pg-core";
 import { stringify } from "yaml";
 import type { View } from "../core/app.ts";
+import { columnsOf, keyOf, nameOf } from "../core/view.ts";
 
 // The types whose names in SQL, which Drizzle uses, aren't their names in Postgres's catalog
 const CATALOG_NAMES = new Map<string, PostgresType>([
@@ -132,16 +128,6 @@ function typeOf(column: PgColumn): string {
 	return `${CATALOG_NAMES.get(name) ?? name}${"[]".repeat(column.dimensions)}`;
 }
 
-function keyOf(view: View): string {
-	const keys = columnsOf(view).filter(({ primary }) => primary);
-	if (keys.length !== 1) {
-		throw new Error(
-			`View '${nameOf(view)}' needs one column marked with .primaryKey(), whose value is different in every row`,
-		);
-	}
-	return keys[0].name;
-}
-
 // The column of another view that each column marked with .references() points to
 function foreignKeysOf(view: View) {
 	// Drizzle keeps them on the table that all of a view's columns share
@@ -161,15 +147,4 @@ function foreignKeysOf(view: View) {
 			return [column.name, { source, column: referenced.name }];
 		}),
 	);
-}
-
-// Every field is a column, since only a view with its own SQL can hold anything else
-function columnsOf(view: View): PgColumn[] {
-	return Object.values(getViewSelectedFields(view)).filter((field) =>
-		is(field, PgColumn),
-	);
-}
-
-function nameOf(view: View): string {
-	return getViewConfig(view).name;
 }
