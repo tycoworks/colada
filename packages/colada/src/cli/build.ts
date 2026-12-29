@@ -44,12 +44,12 @@ function gateway(
 	}
 	if (config.database === undefined) {
 		throw new Error(
-			"The app has views, and its config has no database to read them from",
+			"Queries and subscriptions need a database. Add 'database' to the config.",
 		);
 	}
 	if (config.gateway === undefined) {
 		throw new Error(
-			"The app has views, and its config has no gateway to serve them",
+			"Queries and subscriptions need a gateway. Add 'gateway' to the config.",
 		);
 	}
 	const image = imageOf(ServiceName.Gateway);
@@ -61,20 +61,23 @@ function gateway(
 }
 
 function worker(
-	{ api: { mutations = {} } }: App,
-	{ engine }: Config,
+	{ api, triggers }: App,
+	{ database, engine }: Config,
 ): Service | undefined {
-	if (isEmpty(mutations)) {
+	if (isEmpty(api.mutations) && isEmpty(triggers)) {
 		return undefined;
 	}
 	if (engine === undefined) {
 		throw new Error(
-			"The app has mutations, and its config has no engine to call them",
+			"Mutations and triggers need an engine. Add 'engine' to the config.",
 		);
+	}
+	if (database === undefined && !isEmpty(triggers)) {
+		throw new Error("Triggers need a database. Add 'database' to the config.");
 	}
 	return { name: ServiceName.Worker, settings: engine };
 }
 
-function isEmpty(record: object): boolean {
+function isEmpty(record: object = {}): boolean {
 	return Object.keys(record).length === 0;
 }

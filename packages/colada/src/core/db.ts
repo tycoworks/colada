@@ -1,4 +1,4 @@
-// The app's database, as a mutation reads it
+// What an app's code can do with its database
 import type { View } from "./app.ts";
 
 export interface Db {

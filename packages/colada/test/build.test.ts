@@ -14,7 +14,7 @@ const HELLO = "build/hello";
 const TEXT = "build/text";
 const NO_DATABASE = "build/no-database";
 const NO_MUTATIONS = "build/no-mutations";
-const NO_VIEWS = "build/no-views";
+const ONLY_TRIGGERS = "build/only-triggers";
 const PORTS = "build/ports";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
@@ -44,9 +44,14 @@ function build(dir: string, { app = APP, config = CONFIG } = {}) {
 	});
 }
 
-// Writes the hello app with changes to its API, and returns its file
-function changedApp(dir: string, changes: string): string {
-	return changed(dir, "app.ts", APP, `api: { ...original.api, ${changes} }`);
+// Writes the hello app with changes to its API, and with other triggers if they're given, and returns its file
+function changedApp(
+	dir: string,
+	changes: string,
+	triggers = "original.triggers",
+): string {
+	const api = `{ ...original.api, ${changes} }`;
+	return changed(dir, "app.ts", APP, `api: ${api}, triggers: ${triggers}`);
 }
 
 // Writes the hello app's config with changes, and returns its file
@@ -64,7 +69,8 @@ function changed(
 	const file = join(dir, name);
 	writeFileSync(
 		file,
-		`import * as pg from "drizzle-orm/pg-core";
+		`import { trigger } from "@tycoworks/colada";
+import * as pg from "drizzle-orm/pg-core";
 import original from "../../${original}";
 export default { ...original, ${changes} };
 `,
@@ -251,17 +257,19 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 });
 
 await test("the chart runs only what an app needs", () => {
-	const noViews = changedApp(NO_VIEWS, "queries: {}, subscriptions: {}");
-	build(NO_VIEWS, { app: noViews });
-	assert.partialDeepStrictEqual(manifests(NO_VIEWS), [
+	const noViews = "queries: {}, subscriptions: {}";
+	build(ONLY_TRIGGERS, {
+		app: changedApp(ONLY_TRIGGERS, `${noViews}, mutations: {}`),
+	});
+	assert.partialDeepStrictEqual(manifests(ONLY_TRIGGERS), [
 		connector(SETTINGS),
 		WORKER_DEPLOYMENT,
 	]);
 	// Those two, and the connector's Service
-	assert.equal(manifests(NO_VIEWS).length, 3);
+	assert.equal(manifests(ONLY_TRIGGERS).length, 3);
 
 	build(NO_DATABASE, {
-		app: noViews,
+		app: changedApp(NO_DATABASE, noViews, "{}"),
 		config: changedConfig(
 			NO_DATABASE,
 			"database: undefined, gateway: undefined",
@@ -271,7 +279,11 @@ await test("the chart runs only what an app needs", () => {
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
 	build(NO_MUTATIONS, {
-		app: changedApp(NO_MUTATIONS, "queries: undefined, mutations: undefined"),
+		app: changedApp(
+			NO_MUTATIONS,
+			"queries: undefined, mutations: undefined",
+			"undefined",
+		),
 		config: changedConfig(NO_MUTATIONS, "engine: undefined"),
 	});
 	// All but the worker's one
@@ -280,9 +292,9 @@ await test("the chart runs only what an app needs", () => {
 
 await test("the config has what the app needs", () => {
 	const missing = {
-		database: /has no database to read them from/,
-		engine: /has no engine to call them/,
-		gateway: /has no gateway to serve them/,
+		database: /Queries and subscriptions need a database/,
+		engine: /Mutations and triggers need an engine/,
+		gateway: /Queries and subscriptions need a gateway/,
 	};
 	for (const [part, message] of Object.entries(missing)) {
 		const config = changedConfig(WRONG, `${part}: undefined`);
@@ -290,6 +302,14 @@ await test("the config has what the app needs", () => {
 			build(WRONG, { config });
 		}, message);
 	}
+});
+
+await test("triggers with no database stop the build", () => {
+	const app = changedApp(WRONG, "queries: {}, subscriptions: {}");
+	const config = changedConfig(WRONG, "database: undefined");
+	assert.throws(() => {
+		build(WRONG, { app, config });
+	}, /Triggers need a database/);
 });
 
 await test("each service listens on its own port, and finds the connector on its", () => {
@@ -503,3 +523,12 @@ for (const [mistake, changes, message] of MISTAKES) {
 		}, message);
 	});
 }
+
+await test("a trigger on a view with no key stops the build", () => {
+	const view = 'pg.pgView("trades", { id: pg.integer() }).existing()';
+	const triggers = `{ onTrade: trigger({ view: ${view}, handler() {} }) }`;
+	const app = changedApp(WRONG, "", triggers);
+	assert.throws(() => {
+		build(WRONG, { app });
+	}, /View 'trades' needs one column marked with \.primaryKey\(\)/);
+});

@@ -25,13 +25,13 @@ export async function bundleWorker(
 	await copyFile(DOCKERFILE, join(dir, "Dockerfile"));
 }
 
-// Starts the worker on the app's mutations, under its name
+// Starts the worker on the app, under its name
 function main(name: string, app: string): string {
 	return `// Written by colada build, to start the worker
 import { start } from "@tycoworks/colada-worker";
 import app from "${app}";
 
-await start(${JSON.stringify(name)}, app.api.mutations);
+await start(${JSON.stringify(name)}, app);
 `;
 }
 

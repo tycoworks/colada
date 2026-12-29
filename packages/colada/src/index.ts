@@ -1,4 +1,5 @@
 // The SDK: what an app's code imports from colada
+export type { Changes } from "@tycoworks/colada-common";
 export { materialize } from "./adapters/materialize.ts";
 export { restate } from "./adapters/restate.ts";
 export { app, type App, type View } from "./core/app.ts";
@@ -9,3 +10,4 @@ export type { Db } from "./core/db.ts";
 export type { Engine } from "./core/engine.ts";
 export type { Gateway } from "./core/gateway.ts";
 export { mutation, type Mutation } from "./core/mutation.ts";
+export { trigger, type Trigger } from "./core/trigger.ts";

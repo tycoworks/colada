@@ -1,6 +1,7 @@
 // What an app does, wherever it runs
 import type { AnyPgView } from "drizzle-orm/pg-core";
 import type { Mutation } from "./mutation.ts";
+import type { Trigger } from "./trigger.ts";
 
 // A view that the database already has, as Drizzle describes it
 export type View = AnyPgView<{ existing: true }>;
@@ -14,6 +15,8 @@ export interface App {
 		// The mutations they can call
 		mutations?: Record<string, Mutation>;
 	};
+	// What runs when a view changes, each under a name of its own
+	triggers?: Record<string, Trigger>;
 }
 
 export function app(definition: App): App {

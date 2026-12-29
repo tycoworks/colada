@@ -1,5 +1,5 @@
-// Serves the greetings in the database, and reads them in a mutation
-import { app, mutation } from "@tycoworks/colada";
+// A small example app
+import { app, mutation, trigger } from "@tycoworks/colada";
 import { integer, pgView, text } from "drizzle-orm/pg-core";
 
 // The database already has this view
@@ -16,10 +16,20 @@ const readGreetings = mutation({
 	},
 });
 
+const logGreetings = trigger({
+	view: greetings,
+	handler: (ctx, { inserts, updates, deletes }) => {
+		console.log(
+			`${inserts.length} greetings came, ${updates.length} changed, and ${deletes.length} left`,
+		);
+	},
+});
+
 export default app({
 	api: {
 		queries: { greetings },
 		subscriptions: { greetings },
 		mutations: { readGreetings },
 	},
+	triggers: { logGreetings },
 });
