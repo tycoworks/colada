@@ -31,7 +31,7 @@ function main(name: string, app: string): string {
 import { start } from "@tycoworks/colada-worker";
 import app from "${app}";
 
-await start(${JSON.stringify(name)}, app.mutations);
+await start(${JSON.stringify(name)}, app.api.mutations);
 `;
 }
 

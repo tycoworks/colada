@@ -36,7 +36,7 @@ function connector({ database }: Config): Service | undefined {
 }
 
 function gateway(
-	{ queries = {}, subscriptions = {} }: App,
+	{ api: { queries = {}, subscriptions = {} } }: App,
 	config: Config,
 ): Service | undefined {
 	if (isEmpty(queries) && isEmpty(subscriptions)) {
@@ -61,7 +61,7 @@ function gateway(
 }
 
 function worker(
-	{ mutations = {} }: App,
+	{ api: { mutations = {} } }: App,
 	{ engine }: Config,
 ): Service | undefined {
 	if (isEmpty(mutations)) {

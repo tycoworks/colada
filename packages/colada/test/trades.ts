@@ -24,7 +24,9 @@ const limits = pgView("limits", {
 }).existing();
 
 export default {
-	...app,
-	queries: { positions, trades, limits },
-	subscriptions: {},
+	api: {
+		...app.api,
+		queries: { positions, trades, limits },
+		subscriptions: {},
+	},
 };

@@ -44,9 +44,9 @@ function build(dir: string, { app = APP, config = CONFIG } = {}) {
 	});
 }
 
-// Writes the hello app with changes, and returns its file
+// Writes the hello app with changes to its API, and returns its file
 function changedApp(dir: string, changes: string): string {
-	return changed(dir, "app.ts", APP, changes);
+	return changed(dir, "app.ts", APP, `api: { ...original.api, ${changes} }`);
 }
 
 // Writes the hello app's config with changes, and returns its file
@@ -490,7 +490,7 @@ const MISTAKES: [string, string, RegExp][] = [
 	],
 	[
 		"a reference to a column that isn't a key or unique",
-		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => original.queries.greetings.message) }).existing() }`,
+		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => original.api.queries.greetings.message) }).existing() }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
 ];

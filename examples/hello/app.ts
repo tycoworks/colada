@@ -17,7 +17,9 @@ const readGreetings = mutation({
 });
 
 export default app({
-	queries: { greetings },
-	subscriptions: { greetings },
-	mutations: { readGreetings },
+	api: {
+		queries: { greetings },
+		subscriptions: { greetings },
+		mutations: { readGreetings },
+	},
 });
