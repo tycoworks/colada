@@ -4,11 +4,9 @@ import type { JsonValue } from "@bufbuild/protobuf";
 export interface Database {
 	// The rows a statement selects, once
 	query(statement: Statement, signal: AbortSignal): Promise<Row[]>;
-	// The same rows, then every change to them, until the signal aborts. The key is the columns that
-	// identify a row, by name.
+	// The same rows, then every change to them, until the signal aborts. A subscription can leave out the rows.
 	subscribe(
-		statement: Statement,
-		key: string[],
+		subscription: Subscription,
 		signal: AbortSignal,
 	): AsyncIterable<Batch>;
 	// Fails if the database can't be reached, or refuses the login
@@ -21,10 +19,20 @@ export interface Statement {
 	params: unknown[];
 }
 
+// A statement to follow, rather than run once
+export interface Subscription {
+	statement: Statement;
+	// The columns that identify a row, by name
+	key: string[];
+	// Whether the rows come first, before any changes
+	snapshot: boolean;
+}
+
 // A row's values, in the order the statement selects them
 export type Row = JsonValue[];
 
-// One timestamp's changes. A subscription's first batch is its rows as inserts, even when it has none.
+// One timestamp's changes. A subscription's first batch is its rows as inserts, and is empty when it has none or
+// leaves them out.
 export interface Batch {
 	timestamp: bigint;
 	inserts: Row[];

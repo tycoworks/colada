@@ -3,7 +3,7 @@ import type pg from "pg";
 import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
 import { openConnections, run, type DatabaseSettings } from "./connections.ts";
 import { createMetrics } from "./metrics.ts";
-import type { Database, Row, Statement } from "./types.ts";
+import type { Database, Row, Statement, Subscription } from "./types.ts";
 
 const CURSOR = "changes";
 
@@ -24,9 +24,12 @@ export function materialize(settings: DatabaseSettings): Database {
 			connections.forQuery(signal, (connection) =>
 				readRows(connection, statement),
 			),
-		subscribe: (statement, key, signal) =>
+		subscribe: (subscription, signal) =>
 			connections.forSubscription(signal, (connection) =>
-				toBatches(metrics.trackDelay(readChanges(connection, statement)), key),
+				toBatches(
+					metrics.trackDelay(readChanges(connection, subscription)),
+					subscription.key,
+				),
 			),
 		check: async (signal) => {
 			await checks.forQuery(signal, (connection) =>
@@ -50,13 +53,13 @@ async function readRows(
 	return rows;
 }
 
-// Runs a statement in SUBSCRIBE, which sends its rows, and then every change to them. It's read through a
+// Runs a statement in SUBSCRIBE, which sends its rows if they're wanted, and then every change. It's read through a
 // cursor, so a slow caller's changes wait in Materialize.
 async function* readChanges(
 	connection: pg.ClientBase,
-	statement: Statement,
+	subscription: Subscription,
 ): AsyncGenerator<Fetched> {
-	await openCursor(connection, statement);
+	await openCursor(connection, subscription);
 	while (true) {
 		// Waits until there's at least one row
 		const fetched = await run<SubscribeRow>(connection, {
@@ -73,7 +76,7 @@ async function* readChanges(
 
 async function openCursor(
 	connection: pg.ClientBase,
-	{ sql, params }: Statement,
+	{ statement: { sql, params }, snapshot }: Subscription,
 ) {
 	// A cursor needs a transaction. It's idle while the caller works through a batch, and mustn't end for that.
 	await run(connection, {
@@ -82,7 +85,7 @@ async function openCursor(
 	await run(connection, { text: "BEGIN" });
 	await run(connection, {
 		// The new line is for SQL that ends in a comment
-		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT, PROGRESS)`,
+		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT ${String(snapshot)}, PROGRESS)`,
 		values: params,
 	});
 }

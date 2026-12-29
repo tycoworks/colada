@@ -22,6 +22,7 @@ import {
 	type Database,
 	type Row,
 	type Statement,
+	type Subscription,
 } from "../database/types.ts";
 import { traceCalls } from "./tracing.ts";
 
@@ -60,12 +61,8 @@ export async function serve(
 					},
 					async *subscribe(request, { signal }) {
 						try {
-							const statement = toStatement(request);
-							const batches = database.subscribe(
-								statement,
-								request.key,
-								signal,
-							);
+							const subscription = toSubscription(request);
+							const batches = database.subscribe(subscription, signal);
 							for await (const batch of batches) {
 								yield toSubscribeResponse(batch);
 							}
@@ -106,6 +103,11 @@ function toStatement({
 	params,
 }: QueryRequest | SubscribeRequest): Statement {
 	return { sql, params: params.map((value) => toJson(ValueSchema, value)) };
+}
+
+function toSubscription(request: SubscribeRequest): Subscription {
+	const { key, snapshot = true } = request;
+	return { statement: toStatement(request), key, snapshot };
 }
 
 function toSubscribeResponse(batch: Batch) {

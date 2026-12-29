@@ -12,7 +12,7 @@ export const dummy: Database = {
 	query: () => Promise.resolve(ROWS),
 
 	// A new price for Apple every second
-	async *subscribe(_statement, _key, signal) {
+	async *subscribe(_subscription, signal) {
 		yield {
 			timestamp: now(),
 			inserts: ROWS,

@@ -5,7 +5,7 @@ package colada.connector.v1alpha1;
 import "google/protobuf/struct.proto";
 
 // Reads the app's database. A query sends the rows it selects, then ends. A subscription sends them, then
-// every change.
+// every change, or only the changes.
 service ConnectorService {
   rpc Query(QueryRequest) returns (stream QueryResponse);
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
@@ -24,6 +24,8 @@ message SubscribeRequest {
   // The columns that identify a row, by the names the SELECT gives them, which no other column can share. A
   // SELECT that only ever gives one row needs none.
   repeated string key = 3;
+  // Whether the rows come first, before any changes. They do unless it's false.
+  optional bool snapshot = 4;
 }
 
 message QueryResponse {
@@ -33,7 +35,8 @@ message QueryResponse {
   repeated string rows = 2;
 }
 
-// One timestamp's changes. A subscription's first message is its rows as inserts, even when it has none.
+// One timestamp's changes. A subscription's first message is its rows as inserts, and is empty when it has none
+// or leaves them out.
 // The changes in a message have no order, so a caller that wants its rows sorted has to sort them.
 message SubscribeResponse {
   // Held the columns, which nothing read

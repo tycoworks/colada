@@ -38,6 +38,8 @@ const VIEWS = [
 	`create view slow as select count(distinct a * b) as id
 		from generate_series(1, 2000) a, generate_series(1, 2000) b`,
 	"create table idle (id int)",
+	"create table trades (id int)",
+	"insert into trades values (1)",
 ];
 
 // Each type's column, and the JSON value it becomes
@@ -198,6 +200,23 @@ await describe("a connector to Materialize", options, async () => {
 			{ ...none, updates: [[60, 2]] },
 			{ ...none, deletes: [[60, 2]] },
 		]);
+	});
+
+	await test("sends only the changes to a subscription that leaves out its rows", async () => {
+		const received = [];
+		const request = {
+			sql: "select id from trades",
+			key: ["id"],
+			snapshot: false,
+		};
+		for await (const { inserts } of connector.client.subscribe(request)) {
+			received.push(inserts);
+			if (received.length === 2) {
+				break;
+			}
+			await database.run("insert into trades values (2)");
+		}
+		assert.deepEqual(received, [[], ["[2]"]]);
 	});
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {

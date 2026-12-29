@@ -82,11 +82,11 @@ await test(
 		const { client, stop } = await start({
 			...dummy,
 			query(statement) {
-				calls.push([statement]);
+				calls.push(statement);
 				return Promise.resolve([VALUES]);
 			},
-			async *subscribe(statement, key) {
-				calls.push([statement, key]);
+			async *subscribe(subscription) {
+				calls.push(subscription);
 				yield await Promise.resolve({
 					timestamp: 1n,
 					inserts: [VALUES],
@@ -111,7 +111,9 @@ await test(
 			assert.deepEqual(message.deletes.map(valuesOf), [VALUES]);
 		}
 		const statement = { sql: SQL, params: VALUES };
-		assert.deepEqual(calls, [[statement], [statement, ["id", "quantity"]]]);
+		const key = ["id", "quantity"];
+		// The rows come first unless the caller says otherwise
+		assert.deepEqual(calls, [statement, { statement, key, snapshot: true }]);
 		stop();
 	},
 );
