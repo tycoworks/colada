@@ -4,6 +4,8 @@ image: ""
 logLevel: info
 # The port Restate calls the worker on, as the app names it
 port: 0
+# How many days Restate remembers a call for after it finishes
+retentionDays: 0
 restate:
   # The RestateCluster the worker registers with
   cluster: ""

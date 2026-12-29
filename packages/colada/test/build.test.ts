@@ -205,6 +205,7 @@ const WORKER_DEPLOYMENT = {
 						env: toEnv({
 							PORT: "9080",
 							METRICS_PORT: "9464",
+							RETENTION_DAYS: "30",
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
 							CONNECTOR_URL: "http://hello-connector:50051",
@@ -291,7 +292,8 @@ await test("the config has what the app needs", () => {
 });
 
 await test("each service listens on its own port, and finds the connector on its", () => {
-	const ports = "engine: { port: 1111 }, gateway: { port: 2222 }";
+	const ports =
+		"engine: { ...original.engine, port: 1111 }, gateway: { port: 2222 }";
 	build(PORTS, { config: changedConfig(PORTS, ports) });
 	const url = "http://hello-connector:3333";
 	const service = (name: string, port: number) => ({

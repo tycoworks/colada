@@ -430,6 +430,9 @@ importers:
       '@tycoworks/colada-common':
         specifier: workspace:*
         version: link:../common
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       drizzle-orm:
         specifier: 1.0.0-rc.6

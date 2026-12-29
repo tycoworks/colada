@@ -12,6 +12,6 @@ export default config({
 		maxSubscriptions: 1000,
 		connectionTimeoutMs: 10_000,
 	}),
-	engine: restate({ port: 9080 }),
+	engine: restate({ port: 9080, retentionDays: 30 }),
 	gateway: { port: 4000 },
 });

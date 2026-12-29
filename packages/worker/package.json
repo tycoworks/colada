@@ -26,7 +26,8 @@
 		"@restatedev/restate-sdk": "^1.19.1",
 		"@restatedev/restate-sdk-opentelemetry": "^1.19.1",
 		"@tycoworks/colada": "workspace:*",
-		"@tycoworks/colada-common": "workspace:*"
+		"@tycoworks/colada-common": "workspace:*",
+		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
 		"drizzle-orm": "1.0.0-rc.6"

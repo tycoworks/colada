@@ -32,7 +32,6 @@ Everything positions-app's backend does today runs on colada, from booking a tra
   - How a service notices that the connector has gone. One whose machine vanishes leaves a subscription waiting forever today.
   - Who turns the history on, and how.
 - [ ] Metrics for queues, by the names the app gives them. How many mutations wait in each, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
-- [ ] A setting for how long Restate keeps its journal, which is 30 days in the adapter's queue.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It says that colada is still changing, and links to the form for reporting a problem. It lists what's set at install and not in the app's config, which is where traces go and how much each service logs, and says where Prometheus finds the metrics. It says to turn on tracing in Restate too, since without it each run of a mutation is in a trace of its own.
 - [ ] tycostream gets its last release.

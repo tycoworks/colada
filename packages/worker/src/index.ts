@@ -12,6 +12,10 @@ export async function start(
 ): Promise<void> {
 	await runService(SETTINGS, (settings) => {
 		const db = createDb(connectTo(settings.CONNECTOR_URL));
-		return serve(settings.PORT, name, mutations, db);
+		const engine = {
+			port: settings.PORT,
+			retentionDays: settings.RETENTION_DAYS,
+		};
+		return serve(engine, name, mutations, db);
 	});
 }

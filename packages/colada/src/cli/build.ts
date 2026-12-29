@@ -72,7 +72,7 @@ function worker(
 			"The app has mutations, and its config has no engine to call them",
 		);
 	}
-	return { name: ServiceName.Worker, settings: { port: engine.port } };
+	return { name: ServiceName.Worker, settings: engine };
 }
 
 function isEmpty(record: object): boolean {

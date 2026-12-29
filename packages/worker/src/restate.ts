@@ -2,22 +2,22 @@
 import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
 import { openTelemetryHook } from "@restatedev/restate-sdk-opentelemetry";
-import type { Db, Mutation } from "@tycoworks/colada";
+import type { Db, Engine, Mutation } from "@tycoworks/colada";
 import { log } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import { format } from "node:util";
 import { createRunCounter } from "./metrics.ts";
 
-// Serves the mutations to Restate on a port, and returns the function that stops it. Stopping lets the ones that are
+// Serves the mutations to Restate, and returns the function that stops it. Stopping lets the ones that are
 // running finish.
 export async function serve(
-	port: number,
+	{ port, retentionDays }: Engine,
 	name: string,
 	mutations: Record<string, Mutation>,
 	db: Db,
 ): Promise<() => void> {
-	const service = toService(name, mutations, db);
+	const service = toService(name, mutations, db, retentionDays);
 	const server = createServer(
 		restate.createEndpointHandler({ services: [service], logger }),
 	);
@@ -30,7 +30,12 @@ export async function serve(
 
 // The mutations as one Restate service, named after the app, so a client calls each at /<app>/<mutation>. Each run is
 // traced and counted.
-function toService(name: string, mutations: Record<string, Mutation>, db: Db) {
+function toService(
+	name: string,
+	mutations: Record<string, Mutation>,
+	db: Db,
+	retentionDays: number,
+) {
 	const handlers = Object.fromEntries(
 		Object.entries(mutations).map(([key, mutation]) => [
 			key,
@@ -39,7 +44,17 @@ function toService(name: string, mutations: Record<string, Mutation>, db: Db) {
 	);
 	const tracer = trace.getTracer("worker");
 	const hooks = [openTelemetryHook({ tracer }), countRuns()];
-	return restate.service({ name, handlers, options: { hooks } });
+	const retention = { days: retentionDays };
+	return restate.service({
+		name,
+		handlers,
+		options: {
+			hooks,
+			journalRetention: retention,
+			// Restate keeps no journal for longer than this when a call has an idempotency key
+			idempotencyRetention: retention,
+		},
+	});
 }
 
 // Gives the hook that Restate's SDK wraps around each run
