@@ -26,6 +26,9 @@ export interface Subscription {
 	key: string[];
 	// Whether the rows come first, before any changes
 	snapshot: boolean;
+	// The timestamp to start from, or none for now. The rows are as they were then, and the changes are the ones
+	// after it.
+	from?: bigint;
 }
 
 // A row's values, in the order the statement selects them
@@ -44,6 +47,13 @@ export interface Batch {
 
 // A statement, or a subscription's key, that can't be used. The message says why.
 export class InvalidStatementError extends Error {}
+
+// A subscription asked to start from a timestamp that's before the database's history
+export class TimestampTooOldError extends Error {
+	constructor(from: bigint) {
+		super(`The database's history doesn't go back to ${String(from)}`);
+	}
+}
 
 // The database couldn't be reached, or went away. The cause says how.
 export class DatabaseUnavailableError extends Error {

@@ -70,6 +70,13 @@ const OPEN = `
 	join mz_catalog.mz_objects on mz_objects.id = any(referenced_object_ids)
 	where mz_objects.name = 'idle'`;
 
+// Only the changes to a table
+const CHANGES = {
+	sql: "select id from trades",
+	key: ["id"],
+	snapshot: false,
+};
+
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let connector: Awaited<ReturnType<typeof start>>;
 
@@ -204,12 +211,7 @@ await describe("a connector to Materialize", options, async () => {
 
 	await test("sends only the changes to a subscription that leaves out its rows", async () => {
 		const received = [];
-		const request = {
-			sql: "select id from trades",
-			key: ["id"],
-			snapshot: false,
-		};
-		for await (const { inserts } of connector.client.subscribe(request)) {
+		for await (const { inserts } of connector.client.subscribe(CHANGES)) {
 			received.push(inserts);
 			if (received.length === 2) {
 				break;
@@ -217,6 +219,30 @@ await describe("a connector to Materialize", options, async () => {
 			await database.run("insert into trades values (2)");
 		}
 		assert.deepEqual(received, [[], ["[2]"]]);
+	});
+
+	await test("starts a subscription from an earlier time, with only the changes since", async (t) => {
+		const { timestamp, stop } = await database.keepChanges("trades");
+		t.after(stop);
+		await database.run("insert into trades values (3)");
+		await database.run("insert into trades values (4)");
+		const received = [];
+		const request = { ...CHANGES, from: timestamp };
+		for await (const { inserts } of connector.client.subscribe(request)) {
+			received.push(inserts);
+			if (received.length === 3) {
+				break;
+			}
+		}
+		assert.deepEqual(received, [[], ["[3]"], ["[4]"]]);
+	});
+
+	await test("refuses to start a subscription from before the database's history", async () => {
+		const request = { ...CHANGES, from: 1n };
+		await assert.rejects(Array.fromAsync(connector.client.subscribe(request)), {
+			code: Code.OutOfRange,
+			rawMessage: "The database's history doesn't go back to 1",
+		});
 	});
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {

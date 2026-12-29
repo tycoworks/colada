@@ -26,6 +26,9 @@ message SubscribeRequest {
   repeated string key = 3;
   // Whether the rows come first, before any changes. They do unless it's false.
   optional bool snapshot = 4;
+  // The time to start from, which is a timestamp that an earlier subscription gave. It's now if there's none. The
+  // rows are as they were then, and the changes are the ones after it.
+  optional uint64 from = 5;
 }
 
 message QueryResponse {

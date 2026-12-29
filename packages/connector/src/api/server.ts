@@ -17,6 +17,7 @@ import { createServer } from "node:http2";
 import {
 	DatabaseUnavailableError,
 	InvalidStatementError,
+	TimestampTooOldError,
 	TooManySubscriptionsError,
 	type Batch,
 	type Database,
@@ -106,8 +107,8 @@ function toStatement({
 }
 
 function toSubscription(request: SubscribeRequest): Subscription {
-	const { key, snapshot = true } = request;
-	return { statement: toStatement(request), key, snapshot };
+	const { key, snapshot = true, from } = request;
+	return { statement: toStatement(request), key, snapshot, from };
 }
 
 function toSubscribeResponse(batch: Batch) {
@@ -136,6 +137,9 @@ function toConnectError(
 	log.error({ err: error, sql }, "A call failed");
 	if (error instanceof InvalidStatementError) {
 		return new ConnectError(error.message, Code.FailedPrecondition);
+	}
+	if (error instanceof TimestampTooOldError) {
+		return new ConnectError(error.message, Code.OutOfRange);
 	}
 	if (error instanceof DatabaseUnavailableError) {
 		return new ConnectError(error.message, Code.Unavailable);

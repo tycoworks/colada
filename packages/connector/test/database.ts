@@ -31,14 +31,14 @@ export async function createDatabase(statements: string[]) {
 		name: TEST_DATABASE,
 		// Runs a statement on it, and gives its rows
 		run: (statement: string) => run(TEST_DATABASE, [statement]),
+		keepChanges: (table: string) => keepChanges(TEST_DATABASE, table),
 		drop: () => run(DATABASE_NAME, [`drop database ${TEST_DATABASE}`]),
 	};
 }
 
 // Runs each statement in turn, and gives the last one's rows
 async function run(database: string, statements: string[]) {
-	const client = new Client({ ...login, database });
-	await client.connect();
+	const client = await connect(database);
 	let rows: unknown[][] = [];
 	for (const text of statements) {
 		const result = await client.query<unknown[]>({ text, rowMode: "array" });
@@ -46,4 +46,24 @@ async function run(database: string, statements: string[]) {
 	}
 	await client.end();
 	return rows;
+}
+
+// Reads a table, and leaves the read open, so the database keeps every change after it. Gives the read's timestamp,
+// and the function that ends it.
+async function keepChanges(database: string, table: string) {
+	const client = await connect(database);
+	await client.query("begin");
+	const { rows } = await client.query<{ timestamp: string }>(
+		`select mz_now()::text as timestamp from ${table}`,
+	);
+	return {
+		timestamp: BigInt(rows[0].timestamp),
+		stop: () => client.end(),
+	};
+}
+
+async function connect(database: string) {
+	const client = new Client({ ...login, database });
+	await client.connect();
+	return client;
 }
