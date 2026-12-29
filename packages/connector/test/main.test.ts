@@ -68,7 +68,7 @@ await test(
 	options,
 	async () => {
 		const { client, stop } = await start({});
-		const request = { sql: "select id from mz_tables", key: ["id"] };
+		const request = { sql: "select id from mz_clusters", key: ["id"] };
 		const messages = client.subscribe(request)[Symbol.asyncIterator]();
 		await messages.next();
 		const received = Date.now();
