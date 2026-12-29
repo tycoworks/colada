@@ -1,8 +1,7 @@
 // A trigger: a function that the worker runs on Restate when a view changes
 import type { Changes } from "@tycoworks/colada-common";
-import type { View } from "./app.ts";
 import type { Context } from "./context.ts";
-import { keyOf } from "./view.ts";
+import { keyOf, type View } from "./view.ts";
 
 export interface Trigger<V extends View = View> {
 	view: V;

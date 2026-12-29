@@ -1,10 +1,7 @@
 // What an app does, wherever it runs
-import type { AnyPgView } from "drizzle-orm/pg-core";
 import type { Mutation } from "./mutation.ts";
 import type { Trigger } from "./trigger.ts";
-
-// A view that the database already has, as Drizzle describes it
-export type View = AnyPgView<{ existing: true }>;
+import type { View } from "./view.ts";
 
 export interface App {
 	// What clients can reach, each under the name they use for it

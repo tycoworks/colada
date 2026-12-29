@@ -1,7 +1,9 @@
-// What Drizzle knows about a view
+// The views an app reads
 import { getViewSelectedFields, is } from "drizzle-orm";
-import { getViewConfig, PgColumn } from "drizzle-orm/pg-core";
-import type { View } from "./app.ts";
+import { getViewConfig, PgColumn, type AnyPgView } from "drizzle-orm/pg-core";
+
+// A view that's already in the database
+export type View = AnyPgView<{ existing: true }>;
 
 // Throws if the view has no key, or more than one
 export function keyOf(view: View): string {

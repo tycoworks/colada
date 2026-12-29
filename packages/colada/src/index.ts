@@ -2,7 +2,7 @@
 export type { Changes } from "@tycoworks/colada-common";
 export { materialize } from "./adapters/materialize.ts";
 export { restate } from "./adapters/restate.ts";
-export { app, type App, type View } from "./core/app.ts";
+export { app, type App } from "./core/app.ts";
 export { config, type Config } from "./core/config.ts";
 export type { Context } from "./core/context.ts";
 export type { Database } from "./core/database.ts";
@@ -11,3 +11,4 @@ export type { Engine } from "./core/engine.ts";
 export type { Gateway } from "./core/gateway.ts";
 export { mutation, type Mutation } from "./core/mutation.ts";
 export { trigger, type Trigger } from "./core/trigger.ts";
+export type { View } from "./core/view.ts";
