@@ -31,6 +31,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
   - How a batch is handled once when a deploy has the old and new workers running together.
   - How a service notices that the connector has gone. One whose machine vanishes leaves a subscription waiting forever today.
   - Who turns the history on, and how.
+  - What a trigger does on a view whose rows can never change. Materialize gives the last time there is, so a trigger that saves it hears nothing more, even once the view is replaced by one that does change.
 - [ ] Metrics for queues, by the names the app gives them. How many mutations wait in each, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It says that colada is still changing, and links to the form for reporting a problem. It lists what's set at install and not in the app's config, which is where traces go and how much each service logs, and says where Prometheus finds the metrics. It says to turn on tracing in Restate too, since without it each run of a mutation is in a trace of its own.
@@ -56,7 +57,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
   - What a client gets when it joins while another's rows are still loading, with a test for it.
   - The gateway turns its SQL into text in three places, which should be one first.
   - The client's values are written into a view's SQL, since a view takes no parameters, so they can't reach the logs that way.
-- [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff.
+- [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff. A schedule is another kind of trigger, declared the same way with a time in place of a view. To settle first is what happens to a run that's late, one that starts before the last has finished, and one at an hour that the clocks skip or repeat.
 
 ### The SDK's shape, and its docs
 
@@ -141,7 +142,7 @@ What it takes to run colada in production, and what happens when something goes 
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml`. It fits the first database that can be queried but not streamed, such as Postgres.
-- Other databases, such as RisingWave and Feldera. Neither has been tried with this design.
+- Other databases, such as RisingWave and Feldera. Neither has been tried with this design. RisingWave only subscribes to a table or a materialized view, through an object made for it, and not to a SELECT. A trigger on a view fits that, but a client's filters and nested lists don't. It also sends nothing while a view is quiet, so its adapter would have to work out the time.
 - Consider Bun or Deno in place of Node. In a trial on a Mac, all three services ran on Bun 1.5.0 with no change to their code, at very roughly 1.5 times the queries per second. To settle first:
   - Two open Bun bugs touch what the services do. One crashes an HTTP server that runs for a long time (oven-sh/bun #46993), and one leaves idle connections open when a server stops (oven-sh/bun #49375).
   - The gRPC library between the gateway and the connector doesn't say it supports either. Restate's and Hive Gateway's libraries say they support Bun.
