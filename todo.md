@@ -70,6 +70,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] `colada build` checks the types of an app and its config before it builds them, and stops if TypeScript finds a mistake. Node ignores types, so an app that writes `query` in place of `queries` builds today without its gateway, and without a word.
+- [ ] `colada build` works when a link leads to the folder it writes to, as with `/tmp` on a Mac. Today it stops, because it looks for the app from the wrong place.
 - [ ] A setting has the same name at install as in the app's config. The database's host is `database.host` in the config and `connector.database.host` at install today, so whoever installs an app has to know which service each setting belongs to.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] A typed client. Standard tools such as GraphQL Code Generator make one from the gateway's schema, so this may only need docs.
