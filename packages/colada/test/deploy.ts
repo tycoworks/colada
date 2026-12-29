@@ -33,19 +33,32 @@ async function forward(
 	return `http://${address[0]}`;
 }
 
-// Sends the gateway a request, and gives the whole answer in the format named
+// Sends the gateway a request, for an answer in the format named
 async function ask(
 	t: TestContext,
 	query: string,
 	accept: string,
-): Promise<string> {
+): Promise<Response> {
 	const gateway = await forward(t, "default", "hello-gateway", 4000);
-	const response = await fetch(`${gateway}/graphql`, {
+	return fetch(`${gateway}/graphql`, {
 		method: "POST",
 		headers: { accept, "content-type": "application/json" },
 		body: JSON.stringify({ query }),
 	});
-	return response.text();
+}
+
+// The first message of a subscription, which goes on until its client leaves
+async function firstMessage({ body }: Response): Promise<unknown> {
+	assert.ok(body);
+	let text = "";
+	for await (const part of body.pipeThrough(new TextDecoderStream())) {
+		text += part;
+		const message = /^event: next\ndata: (.*)\n\n/m.exec(text);
+		if (message) {
+			return JSON.parse(message[1]);
+		}
+	}
+	assert.fail(`The subscription ended after ${text}`);
 }
 
 await describe("the installed app", { timeout: 30_000 }, async () => {
@@ -55,12 +68,11 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 			"{ greetings { id message } }",
 			"application/json",
 		);
-		assert.deepEqual(JSON.parse(answer), { data: { greetings: [GREETING] } });
+		assert.deepEqual(await answer.json(), { data: { greetings: [GREETING] } });
 	});
 
 	await test("answers a subscription", async (t) => {
-		// The view's rows can never change, so the subscription ends after its first message
-		const messages = await ask(
+		const answer = await ask(
 			t,
 			"subscription { greetings { operation key data { id message } } }",
 			"text/event-stream",
@@ -68,10 +80,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 		const data = {
 			greetings: [{ operation: "INSERT", key: 1, data: GREETING }],
 		};
-		assert.ok(
-			messages.includes(`event: next\ndata: ${JSON.stringify({ data })}\n`),
-			messages,
-		);
+		assert.deepEqual(await firstMessage(answer), { data });
 	});
 
 	await test("runs a mutation", async (t) => {

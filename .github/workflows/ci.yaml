@@ -72,7 +72,8 @@ jobs:
               kubectl rollout status deployment/materialize
               kubectl exec deployment/materialize -- \
                 psql --host=localhost --port=6875 --username=materialize \
-                --command="CREATE VIEW greetings AS SELECT 1 AS id, 'hello world' AS message"
+                --command="CREATE TABLE greetings (id int, message text)" \
+                --command="INSERT INTO greetings VALUES (1, 'hello world')"
           - name: Start Restate
             run: |
               helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
