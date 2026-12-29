@@ -1,7 +1,10 @@
 // The SDK: what an app's code imports from colada
+export { materialize } from "./adapters/materialize.ts";
+export { restate } from "./adapters/restate.ts";
 export { app, type App, type View } from "./core/app.ts";
 export { config, type Config } from "./core/config.ts";
 export type { Context } from "./core/context.ts";
 export type { Database } from "./core/database.ts";
 export type { Db } from "./core/db.ts";
+export type { Engine } from "./core/engine.ts";
 export { mutation, type Mutation } from "./core/mutation.ts";

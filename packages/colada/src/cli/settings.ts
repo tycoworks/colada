@@ -17,7 +17,6 @@ const APP: z.ZodType<Views> = z.strictObject({
 });
 
 const CONFIG: z.ZodType<Config> = z.strictObject({
-	port: PORT.optional(),
 	database: z
 		.strictObject({
 			host: z.string().min(1),
@@ -30,6 +29,7 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 			connectionTimeoutMs: LIMIT,
 		})
 		.optional(),
+	engine: z.strictObject({ port: PORT }).optional(),
 });
 
 export function readApp(file: string): Promise<Views> {

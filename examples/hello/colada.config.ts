@@ -1,8 +1,8 @@
 // What the app runs on
-import { config } from "@tycoworks/colada";
+import { config, materialize, restate } from "@tycoworks/colada";
 
 export default config({
-	database: {
+	database: materialize({
 		host: "materialize",
 		port: 6875,
 		user: "materialize",
@@ -11,6 +11,6 @@ export default config({
 		maxQueries: 10,
 		maxSubscriptions: 1000,
 		connectionTimeoutMs: 10_000,
-	},
-	port: 9080,
+	}),
+	engine: restate({ port: 9080 }),
 });

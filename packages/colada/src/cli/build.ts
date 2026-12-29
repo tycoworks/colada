@@ -11,12 +11,15 @@ export async function build(
 	name: string,
 ): Promise<void> {
 	const { queries, subscriptions } = await readApp(app);
-	const { database, port } = await readConfig(config);
+	const { database, engine } = await readConfig(config);
 	// The services the app needs, each with the settings its own chart takes
 	const services: Service[] = [];
-	if (port !== undefined) {
+	if (engine !== undefined) {
 		await bundleWorker(app, dir, name);
-		services.push({ name: ServiceName.Worker, settings: { port } });
+		services.push({
+			name: ServiceName.Worker,
+			settings: { port: engine.port },
+		});
 	}
 	if (database !== undefined) {
 		const schema = writeSchema({ queries, subscriptions });

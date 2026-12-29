@@ -252,7 +252,7 @@ await test("the chart runs only what an app needs", () => {
 	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
-	const noWorker = changedConfig(NO_MUTATIONS, "port: undefined");
+	const noWorker = changedConfig(NO_MUTATIONS, "engine: undefined");
 	build(NO_MUTATIONS, { config: noWorker });
 	// All but the worker's one
 	assert.equal(manifests(NO_MUTATIONS).length, 5);
