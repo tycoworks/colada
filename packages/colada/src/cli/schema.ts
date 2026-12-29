@@ -18,9 +18,9 @@ import {
 	PgEnumColumn,
 	PgEnumObjectColumn,
 	type PgTable,
-	type PgView,
 } from "drizzle-orm/pg-core";
 import { stringify } from "yaml";
+import type { View } from "../core/app.ts";
 
 // The types whose names in SQL, which Drizzle uses, aren't their names in Postgres's catalog
 const CATALOG_NAMES = new Map<string, PostgresType>([
@@ -38,8 +38,8 @@ const PRECISION = / ?\([^)]*\)/;
 
 // The views clients can read each way, under the names they read them by
 export interface Views {
-	queries: Record<string, PgView>;
-	subscriptions: Record<string, PgView>;
+	queries: Record<string, View>;
+	subscriptions: Record<string, View>;
 }
 
 // Throws if a view has a mistake
@@ -92,7 +92,7 @@ function sources(views: Views) {
 	);
 }
 
-function allOf({ queries, subscriptions }: Views): PgView[] {
+function allOf({ queries, subscriptions }: Views): View[] {
 	return [...Object.values(queries), ...Object.values(subscriptions)];
 }
 
@@ -120,7 +120,7 @@ function operationsOf(
 	);
 }
 
-function columnTypes(view: PgView) {
+function columnTypes(view: View) {
 	return Object.fromEntries(
 		columnsOf(view).map((column) => [column.name, typeOf(column)]),
 	);
@@ -132,7 +132,7 @@ function typeOf(column: PgColumn): string {
 	return `${CATALOG_NAMES.get(name) ?? name}${"[]".repeat(column.dimensions)}`;
 }
 
-function keyOf(view: PgView): string {
+function keyOf(view: View): string {
 	const keys = columnsOf(view).filter(({ primary }) => primary);
 	if (keys.length !== 1) {
 		throw new Error(
@@ -143,7 +143,7 @@ function keyOf(view: PgView): string {
 }
 
 // The column of another view that each column marked with .references() points to
-function foreignKeysOf(view: PgView) {
+function foreignKeysOf(view: View) {
 	// Drizzle keeps them on the table that all of a view's columns share
 	const table = getColumnTable<PgTable>(columnsOf(view)[0]);
 	return Object.fromEntries(
@@ -164,12 +164,12 @@ function foreignKeysOf(view: PgView) {
 }
 
 // Every field is a column, since only a view with its own SQL can hold anything else
-function columnsOf(view: PgView): PgColumn[] {
+function columnsOf(view: View): PgColumn[] {
 	return Object.values(getViewSelectedFields(view)).filter((field) =>
 		is(field, PgColumn),
 	);
 }
 
-function nameOf(view: PgView): string {
+function nameOf(view: View): string {
 	return getViewConfig(view).name;
 }

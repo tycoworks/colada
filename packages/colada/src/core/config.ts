@@ -1,12 +1,15 @@
 // What an app runs on, which can be different everywhere it's installed
 import type { Database } from "./database.ts";
 import type { Engine } from "./engine.ts";
+import type { Gateway } from "./gateway.ts";
 
 export interface Config {
-	// The database that holds the views. Without one, the app has no connector or gateway.
+	// Holds the app's views
 	database?: Database;
-	// What calls the app's code. Without one, the app has no worker.
+	// Calls the app's code
 	engine?: Engine;
+	// Serves the app's clients
+	gateway?: Gateway;
 }
 
 export function config(definition: Config): Config {

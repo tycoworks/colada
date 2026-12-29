@@ -1,20 +1,12 @@
-// What an app and its config declare, checked as they're read from their files
+// Reads what an app and its config declare from their files
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { PgView } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import type { App } from "../core/app.ts";
 import type { Config } from "../core/config.ts";
-import type { Views } from "./schema.ts";
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();
-const VIEWS = z.record(z.string(), z.instanceof(PgView)).default({});
-
-const APP: z.ZodType<Views> = z.strictObject({
-	queries: VIEWS,
-	subscriptions: VIEWS,
-	mutations: z.record(z.string(), z.unknown()).optional(),
-});
 
 const CONFIG: z.ZodType<Config> = z.strictObject({
 	database: z
@@ -30,18 +22,19 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 		})
 		.optional(),
 	engine: z.strictObject({ port: PORT }).optional(),
+	gateway: z.strictObject({ port: PORT }).optional(),
 });
 
-export function readApp(file: string): Promise<Views> {
-	return readDefault(file, APP);
+// TypeScript checks an app where it's written, so nothing here does
+export function readApp(file: string): Promise<App> {
+	return readDefault(file, z.custom<App>());
 }
 
 export function readConfig(file: string): Promise<Config> {
 	return readDefault(file, CONFIG);
 }
 
-// Reads what a file exports, whose types nothing has checked by the time it's built, or stops with an error that names
-// each mistake
+// Reads what a file exports, or stops with an error that names each mistake
 async function readDefault<T>(file: string, type: z.ZodType<T>): Promise<T> {
 	const exports: unknown = await import(pathToFileURL(resolve(file)).href);
 	const { success, data, error } = z

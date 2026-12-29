@@ -13,4 +13,5 @@ export default config({
 		connectionTimeoutMs: 10_000,
 	}),
 	engine: restate({ port: 9080 }),
+	gateway: { port: 4000 },
 });

@@ -7,4 +7,5 @@ export type { Context } from "./core/context.ts";
 export type { Database } from "./core/database.ts";
 export type { Db } from "./core/db.ts";
 export type { Engine } from "./core/engine.ts";
+export type { Gateway } from "./core/gateway.ts";
 export { mutation, type Mutation } from "./core/mutation.ts";

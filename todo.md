@@ -15,7 +15,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. Its page worked in a trial on `0.1.0-alpha.1`, with no change to the frontend.
 - [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work.
 - [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps GraphQL and nesting. The gateway's checks on names and relationships move too, so the build makes them. Today an app with two references between the same two views builds, and then its gateway fails at every start. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
-- [ ] The build refuses mutations without a port for their worker, and a port without mutations, and an app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
+- [ ] An app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] The connector writes to its database as well as reading from it, starting with Materialize. A transaction there can only insert, and only into one table, so changing two things together needs Postgres.
 - [ ] Postgres is a database the connector can use, beside Materialize, so an app can run on Postgres alone. A subscription runs its query again every second, or as often as the config says, and sends what's different. To settle first: Postgres can't start a subscription from an earlier time, so a row that comes and goes while the connector is down is lost, and a trigger can't promise to miss nothing. A database that streams may need an interface of its own.
 - [ ] An app's config names a primary database, which it writes to, and a replica, which it reads from, or one database for both. App code uses them as one `db`.
@@ -65,6 +65,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] Make clear what the SDK exposes and how it works.
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
+- [ ] `colada build` checks the types of an app and its config before it builds them, and stops if TypeScript finds a mistake. Node ignores types, so an app that writes `query` in place of `queries` builds today without its gateway, and without a word.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] A typed client. Standard tools such as GraphQL Code Generator make one from the gateway's schema, so this may only need docs.
 - [ ] Show a mutation's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
@@ -92,7 +93,6 @@ What it takes to run colada in production, and what happens when something goes 
   - A client asks for related rows more than about 12 deep. The names in the SQL grow with each level, and Materialize refuses one over 255 bytes.
   - The same mistake in a filter has a different error code in a query and in a subscription, and a query's names one of our services.
   - A `json` or `jsonb` column holds a large or a very exact number. The connector rounds it, and so does the gateway, which reads each row again.
-  - The app declares views and no database. The build writes a chart with nothing in it, without a word.
   - Two rows of a view have the same key. A subscription fails, and a query returns both without a word.
 
 ### Proof

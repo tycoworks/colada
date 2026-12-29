@@ -14,6 +14,8 @@ const HELLO = "build/hello";
 const TEXT = "build/text";
 const NO_DATABASE = "build/no-database";
 const NO_MUTATIONS = "build/no-mutations";
+const NO_VIEWS = "build/no-views";
+const PORTS = "build/ports";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
@@ -247,31 +249,81 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 });
 
 await test("the chart runs only what an app needs", () => {
-	const noDatabase = changedConfig(NO_DATABASE, "database: undefined");
-	build(NO_DATABASE, { config: noDatabase });
+	const noViews = changedApp(NO_VIEWS, "queries: {}, subscriptions: {}");
+	build(NO_VIEWS, { app: noViews });
+	assert.partialDeepStrictEqual(manifests(NO_VIEWS), [
+		connector(SETTINGS),
+		WORKER_DEPLOYMENT,
+	]);
+	// Those two, and the connector's Service
+	assert.equal(manifests(NO_VIEWS).length, 3);
+
+	build(NO_DATABASE, {
+		app: noViews,
+		config: changedConfig(
+			NO_DATABASE,
+			"database: undefined, gateway: undefined",
+		),
+	});
 	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
-	const noWorker = changedConfig(NO_MUTATIONS, "engine: undefined");
-	build(NO_MUTATIONS, { config: noWorker });
+	build(NO_MUTATIONS, {
+		app: changedApp(NO_MUTATIONS, "queries: undefined, mutations: undefined"),
+		config: changedConfig(NO_MUTATIONS, "engine: undefined"),
+	});
 	// All but the worker's one
 	assert.equal(manifests(NO_MUTATIONS).length, 5);
 });
 
-await test("every service finds the connector on the port it listens on", () => {
-	const url = { CONNECTOR_URL: "http://hello-connector:3333" };
-	const container = (name: string, settings: Record<string, string>) => ({
+await test("the config has what the app needs", () => {
+	const missing = {
+		database: /has no database to read them from/,
+		engine: /has no engine to call them/,
+		gateway: /has no gateway to serve them/,
+	};
+	for (const [part, message] of Object.entries(missing)) {
+		const config = changedConfig(WRONG, `${part}: undefined`);
+		assert.throws(() => {
+			build(WRONG, { config });
+		}, message);
+	}
+});
+
+await test("each service listens on its own port, and finds the connector on its", () => {
+	const ports = "engine: { port: 1111 }, gateway: { port: 2222 }";
+	build(PORTS, { config: changedConfig(PORTS, ports) });
+	const url = "http://hello-connector:3333";
+	const service = (name: string, port: number) => ({
+		kind: "Service",
+		metadata: { name },
+		spec: { ports: [{ port }] },
+	});
+	const workload = (
+		name: string,
+		containerPort: number,
+		settings: Record<string, string>,
+	) => ({
 		metadata: { name },
 		spec: {
-			template: { spec: { containers: [{ env: toEnv(settings) }] } },
+			template: {
+				spec: {
+					containers: [{ ports: [{ containerPort }], env: toEnv(settings) }],
+				},
+			},
 		},
 	});
 	assert.partialDeepStrictEqual(
-		manifests(HELLO, "--set=global.connectorPort=3333"),
+		manifests(PORTS, "--set=global.connectorPort=3333"),
 		[
-			container("hello-connector", { CONNECTOR_PORT: "3333" }),
-			container("hello-gateway", url),
-			container("hello", url),
+			service("hello-connector", 3333),
+			service("hello-gateway", 2222),
+			workload("hello-connector", 3333, { CONNECTOR_PORT: "3333" }),
+			workload("hello-gateway", 2222, {
+				GATEWAY_PORT: "2222",
+				CONNECTOR_URL: url,
+			}),
+			workload("hello", 1111, { PORT: "1111", CONNECTOR_URL: url }),
 		],
 	);
 });
@@ -437,17 +489,6 @@ const MISTAKES: [string, string, RegExp][] = [
 		"a reference to a column that isn't a key or unique",
 		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => original.queries.greetings.message) }).existing() }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
-	],
-	["a name the app doesn't have", "query: {}", /Unrecognized key: "query"/],
-	[
-		"something that isn't a view",
-		'queries: { trades: "trades" }',
-		/at default\.queries\.trades/,
-	],
-	[
-		"a database without views",
-		"queries: {}, subscriptions: {}",
-		/Expected at least one name\s+→ at api/,
 	],
 ];
 

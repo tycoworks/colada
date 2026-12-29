@@ -2,6 +2,8 @@
 image: ""
 # The least serious entries it logs, which can be debug, info, warn, or error
 logLevel: info
+# The port clients reach it on
+port: 0
 # The schema.yaml that colada build writes from the app's views
 schema: ""
 global:

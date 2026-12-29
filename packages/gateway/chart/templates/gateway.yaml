@@ -1,4 +1,4 @@
-{{- $port := 4000 }}
+{{- $port := .Values.port }}
 {{- $metricsPort := 9464 }}
 {{- $folder := "/etc/colada" }}
 # Runs the gateway, which serves the app's views. Only the cluster can reach it, so a deploy adds its own way in.
