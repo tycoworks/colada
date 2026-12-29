@@ -1,7 +1,7 @@
 // Starts a connector for a test, and reads what it sends
 import { createClient } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
-import { ConnectorService } from "@tycoworks/colada-protocol";
+import { ConnectorService, type Update } from "@tycoworks/colada-protocol";
 import {
 	Health,
 	HealthCheckResponse_ServingStatus as ServingStatus,
@@ -37,4 +37,9 @@ export function valuesOf(row: string): unknown[] {
 	const values: unknown = JSON.parse(row);
 	assert(Array.isArray(values));
 	return values;
+}
+
+// The same for a row that changed, as it is now and as it was
+export function updateOf({ row, oldRow }: Update) {
+	return { row: valuesOf(row), oldRow: valuesOf(oldRow) };
 }

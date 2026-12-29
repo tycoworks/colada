@@ -39,10 +39,17 @@ export type Row = JsonValue[];
 export interface Batch {
 	timestamp: bigint;
 	inserts: Row[];
-	// Rows as they are now
-	updates: Row[];
+	updates: Update[];
 	// Rows as they were
 	deletes: Row[];
+}
+
+// A row that changed
+export interface Update {
+	// As it is now
+	row: Row;
+	// As it was
+	oldRow: Row;
 }
 
 // A statement, or a subscription's key, that can't be used. The message says why.

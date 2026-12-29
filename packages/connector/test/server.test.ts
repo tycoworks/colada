@@ -4,7 +4,7 @@ import { Code } from "@connectrpc/connect";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dummy } from "./dummy.ts";
-import { start, valuesOf } from "./connector.ts";
+import { start, updateOf, valuesOf } from "./connector.ts";
 
 const TIMEOUT = { timeout: 5000 };
 
@@ -35,7 +35,7 @@ await test(
 		for await (const message of client.subscribe({ sql: SQL })) {
 			received.push({
 				inserts: message.inserts.map(valuesOf),
-				updates: message.updates.map(valuesOf),
+				updates: message.updates.map(updateOf),
 				deletes: message.deletes.map(valuesOf),
 			});
 			if (received.length === 2) {
@@ -46,7 +46,9 @@ await test(
 			{ inserts: ROWS, updates: [], deletes: [] },
 			{
 				inserts: [],
-				updates: [[1, "AAPL", 100, 230.25]],
+				updates: [
+					{ row: [1, "AAPL", 100, 230.25], oldRow: [1, "AAPL", 100, 230] },
+				],
 				deletes: [],
 			},
 		]);
@@ -90,7 +92,7 @@ await test(
 				yield await Promise.resolve({
 					timestamp: 1n,
 					inserts: [VALUES],
-					updates: [VALUES],
+					updates: [{ row: VALUES, oldRow: VALUES }],
 					deletes: [VALUES],
 				});
 			},
@@ -108,7 +110,9 @@ await test(
 		for await (const message of subscription) {
 			assert.equal(message.timestamp, 1n);
 			assert.deepEqual(message.inserts.map(valuesOf), [VALUES]);
-			assert.deepEqual(message.updates.map(valuesOf), [VALUES]);
+			assert.deepEqual(message.updates.map(updateOf), [
+				{ row: VALUES, oldRow: VALUES },
+			]);
 			assert.deepEqual(message.deletes.map(valuesOf), [VALUES]);
 		}
 		const statement = { sql: SQL, params: VALUES };

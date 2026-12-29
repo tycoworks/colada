@@ -115,7 +115,10 @@ function toSubscribeResponse(batch: Batch) {
 	return {
 		timestamp: batch.timestamp,
 		inserts: toJsonRows(batch.inserts),
-		updates: toJsonRows(batch.updates),
+		updates: batch.updates.map(({ row, oldRow }) => ({
+			row: JSON.stringify(row),
+			oldRow: JSON.stringify(oldRow),
+		})),
 		deletes: toJsonRows(batch.deletes),
 	};
 }

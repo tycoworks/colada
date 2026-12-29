@@ -22,11 +22,12 @@ export const dummy: Database = {
 		let price = APPLE_PRICE;
 		while (true) {
 			await setTimeout(PRICE_INTERVAL_MS, undefined, { signal });
+			const oldRow = apple(price);
 			price += 0.25;
 			yield {
 				timestamp: now(),
 				inserts: [],
-				updates: [apple(price)],
+				updates: [{ row: apple(price), oldRow }],
 				deletes: [],
 			};
 		}

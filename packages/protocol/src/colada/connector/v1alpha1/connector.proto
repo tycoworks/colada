@@ -42,14 +42,22 @@ message QueryResponse {
 // or leaves them out.
 // The changes in a message have no order, so a caller that wants its rows sorted has to sort them.
 message SubscribeResponse {
-  // Held the columns, which nothing read
-  reserved 1;
+  // Held the columns, which nothing read, and the updates without their old rows
+  reserved 1, 4;
   // The database's timestamp for these changes
   uint64 timestamp = 2;
   // The rows that are new, each written as in QueryResponse. A row is in one of these three at most.
   repeated string inserts = 3;
-  // The rows that changed, as they are now
-  repeated string updates = 4;
+  // The rows that changed
+  repeated Update updates = 6;
   // The rows that went, as they were
   repeated string deletes = 5;
+}
+
+// A row that changed, written as in QueryResponse
+message Update {
+  // As it is now
+  string row = 1;
+  // As it was
+  string old_row = 2;
 }

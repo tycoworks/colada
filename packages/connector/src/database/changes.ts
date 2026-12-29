@@ -1,5 +1,10 @@
 // Turns what Materialize's SUBSCRIBE sends into batches, one for each timestamp
-import { InvalidStatementError, type Batch, type Row } from "./types.ts";
+import {
+	InvalidStatementError,
+	type Batch,
+	type Row,
+	type Update,
+} from "./types.ts";
 import { TRUE, parserOf, type Parser } from "./values.ts";
 
 // What one FETCH gives from SUBSCRIBE (...) WITH (PROGRESS)
@@ -89,11 +94,16 @@ function toChanges(rows: SubscribeRow[], columns: Field[], key: number[]) {
 	const { added, removed } = byKey(rows, columns, key);
 	const parsers = columns.map(({ dataTypeID }) => parserOf(dataTypeID));
 	const inserts: Row[] = [];
-	const updates: Row[] = [];
+	const updates: Update[] = [];
 	const deletes: Row[] = [];
-	for (const [id, row] of added) {
-		const changes = removed.has(id) ? updates : inserts;
-		changes.push(toRow(row, parsers));
+	for (const [id, addedRow] of added) {
+		const row = toRow(addedRow, parsers);
+		const removedRow = removed.get(id);
+		if (removedRow === undefined) {
+			inserts.push(row);
+		} else {
+			updates.push({ row, oldRow: toRow(removedRow, parsers) });
+		}
 	}
 	for (const [id, row] of removed) {
 		if (!added.has(id)) {

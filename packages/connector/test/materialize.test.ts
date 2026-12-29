@@ -9,7 +9,7 @@ import { connect, createServer, type Socket } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { materialize } from "../src/database/materialize.ts";
-import { start, valuesOf } from "./connector.ts";
+import { start, updateOf, valuesOf } from "./connector.ts";
 import { createDatabase, login, options } from "./database.ts";
 
 // Few enough that a connection which isn't given back is soon missed
@@ -186,7 +186,7 @@ await describe("a connector to Materialize", options, async () => {
 		for await (const message of connector.client.subscribe(request)) {
 			received.push({
 				inserts: message.inserts.map(valuesOf).sort(),
-				updates: message.updates.map(valuesOf),
+				updates: message.updates.map(updateOf),
 				deletes: message.deletes.map(valuesOf),
 			});
 			const change = changes.shift();
@@ -204,7 +204,7 @@ await describe("a connector to Materialize", options, async () => {
 					[50, 2],
 				],
 			},
-			{ ...none, updates: [[60, 2]] },
+			{ ...none, updates: [{ row: [60, 2], oldRow: [50, 2] }] },
 			{ ...none, deletes: [[60, 2]] },
 		]);
 	});

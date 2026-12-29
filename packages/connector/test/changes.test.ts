@@ -168,19 +168,19 @@ const cases: [
 		{ deletes: [[1, "AAPL", 100]] },
 	],
 	[
-		"a row that's removed then added is an update, with its new values",
+		"a row that's removed then added is an update, with its new values and its old ones",
 		[removed(2, "1", "AAPL", "100"), added(2, "1", "AAPL", "150")],
-		{ updates: [[1, "AAPL", 150]] },
+		{ updates: [{ row: [1, "AAPL", 150], oldRow: [1, "AAPL", 100] }] },
 	],
 	[
 		"a row that's added then removed is the same update",
 		[added(2, "1", "AAPL", "150"), removed(2, "1", "AAPL", "100")],
-		{ updates: [[1, "AAPL", 150]] },
+		{ updates: [{ row: [1, "AAPL", 150], oldRow: [1, "AAPL", 100] }] },
 	],
 	[
 		"a value can change to null",
 		[removed(2, "1", "AAPL", "100"), added(2, "1", "AAPL", null)],
-		{ updates: [[1, "AAPL", null]] },
+		{ updates: [{ row: [1, "AAPL", null], oldRow: [1, "AAPL", 100] }] },
 	],
 	[
 		"rows with different keys are changes of their own",
@@ -192,7 +192,7 @@ const cases: [
 		],
 		{
 			inserts: [[3, "MSFT", 5]],
-			updates: [[1, "AAPL", 15]],
+			updates: [{ row: [1, "AAPL", 15], oldRow: [1, "AAPL", 10] }],
 			deletes: [[2, "GOOG", 7]],
 		},
 	],
@@ -213,7 +213,9 @@ await test("a key can be several columns", async () => {
 	];
 	const [{ inserts, updates }] = await changesOf(rows, ["id", "symbol"]);
 	assert.deepEqual(inserts, [[1, "MSFT", 50]]);
-	assert.deepEqual(updates, [[1, "AAPL", 150]]);
+	assert.deepEqual(updates, [
+		{ row: [1, "AAPL", 150], oldRow: [1, "AAPL", 100] },
+	]);
 });
 
 await test("a null in a key isn't the text null", async () => {
@@ -226,7 +228,9 @@ await test("a null in a key isn't the text null", async () => {
 await test("a statement with one row, such as a total, needs no key", async () => {
 	const rows = [removed(2, "1", "AAPL", "100"), added(2, "2", "AAPL", "150")];
 	const [{ updates }] = await changesOf(rows, []);
-	assert.deepEqual(updates, [[2, "AAPL", 150]]);
+	assert.deepEqual(updates, [
+		{ row: [2, "AAPL", 150], oldRow: [1, "AAPL", 100] },
+	]);
 });
 
 const notUnique: [string, SubscribeRow[]][] = [

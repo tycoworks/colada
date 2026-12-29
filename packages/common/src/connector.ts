@@ -73,7 +73,7 @@ export function connectTo(url: string): Connector {
 				for await (const { inserts, updates, deletes } of responses) {
 					yield {
 						inserts: inserts.map(toRow),
-						updates: updates.map(toRow),
+						updates: updates.map(({ row }) => toRow(row)),
 						deletes: deletes.map(toRow),
 					};
 				}
