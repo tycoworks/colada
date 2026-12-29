@@ -1,7 +1,20 @@
-// Serves the greetings in the database
-import { app } from "@tycoworks/colada";
-import { readGreetings } from "./mutations.ts";
-import { greetings } from "./views.ts";
+// Serves the greetings in the database, and reads them in a mutation
+import { app, mutation } from "@tycoworks/colada";
+import { integer, pgView, text } from "drizzle-orm/pg-core";
+
+// The database already has this view
+const greetings = pgView("greetings", {
+	id: integer().primaryKey(),
+	message: text(),
+}).existing();
+
+const readGreetings = mutation({
+	handler: async (ctx) => {
+		const rows = await ctx.db.query(greetings);
+		console.log(`Read ${rows.length} greetings`);
+		return rows;
+	},
+});
 
 export default app({
 	database: {

@@ -77,7 +77,7 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 	});
 }
 
-// The schema.yaml in the chart for the view in views.ts
+// The schema.yaml in the chart for the app's view
 const SCHEMA = stringify({
 	enums: {},
 	sources: {
