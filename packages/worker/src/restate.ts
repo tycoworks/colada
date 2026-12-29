@@ -8,6 +8,7 @@ import type {
 	Db,
 	Engine,
 	Mutation,
+	RowOf,
 	Trigger,
 	View,
 } from "@tycoworks/colada";
@@ -23,7 +24,7 @@ import {
 } from "./metrics.ts";
 
 // The format that Restate saves a trigger's changes in, since JSON can't hold a date or a large number
-const CHANGES_FORMAT: restate.Serde<Changes<View["$inferSelect"]>> = {
+const CHANGES_FORMAT: restate.Serde<Changes<RowOf<View>>> = {
 	contentType: "application/octet-stream",
 	serialize,
 	deserialize,

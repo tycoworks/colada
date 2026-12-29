@@ -11,4 +11,4 @@ export type { Engine } from "./core/engine.ts";
 export type { Gateway } from "./core/gateway.ts";
 export { mutation, type Mutation } from "./core/mutation.ts";
 export { trigger, type Trigger } from "./core/trigger.ts";
-export type { View } from "./core/view.ts";
+export type { RowOf, View } from "./core/view.ts";

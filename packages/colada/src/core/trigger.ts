@@ -1,13 +1,13 @@
 // A trigger: a function that the worker runs on Restate when a view changes
 import type { Changes } from "@tycoworks/colada-common";
 import type { Context } from "./context.ts";
-import { keyOf, type View } from "./view.ts";
+import { keyOf, type RowOf, type View } from "./view.ts";
 
 export interface Trigger<V extends View = View> {
 	view: V;
 	// Runs on all the changes made at one time, and finishes before the next ones. What it returns goes nowhere.
 	// It's a method because TypeScript then lets one record hold triggers on different views.
-	handler(ctx: Context, changes: Changes<V["$inferSelect"]>): unknown;
+	handler(ctx: Context, changes: Changes<RowOf<V>>): unknown;
 }
 
 // Throws if the view has no key, which the worker needs to follow it

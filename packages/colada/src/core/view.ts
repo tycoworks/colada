@@ -5,6 +5,9 @@ import { getViewConfig, PgColumn, type AnyPgView } from "drizzle-orm/pg-core";
 // A view that's already in the database
 export type View = AnyPgView<{ existing: true }>;
 
+// One row of a view, as an app's code gets it
+export type RowOf<V extends View> = V["$inferSelect"];
+
 // Throws if the view has no key, or more than one
 export function keyOf(view: View): string {
 	const keys = columnsOf(view).filter(({ primary }) => primary);
