@@ -1,4 +1,5 @@
 // Everything that colada's packages share
+export { check } from "./check.ts";
 export {
 	connectTo,
 	type Changes,

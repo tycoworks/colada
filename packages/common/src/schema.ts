@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { parseDocument } from "yaml";
 import { z } from "zod";
+import { check } from "./check.ts";
 
 // How callers can read a view
 export const Operation = {
@@ -45,11 +46,7 @@ export function readSchema(path: string): Schema {
 
 // Throws with every problem in the file's shape, and the file's name
 export function parseSchema(text: string, file: string): Schema {
-	const { data, error } = Schema.safeParse(parseYaml(text, file));
-	if (error) {
-		throw new Error(`${file} isn't valid\n${z.prettifyError(error)}`);
-	}
-	return data;
+	return check(Schema, parseYaml(text, file), file);
 }
 
 function parseYaml(text: string, file: string): unknown {

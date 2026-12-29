@@ -1,5 +1,6 @@
 // The settings that this package's own code uses, and the one place that reads any from the environment
 import { z } from "zod";
+import { check } from "./check.ts";
 
 export const PORT = z.coerce.number().int().min(1).max(65535);
 
@@ -18,9 +19,5 @@ export const CONNECTOR_CLIENT = z.object({ CONNECTOR_URL: z.url() });
 
 // Reads the settings that a type describes, or stops with an error that names each mistake
 export function readSettings<T>(type: z.ZodType<T>): T {
-	const { success, data, error } = type.safeParse(process.env);
-	if (!success) {
-		throw new Error(`The settings have a mistake\n${z.prettifyError(error)}`);
-	}
-	return data;
+	return check(type, process.env, "the settings");
 }

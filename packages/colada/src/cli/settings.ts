@@ -1,4 +1,5 @@
 // Reads what an app and its config declare from their files
+import { check } from "@tycoworks/colada-common";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -37,11 +38,5 @@ export function readConfig(file: string): Promise<Config> {
 // Reads what a file exports, or stops with an error that names each mistake
 async function readDefault<T>(file: string, type: z.ZodType<T>): Promise<T> {
 	const exports: unknown = await import(pathToFileURL(resolve(file)).href);
-	const { success, data, error } = z
-		.object({ default: type })
-		.safeParse(exports);
-	if (!success) {
-		throw new Error(`${file} has a mistake\n${z.prettifyError(error)}`);
-	}
-	return data.default;
+	return check(z.object({ default: type }), exports, file).default;
 }
