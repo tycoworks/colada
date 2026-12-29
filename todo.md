@@ -12,9 +12,9 @@ It's all built. Its README and tycostream's last release come at the end of phas
 
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
-- [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. Its page worked in a trial on `0.1.0-alpha.1`, with no change to the frontend.
+- [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. It waits for the gateway's new API, so that its page changes once.
 - [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work.
-- [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps GraphQL and nesting. The gateway's checks on names and relationships move too, so the build makes them. Today an app with two references between the same two views builds, and then its gateway fails at every start. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
+- [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps its API. The gateway's checks on names move too, so the build makes them. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] An app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] The connector writes to its database as well as reading from it, starting with Materialize. A transaction there can only insert, and only into one table, so changing two things together needs Postgres.
 - [ ] Postgres is a database the connector can use, beside Materialize, so an app can run on Postgres alone. A subscription runs its query again every second, or as often as the config says, and sends what's different. To settle first: a query that runs again can't start from an earlier time, so a row that comes and goes while the connector is down is lost. Postgres's own log of changes can, but only for tables, and for a few readers. A database that streams may need an interface of its own.
@@ -23,7 +23,11 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] Mutations in an app without Restate, which is the only way to call a worker today.
 - [ ] A mutation that can never work, such as one that reads a view that isn't there, fails and says why. Restate runs it again and again today, and its caller waits.
 - [ ] A read in app code always sees what the app has just written, even if it has to wait, and without real-time recency. The Materialize adapter turns it on for every connection, which is slow, since it waits for every change Postgres has pending. A change took about 400 ms to show up in Materialize with it, against about 100 ms through a subscription, in tests that also tried the tick at 1 s, 250 ms, and 50 ms. RisingWave has nothing like it (unconfirmed). The other way is a subscription to the one row just written, which has to answer what happens if it misses. Also worth checking whether Materialize could act as a synchronous standby, so a commit with Postgres's `remote_apply` waits until Materialize has it, though a standby that's down stops the primary's commits.
-- [ ] Mutations through the gateway.
+- [ ] The gateway serves an app's API over plain HTTP, in place of GraphQL. An app names its queries, subscriptions, and mutations, so clients don't need a language to write their own, and GraphQL has no way for a subscription to carry on from an earlier time. The API is the one PostgREST and Supabase have, so there's little to invent, and Supabase's client may work with it.
+  - `GET /positions?status=eq.Booked&order=price.desc&limit=50` gives a view's rows, and `POST /rpc/requestTrade` calls a mutation. Errors have PostgREST's fields.
+  - `GET /positions/changes` streams a view's rows and then its changes, as server-sent events, and takes the same filters. Each change has the fields Supabase gives one, `type`, `record`, and `old_record`. A message has every change made at one time, and the time is its id, so a browser that reconnects sends back the last one it got. Supabase's own stream doesn't send the rows first, and its docs have no way to carry on after a lost connection.
+  - Rows are flat, so a join is a view, and positions-app needs one of positions with their limits. Nested lists and relationships go, and so do the failures in phase 4 that come from them.
+  - To settle first: what serves it in place of Hive Gateway, which also decides which websites can read it, and has a plugin that checks logins. What the gateway's `ui` setting shows, which could come from the OpenAPI description that PostgREST gives at `/`. How a client sends a filter that's too long for an address. How a page opens more than six streams, which is all a browser allows a site without HTTP/2, and HTTP/2 needs TLS.
 - [ ] Triggers. An app declares one on a view, and the worker runs its handler on Restate for each batch of changes. The batch has the rows that came into the view, the ones that changed, and the ones that left it. A trigger takes no condition for now, so one on fewer rows needs a view of its own. A new trigger starts from now, and doesn't run for the rows already in its view. A row that changed comes with how it was before, which Materialize sends and the connector leaves out today.
 - [ ] A trigger has a second handler, `onResync`, for when the worker was down for longer than the history goes back. colada subscribes again, and calls it once with the rows as they are now, and the times that changes were missed between. The changes after that go to the trigger's own handler as before. If `onResync` fails, Restate runs it again, and the changes wait. Every trigger has to have one, so nobody misses changes without having decided what to do.
 - [ ] A subscription can start from an earlier time, so a client that reconnects and a worker that restarts miss nothing. Materialize keeps a view's history for as long as it's told to, which is a private preview, and the connector starts from there. A client sends back the last time it was given, and Restate keeps the last time each trigger handled. A client whose time is too old gets a clear error, and starts again with every row. To settle first:
@@ -43,12 +47,10 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 
 ### More that app code can do
 
-- [ ] Once app code can query, write, and react to changes, compare the gateway's plugin with the core. The core may do some of the same work by then, so the plugin could reuse it and get simpler.
 - [ ] Map the core's terms onto Restate and Temporal. Restate is the only engine for now, but the core shouldn't rule out Temporal.
 - [ ] Views that an app defines itself, made at deploy and private unless clients are given them. The app says which schema colada creates them in, and the database login needs permission to create views there. The README can't say after this that colada creates nothing. To settle first:
   - How a view says its key when it groups rows, or when its key is two columns. A key is one column today.
-  - How a view that an app defines gets its relationships, since Drizzle only takes them on a view the database already has.
-  - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it. Relationships only work between views that colada is told about.
+  - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it.
   - How a view changes while the old version of the app is still reading it.
 - [ ] Work started by a view. positions-app gets a `limit_breaches` view, which lists positions over their limit, and a trigger on it that records an alert to acknowledge. It tests that no breach is missed or recorded twice, through restarts.
 - [ ] A view for each distinct subscription. The connector creates it, clients with the same request share it, and it's dropped when the last one leaves. It uses the same schema and permission as the views that an app defines. Until then each subscription is work of its own for the database, even when many clients ask for the same thing. To settle first:
@@ -62,20 +64,18 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 ### The SDK's shape, and its docs
 
 - [ ] The rest of what a view can be in TypeScript: tables, materialized views, and columns that hold a list. The build refuses a list today.
-- [ ] The same list twice in one request with different filters, such as a position's latest trades beside its largest. It's refused today.
-- [ ] Two foreign keys between the same two views, such as a buyer and a seller, and one from a view to itself. Both are refused today, because each relationship takes the other view's name.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
 - [ ] A type for one row of a view, such as a `Position` for each row of `positions`, so an app's functions can take one. It comes from the view, so the columns are written once. Two views of the same thing, such as positions-app's `trades` and `requests`, share one.
 - [ ] Make clear what the SDK exposes and how it works.
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
-- [ ] An app can describe its own GraphQL API, beside the default one. Each query and subscription is a view, as it is today, or a description of what clients get, such as which columns they can filter by, or whether an update comes with the row as it was before. Those are settings, so the gateway stays the same for every app. Anything that takes code runs in the worker, as a mutation does. Each setting waits until an app needs it.
+- [ ] An app can describe its own API, beside the default one. Each query and subscription is a view, as it is today, or a description of what clients get, such as which columns they can filter by, or whether an update comes with the row as it was before. Those are settings, so the gateway stays the same for every app. Anything that takes code runs in the worker, as a mutation does. Each setting waits until an app needs it.
 - [ ] `colada build` checks the types of an app and its config before it builds them, and stops if TypeScript finds a mistake. Node ignores types, so an app that writes `query` in place of `queries` builds today without its gateway, and without a word.
 - [ ] `colada build` works when a link leads to the folder it writes to, as with `/tmp` on a Mac. Today it stops, because it looks for the app from the wrong place.
 - [ ] A setting has the same name at install as in the app's config. The database's host is `database.host` in the config and `connector.database.host` at install today, so whoever installs an app has to know which service each setting belongs to.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
-- [ ] A typed client. Standard tools such as GraphQL Code Generator make one from the gateway's schema, so this may only need docs.
-- [ ] Show a mutation's reason in the UI. The gateway reports "Upstream HTTP Error" and keeps the reason deeper in the response.
+- [ ] A typed client. Standard tools make one from an API's OpenAPI description, so this may only need docs.
+- [ ] A mutation that fails tells its client why. The gateway reports "Upstream HTTP Error" today, and keeps the reason deeper in the response.
 - [ ] Maybe a state machine on a status column, as a layer on the core.
 - [ ] Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
 - [ ] The full docs, with an example for each thing the SDK does. They come last, once the API has settled. CI runs the examples.
@@ -86,7 +86,7 @@ What it takes to run colada in production, and what happens when something goes 
 
 ### Errors
 
-- [ ] Every way that a build, a request, or a service can fail, thought through and written down. Each gets a named code that clients, logs, and docs share. GraphQL already has a place for one, `extensions.code`.
+- [ ] Every way that a build, a request, or a service can fail, thought through and written down. Each gets a named code that clients, logs, and docs share.
 - [ ] The failures we know of:
   - A filter has a value the database can't read, such as text for a number or a broken regular expression. The client gets "Unexpected error.", and the logs quote the value.
   - The app declares a view the database doesn't have, or one with other columns. Nothing notices until a client asks for it.
@@ -142,7 +142,7 @@ What it takes to run colada in production, and what happens when something goes 
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml`. It fits the first database that can be queried but not streamed, such as Postgres.
-- Other databases, such as RisingWave and Feldera. Neither has been tried with this design. RisingWave only subscribes to a table or a materialized view, through an object made for it, and not to a SELECT. A trigger on a view fits that, but a client's filters and nested lists don't. It also sends nothing while a view is quiet, so its adapter would have to work out the time.
+- Other databases, such as RisingWave and Feldera. Neither has been tried with this design. RisingWave only subscribes to a table or a materialized view, through an object made for it, and not to a SELECT. A trigger on a view fits that, and so does a stream of one, but a client's filters don't. It also sends nothing while a view is quiet, so its adapter would have to work out the time.
 - Consider Bun or Deno in place of Node. In a trial on a Mac, all three services ran on Bun 1.5.0 with no change to their code, at very roughly 1.5 times the queries per second. To settle first:
   - Two open Bun bugs touch what the services do. One crashes an HTTP server that runs for a long time (oven-sh/bun #46993), and one leaves idle connections open when a server stops (oven-sh/bun #49375).
   - The gRPC library between the gateway and the connector doesn't say it supports either. Restate's and Hive Gateway's libraries say they support Bun.
