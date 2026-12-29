@@ -2,7 +2,7 @@
 	"name": "@tycoworks/colada-worker",
 	"version": "0.1.0-alpha.2",
 	"private": true,
-	"description": "Serves a colada app's mutations on Restate.",
+	"description": "Runs a colada app's code.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"

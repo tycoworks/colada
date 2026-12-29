@@ -13,6 +13,6 @@ export async function start(name: string, app: App): Promise<void> {
 			port: settings.PORT,
 			retentionDays: settings.RETENTION_DAYS,
 		};
-		return serve(engine, name, app.api.mutations ?? {}, db);
+		return serve(engine, name, app, db);
 	});
 }

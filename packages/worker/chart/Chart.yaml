@@ -1,4 +1,4 @@
 apiVersion: v2
 name: worker
-description: Runs the app's mutations on Restate
+description: Runs the app's code
 version: 0.1.0
