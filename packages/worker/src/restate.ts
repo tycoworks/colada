@@ -1,9 +1,15 @@
-// Serves the app's code on Restate, which calls it. Nothing else in the worker knows about Restate.
+// Serves the app's code on Restate, which calls it, and sends Restate the changes that triggers run on. Nothing else in
+// the worker knows about Restate.
 import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
+import {
+	connect,
+	SendOpts,
+	type RetryFailure,
+	type RetryPolicy,
+} from "@restatedev/restate-sdk-clients";
 import { openTelemetryHook } from "@restatedev/restate-sdk-opentelemetry";
 import type {
-	App,
 	Changes,
 	Db,
 	Engine,
@@ -12,7 +18,7 @@ import type {
 	Trigger,
 	View,
 } from "@tycoworks/colada";
-import { log } from "@tycoworks/colada-common";
+import { log, type Batch } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import { format } from "node:util";
@@ -30,16 +36,24 @@ const CHANGES_FORMAT: restate.Serde<Changes<RowOf<View>>> = {
 	deserialize,
 };
 
+// Resolves once the batch is saved, which is before the trigger runs on it
+export type Send = (
+	trigger: string,
+	batch: Batch<RowOf<View>>,
+	signal: AbortSignal,
+) => Promise<void>;
+
 // Serves the app to Restate, and returns the function that stops it. Stopping lets the runs that have started finish.
 export async function serve(
 	{ port, retentionDays }: Engine,
 	name: string,
-	app: App,
+	mutations: Record<string, Mutation>,
+	triggers: Record<string, Trigger>,
 	db: Db,
 ): Promise<() => void> {
 	const services = [
-		defineMutations(name, app.api.mutations ?? {}, db, retentionDays),
-		defineTriggers(name, app.triggers ?? {}, db, retentionDays),
+		defineMutations(name, mutations, db, retentionDays),
+		defineTriggers(name, triggers, db, retentionDays),
 	];
 	const server = createServer(
 		restate.createEndpointHandler({ services, logger }),
@@ -49,6 +63,47 @@ export async function serve(
 	return () => {
 		server.close();
 	};
+}
+
+// Gives the function that sends Restate a batch for a trigger, and keeps trying until it's taken
+export function sendTo({ url }: Engine, name: string): Send {
+	return async (trigger, { timestamp, changes }, signal) => {
+		await connect({ url, retry: retryForever(trigger) }).send({
+			service: objectName(name),
+			handler: trigger,
+			key: trigger,
+			parameter: changes,
+			opts: SendOpts.from({
+				input: CHANGES_FORMAT,
+				// Restate runs the trigger once for each timestamp, however many times its batch is sent. An empty batch mustn't
+				// be sent, or that time's real changes would look like a repeat.
+				idempotencyKey: String(timestamp),
+				signal,
+			}),
+		});
+	};
+}
+
+// There's no limit, since giving up would lose the changes. Restate refuses them until it knows the worker, so a new
+// worker's first tries can fail.
+function retryForever(trigger: string): RetryPolicy {
+	return {
+		maxAttempts: false,
+		maxDuration: false,
+		shouldRetry: (failure) => {
+			log.warn(
+				{ ...reasonOf(failure), trigger },
+				"Restate didn't take a batch",
+			);
+			return true;
+		},
+	};
+}
+
+function reasonOf(failure: RetryFailure) {
+	return failure.kind === "network"
+		? { err: failure.error }
+		: { status: failure.status, body: failure.body };
 }
 
 // The mutations are one Restate service, which runs its calls side by side. It's named after the app, so a client calls
@@ -91,7 +146,11 @@ function defineTriggers(
 	);
 	const countRun = createTriggerCounter(isFailure);
 	const options = toOptions(countRun, retentionDays);
-	return restate.object({ name: `${name}-triggers`, handlers, options });
+	return restate.object({ name: objectName(name), handlers, options });
+}
+
+function objectName(app: string): string {
+	return `${app}-triggers`;
 }
 
 // Each run is traced and counted, and Restate remembers it for the days given

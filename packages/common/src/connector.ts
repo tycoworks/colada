@@ -20,7 +20,7 @@ export interface Connector {
 	subscribe(
 		subscription: Subscription,
 		signal?: AbortSignal,
-	): AsyncIterable<Batch>;
+	): AsyncIterable<Batch<Row>>;
 }
 
 // A SELECT, which names its parameters $1, $2, and so on
@@ -44,9 +44,9 @@ export type Row = unknown[];
 
 // The changes the database made at one time. A subscription's first batch is its rows as inserts, and is empty when it
 // has none or leaves them out.
-interface Batch {
+export interface Batch<T> {
 	timestamp: bigint;
-	changes: Changes<Row>;
+	changes: Changes<T>;
 }
 
 export interface Changes<T> {

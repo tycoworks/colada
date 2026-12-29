@@ -421,6 +421,9 @@ importers:
       '@restatedev/restate-sdk':
         specifier: ^1.19.1
         version: 1.19.1
+      '@restatedev/restate-sdk-clients':
+        specifier: ^1.19.1
+        version: 1.19.1
       '@restatedev/restate-sdk-opentelemetry':
         specifier: ^1.19.1
         version: 1.19.1(@opentelemetry/api@1.10.0)(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@restatedev/restate-sdk@1.19.1)
@@ -1767,6 +1770,9 @@ packages:
 
   '@repeaterjs/repeater@3.1.0':
     resolution: {integrity: sha512-TaoVksZRSx2KWYYpyLQtMQXXeS98VsgZImzW65xmiVgbYhXLk+aEsmzPLirqVuE4/XuUapH2iMtxUzaBNDzdSQ==}
+
+  '@restatedev/restate-sdk-clients@1.19.1':
+    resolution: {integrity: sha512-JjEf2Kfkpw66B9inHI06G9EON5IkA0nMwgErHFs2nv6uIQWSzPHDJmMbUG0DhuSe9gKxUh+zsXL5yY6xD+DXvw==}
 
   '@restatedev/restate-sdk-core@1.19.1':
     resolution: {integrity: sha512-MRp4v0cCNusk0q/m68ww7tzvu6v+/m1iItk5l0ECUfE6ng0CRaDK3aE0p6gz34OWZZffBzTHIPmr5QO1wLus7Q==}
@@ -4979,6 +4985,10 @@ snapshots:
       quansync: 1.0.0
 
   '@repeaterjs/repeater@3.1.0': {}
+
+  '@restatedev/restate-sdk-clients@1.19.1':
+    dependencies:
+      '@restatedev/restate-sdk-core': 1.19.1
 
   '@restatedev/restate-sdk-core@1.19.1': {}
 

@@ -2,6 +2,7 @@
 export { check } from "./check.ts";
 export {
 	connectTo,
+	type Batch,
 	type Changes,
 	type Connector,
 	type Row,

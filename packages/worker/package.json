@@ -24,6 +24,7 @@
 	"dependencies": {
 		"@opentelemetry/api": "^1.10.0",
 		"@restatedev/restate-sdk": "^1.19.1",
+		"@restatedev/restate-sdk-clients": "^1.19.1",
 		"@restatedev/restate-sdk-opentelemetry": "^1.19.1",
 		"@tycoworks/colada": "workspace:*",
 		"@tycoworks/colada-common": "workspace:*",

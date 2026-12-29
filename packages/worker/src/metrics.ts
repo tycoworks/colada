@@ -1,4 +1,5 @@
-// Counts each run of the app's code, for Prometheus to read. One that fails is run again, and that's a run of its own.
+// Counts each run of the app's code, and each subscription that fails, for Prometheus to read. A run that fails is run
+// again, and that's a run of its own.
 import { metrics } from "@opentelemetry/api";
 import { createTimer } from "@tycoworks/colada-common";
 
@@ -17,6 +18,18 @@ export function createMutationCounter(isFailure: IsFailure): CountRun {
 
 export function createTriggerCounter(isFailure: IsFailure): CountRun {
 	return createRunCounter("trigger", isFailure);
+}
+
+// Gives the function that counts each time the subscription to a trigger's view fails
+export function createSubscriptionFailureCounter(): (trigger: string) => void {
+	const meter = metrics.getMeter("worker");
+	const failures = meter.createCounter(
+		"colada.worker.trigger.subscription.failures",
+		{ description: "Subscriptions to a trigger's view that failed" },
+	);
+	return (trigger) => {
+		failures.add(1, { trigger });
+	};
 }
 
 function createRunCounter(type: string, isFailure: IsFailure): CountRun {

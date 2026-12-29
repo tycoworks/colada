@@ -1,7 +1,7 @@
-// Reads the hello example's greetings each way it offers, as a client of an installed app does. It uses the cluster
-// that kubectl does.
+// Reads the hello example's greetings each way it offers, as a client of an installed app does, and changes them to run
+// its trigger. It uses the cluster that kubectl does.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { describe, test, type TestContext } from "node:test";
@@ -61,6 +61,21 @@ async function firstMessage({ body }: Response): Promise<unknown> {
 	assert.fail(`The subscription ended after ${text}`);
 }
 
+// Runs each statement on the app's database, in a transaction of its own
+function runSql(...statements: string[]): void {
+	execFileSync("kubectl", [
+		"exec",
+		"--namespace=default",
+		"deployment/materialize",
+		"--",
+		"psql",
+		"--host=localhost",
+		"--port=6875",
+		"--username=materialize",
+		...statements.map((statement) => `--command=${statement}`),
+	]);
+}
+
 await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a query", async (t) => {
 		const answer = await ask(
@@ -89,5 +104,32 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 			method: "POST",
 		});
 		assert.deepEqual(await response.json(), [GREETING]);
+	});
+
+	await test("runs a trigger", async (t) => {
+		const restate = await forward(t, "restate", "restate", 9070);
+		const query =
+			"SELECT completion_result FROM sys_invocation WHERE target_handler_name = 'logGreetings'";
+		// The worker may not have subscribed to the greetings yet, so this changes them until the trigger has run
+		await t.waitFor(
+			async () => {
+				runSql(
+					"INSERT INTO greetings VALUES (2, 'hi')",
+					"DELETE FROM greetings WHERE id = 2",
+				);
+				const response = await fetch(`${restate}/query`, {
+					method: "POST",
+					headers: {
+						accept: "application/json",
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({ query }),
+				});
+				assert.partialDeepStrictEqual(await response.json(), {
+					rows: [{ completion_result: "success" }],
+				});
+			},
+			{ interval: 500, timeout: 10_000 },
+		);
 	});
 });
