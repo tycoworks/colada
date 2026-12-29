@@ -16,12 +16,11 @@ export interface Connector {
 	isReady(signal: AbortSignal): Promise<boolean>;
 	// Aborting a call's signal ends it
 	query(statement: Statement, signal?: AbortSignal): Promise<Row[]>;
-	// The rows, then every change to them. The key is the columns that identify a row, by name.
+	// The same rows, then every change to them. A subscription can leave out the rows.
 	subscribe(
-		statement: Statement,
-		key: string[],
+		subscription: Subscription,
 		signal?: AbortSignal,
-	): AsyncIterable<Changes>;
+	): AsyncIterable<Batch>;
 }
 
 // A SELECT, which names its parameters $1, $2, and so on
@@ -31,17 +30,39 @@ export interface Statement {
 	params: unknown[];
 }
 
-// The changes the database made at one time. A subscription's first are its rows, as inserts.
-export interface Changes {
-	inserts: Row[];
-	// Rows as they are now
-	updates: Row[];
-	// Rows as they were
-	deletes: Row[];
+// A statement to follow, rather than run once
+interface Subscription {
+	statement: Statement;
+	// The columns that identify a row, by name
+	key: string[];
+	// Whether the rows come first, before any changes
+	snapshot: boolean;
 }
 
 // A row's values, in the order the statement selects them
 export type Row = unknown[];
+
+// The changes the database made at one time. A subscription's first batch is its rows as inserts, and is empty when it
+// has none or leaves them out.
+interface Batch {
+	timestamp: bigint;
+	changes: Changes<Row>;
+}
+
+export interface Changes<T> {
+	inserts: T[];
+	updates: Update<T>[];
+	// Rows as they were
+	deletes: T[];
+}
+
+// A row that changed
+interface Update<T> {
+	// As it is now
+	row: T;
+	// As it was
+	oldRow: T;
+}
 
 export function connectTo(url: string): Connector {
 	const transport = createGrpcTransport({
@@ -66,16 +87,13 @@ export function connectTo(url: string): Connector {
 			);
 			return responses.flatMap(({ rows }) => rows.map(toRow));
 		},
-		async *subscribe(statement, key, signal) {
-			const request = { ...toRequest(statement), key };
+		async *subscribe({ statement, key, snapshot }, signal) {
+			const request = { ...toRequest(statement), key, snapshot };
 			const responses = client.subscribe(request, { signal });
 			try {
-				for await (const { inserts, updates, deletes } of responses) {
-					yield {
-						inserts: inserts.map(toRow),
-						updates: updates.map(({ row }) => toRow(row)),
-						deletes: deletes.map(toRow),
-					};
+				for await (const response of responses) {
+					const { timestamp } = response;
+					yield { timestamp, changes: mapChanges(response, toRow) };
 				}
 			} catch (error) {
 				// The caller left, which is how most subscriptions end, and not a failure
@@ -84,6 +102,21 @@ export function connectTo(url: string): Connector {
 				}
 			}
 		},
+	};
+}
+
+// The same changes, with each row made into something else
+function mapChanges<T, U>(
+	{ inserts, updates, deletes }: Changes<T>,
+	convert: (row: T) => U,
+): Changes<U> {
+	return {
+		inserts: inserts.map(convert),
+		updates: updates.map(({ row, oldRow }) => ({
+			row: convert(row),
+			oldRow: convert(oldRow),
+		})),
+		deletes: deletes.map(convert),
 	};
 }
 

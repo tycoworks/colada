@@ -26,9 +26,13 @@ export async function* subscribe(
 	signal?: AbortSignal,
 ): AsyncIterable<RowObject[]> {
 	const lists = toLists(source, selection);
-	const statement = selectLists(lists, Operation.Subscription);
-	const messages = connector.subscribe(statement, keyColumns(lists), signal);
-	for await (const changes of messages) {
+	const subscription = {
+		statement: selectLists(lists, Operation.Subscription),
+		key: keyColumns(lists),
+		snapshot: true,
+	};
+	const batches = connector.subscribe(subscription, signal);
+	for await (const { changes } of batches) {
 		yield toUpdates(lists, changes);
 	}
 }

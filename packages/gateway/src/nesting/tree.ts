@@ -43,13 +43,14 @@ export function toObjects(lists: Lists, rows: Row[]): RowObject[] {
 // A subscription's changes, with an update for each row that changed or has a change in its lists
 export function toUpdates(
 	lists: Lists,
-	{ inserts, updates, deletes }: Changes,
+	{ inserts, updates, deletes }: Changes<Row>,
 ): RowObject[] {
+	const updated = updates.map(({ row }) => row);
 	const toChanges = (rows: Row[], operation: RowOperation, hasData: boolean) =>
 		unpackRows(lists, rows).map((row) => ({ ...row, operation, hasData }));
 	const changes = [
 		...toChanges(inserts, RowOperation.Insert, true),
-		...toChanges(updates, RowOperation.Update, true),
+		...toChanges(updated, RowOperation.Update, true),
 		...toChanges(deletes, RowOperation.Delete, false),
 	];
 	return nest(withParents(changes), toUpdate);
