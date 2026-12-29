@@ -8,6 +8,7 @@ import { parseAllDocuments, stringify } from "yaml";
 import colada from "../package.json" with { type: "json" };
 
 const APP = "../../examples/hello/app.ts";
+const CONFIG = "../../examples/hello/colada.config.ts";
 const APP_WITH_TRADES = "test/trades.ts";
 const HELLO = "build/hello";
 const TEXT = "build/text";
@@ -34,23 +35,36 @@ execFileSync("helm", [
 	`--destination=${CHARTS}`,
 ]);
 
-function build(app: string, dir: string) {
-	execFileSync(
-		"node",
-		["dist/cli/index.mjs", "build", app, dir, "--name", "hello"],
-		{ stdio: "pipe" },
-	);
+function build(dir: string, { app = APP, config = CONFIG } = {}) {
+	const args = [app, dir, "--config", config, "--name", "hello"];
+	execFileSync("node", ["dist/cli/index.mjs", "build", ...args], {
+		stdio: "pipe",
+	});
 }
 
 // Writes the hello app with changes, and returns its file
 function changedApp(dir: string, changes: string): string {
+	return changed(dir, "app.ts", APP, changes);
+}
+
+// Writes the hello app's config with changes, and returns its file
+function changedConfig(dir: string, changes: string): string {
+	return changed(dir, "colada.config.ts", CONFIG, changes);
+}
+
+function changed(
+	dir: string,
+	name: string,
+	original: string,
+	changes: string,
+): string {
 	mkdirSync(dir, { recursive: true });
-	const file = join(dir, "app.ts");
+	const file = join(dir, name);
 	writeFileSync(
 		file,
 		`import * as pg from "drizzle-orm/pg-core";
-import app from "../../${APP}";
-export default { ...app, ${changes} };
+import original from "../../${original}";
+export default { ...original, ${changes} };
 `,
 	);
 	return file;
@@ -92,7 +106,7 @@ const SCHEMA = stringify({
 	},
 });
 
-// What the connector gets for the database in app.ts, but for its password
+// What the connector gets for the database, but for its password
 const SETTINGS = {
 	CONNECTOR_PORT: "50051",
 	METRICS_PORT: "9464",
@@ -207,7 +221,7 @@ await test("each service's chart stands on its own", () => {
 });
 
 await test("the chart runs a connector on the app's database, a gateway that serves its views, and a worker", () => {
-	build(APP, HELLO);
+	build(HELLO);
 	const installed = manifests(HELLO);
 	assert.partialDeepStrictEqual(installed, [
 		{
@@ -233,13 +247,13 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 });
 
 await test("the chart runs only what an app needs", () => {
-	const noDatabase = "database: undefined, queries: {}, subscriptions: {}";
-	build(changedApp(NO_DATABASE, noDatabase), NO_DATABASE);
+	const noDatabase = changedConfig(NO_DATABASE, "database: undefined");
+	build(NO_DATABASE, { config: noDatabase });
 	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
-	const noMutations = "port: undefined, mutations: undefined";
-	build(changedApp(NO_MUTATIONS, noMutations), NO_MUTATIONS);
+	const noWorker = changedConfig(NO_MUTATIONS, "port: undefined");
+	build(NO_MUTATIONS, { config: noWorker });
 	// All but the worker's one
 	assert.equal(manifests(NO_MUTATIONS).length, 5);
 });
@@ -281,21 +295,21 @@ await test("a deploy can change the app's settings", () => {
 
 await test("a setting that looks like a number stays text", () => {
 	const user = "1_000";
-	const changes = `database: { ...app.database, user: "${user}" }`;
-	build(changedApp(TEXT, changes), TEXT);
+	const changes = `database: { ...original.database, user: "${user}" }`;
+	build(TEXT, { config: changedConfig(TEXT, changes) });
 	assert.partialDeepStrictEqual(manifests(TEXT), [
 		connector({ ...SETTINGS, DATABASE_USER: user }),
 	]);
 });
 
 await test("a setting that's wrong stops the build, and a password is one", () => {
-	const app = changedApp(
+	const config = changedConfig(
 		WRONG,
-		`database: { ...app.database, port: "6875", password: "secret" }`,
+		`database: { ...original.database, port: "6875", password: "secret" }`,
 	);
 	assert.throws(
 		() => {
-			build(app, WRONG);
+			build(WRONG, { config });
 		},
 		(error: Error) => {
 			assert.match(error.message, /at default\.database\.port/);
@@ -324,7 +338,7 @@ await test("each column has its name in the database, and its type's name in Pos
 			jsonb: pg.jsonb(),
 		}).existing() }, subscriptions: {}`,
 	);
-	build(app, VIEWS);
+	build(VIEWS, { app });
 	const schema = stringify({
 		enums: {},
 		sources: {
@@ -356,7 +370,7 @@ await test("each column has its name in the database, and its type's name in Pos
 });
 
 await test("the chart holds the views' schemas and enums, and the columns they reference", () => {
-	build(APP_WITH_TRADES, TRADES);
+	build(TRADES, { app: APP_WITH_TRADES });
 	const schema = stringify({
 		enums: { trade_status: ["Submitted", "Booked"] },
 		sources: {
@@ -421,9 +435,10 @@ const MISTAKES: [string, string, RegExp][] = [
 	],
 	[
 		"a reference to a column that isn't a key or unique",
-		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => app.queries.greetings.message) }).existing() }`,
+		`queries: { replies: pg.pgView("replies", { ${ID}, greeting: pg.text().references(() => original.queries.greetings.message) }).existing() }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
+	["a name the app doesn't have", "query: {}", /Unrecognized key: "query"/],
 	[
 		"something that isn't a view",
 		'queries: { trades: "trades" }',
@@ -440,7 +455,7 @@ for (const [mistake, changes, message] of MISTAKES) {
 	await test(`${mistake} stops the build`, () => {
 		const app = changedApp(WRONG, changes);
 		assert.throws(() => {
-			build(app, WRONG);
+			build(WRONG, { app });
 		}, message);
 	});
 }

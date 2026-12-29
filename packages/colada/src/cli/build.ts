@@ -1,15 +1,17 @@
 // colada build: writes what Kubernetes needs to run an app
 import { imageOf, type Service, ServiceName, writeValues } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
-import { readSettings } from "./settings.ts";
+import { readApp, readConfig } from "./settings.ts";
 import { bundleWorker } from "./worker.ts";
 
 export async function build(
 	app: string,
+	config: string,
 	dir: string,
 	name: string,
 ): Promise<void> {
-	const { port, database, queries, subscriptions } = await readSettings(app);
+	const { queries, subscriptions } = await readApp(app);
+	const { database, port } = await readConfig(config);
 	// The services the app needs, each with the settings its own chart takes
 	const services: Service[] = [];
 	if (port !== undefined) {

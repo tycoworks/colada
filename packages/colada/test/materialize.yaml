@@ -1,4 +1,4 @@
-# The database that app.ts names, as Materialize's emulator, and the Secret with its password. The emulator
+# The app's database, as Materialize's emulator, and the Secret with its password. The emulator
 # doesn't ask for one.
 apiVersion: v1
 kind: Secret

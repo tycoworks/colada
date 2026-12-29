@@ -1,0 +1,16 @@
+// What the app runs on
+import { config } from "@tycoworks/colada";
+
+export default config({
+	database: {
+		host: "materialize",
+		port: 6875,
+		user: "materialize",
+		name: "materialize",
+		passwordSecret: "materialize-login",
+		maxQueries: 10,
+		maxSubscriptions: 1000,
+		connectionTimeoutMs: 10_000,
+	},
+	port: 9080,
+});
