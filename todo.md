@@ -12,8 +12,18 @@ It's all built. Its README and tycostream's last release come at the end of phas
 
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
+Writes come before the gateway's new API, since both need the same views, tables, and filters. The order:
+
+1. `view` and `table`, and reading rows by key and by filter.
+2. Mutations that take arguments, and insert and update rows in Postgres.
+3. Reading what the app has just written.
+4. Queues and timers.
+5. positions-app's backend moves over.
+6. The gateway's new API, and then positions-app's page.
+
 - [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. It waits for the gateway's new API, so that its page changes once.
-- [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work. To settle first: whether an app writes its views with Drizzle's `pgView`, as it does today, or with a `view` of colada's own that keeps Drizzle inside. Hovering over a view shows about 30 lines of Drizzle's types today.
+- [ ] A `view` and a `table` of colada's own, each written by hand or made from a Drizzle definition the app already has. Drizzle isn't anywhere else in app code. An app writes its views with Drizzle's `pgView` today, marks a view's key with `.primaryKey()`, and sees about 30 lines of Drizzle's types when it hovers over one.
+- [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work. App code gets a few simple calls, which get a row, list rows, and insert, update, and delete them. Joins and harder queries go in views.
 - [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps its API. The gateway's checks on names move too, so the build makes them. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] An app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
 - [ ] `@tycoworks/colada` brings the worker with it. Today an app has to install `@tycoworks/colada-worker` itself, though its own code never imports it. The worker imports `@tycoworks/colada`, so the package has to be split first. It comes before the worker is published.
@@ -71,7 +81,7 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] The rest of what a view can be in TypeScript: tables, materialized views, and columns that hold a list. The build refuses a list today.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
 - [ ] Make clear what the SDK exposes and how it works.
-- [ ] Cut the levels of indirection, and hide Drizzle from app code.
+- [ ] Cut the levels of indirection.
 - [ ] `@tycoworks/colada` exports only what an app needs. `keyOf` is there for the worker alone.
 - [ ] The port that Restate calls the worker on is set in the chart, and not in the app's config, as the connector's is.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
@@ -115,6 +125,11 @@ What it takes to run colada in production, and what happens when something goes 
 ### Proof
 
 - [ ] First, find out how established open source infrastructure projects test themselves, and copy what fits. Read the test suites and CI of Linkerd and Drizzle, and of what colada runs on, such as Materialize, Restate, and Hive Gateway. For each one: what kinds of test it has, how it tests failures, whether it uses fuzzing, models, or a service such as Antithesis, and what it runs on every change or only before a release. The rest of this part depends on the answer.
+- [ ] A crash test, which stops the worker, the connector, and Restate while a trigger's view changes, with two workers at once, and in the middle of a deploy. The tool comes from the item above. What has to be true:
+  - The trigger misses no change, and gets them in order.
+  - A batch only runs twice if something stopped while it was running.
+  - If the database's history doesn't go back far enough, `onResync` gets the rows as they are now.
+  - While a view is quiet, the time its trigger carries on from still moves forward.
 - [ ] Fuzzing, starting with filters and the values in them.
 - [ ] Models in Quint or TLA+ of the parts where order matters, such as a subscription's changes, shared views, and reconnecting.
 - [ ] A load test against a real Materialize, which also shows what each subscription costs. Include a query with related rows and a limit, which reads every column of its source, selected or not.
