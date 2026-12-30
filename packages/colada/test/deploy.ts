@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { describe, test, type TestContext } from "node:test";
 
-const GREETING = { id: 1, message: "hello world" };
+const GREETING = { id: 1, message: "hello world", language: "en" };
 
 // Finds the worker's pods
 const WORKER =
@@ -116,7 +116,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a query", async (t) => {
 		const answer = await ask(
 			t,
-			"{ greetings { id message } }",
+			"{ greetings { id message language } }",
 			"application/json",
 		);
 		assert.deepEqual(await answer.json(), { data: { greetings: [GREETING] } });
@@ -125,7 +125,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a subscription", async (t) => {
 		const answer = await ask(
 			t,
-			"subscription { greetings { operation key data { id message } } }",
+			"subscription { greetings { operation key data { id message language } } }",
 			"text/event-stream",
 		);
 		const data = {
@@ -148,7 +148,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 		await t.waitFor(
 			() => {
 				runSql(
-					"INSERT INTO greetings VALUES (2, 'hi')",
+					"INSERT INTO greetings VALUES (2, 'hi', 'en')",
 					"DELETE FROM greetings WHERE id = 2",
 				);
 				checkTriggerRan(pod);
@@ -178,7 +178,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 				"--for=delete",
 				"--timeout=10s",
 			);
-			runSql("INSERT INTO greetings VALUES (2, 'hi')");
+			runSql("INSERT INTO greetings VALUES (2, 'hi', 'en')");
 		} finally {
 			runKubectl(
 				"scale",

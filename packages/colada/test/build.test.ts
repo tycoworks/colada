@@ -142,11 +142,11 @@ function manifests(dir: string, ...options: string[]): unknown[] {
 
 // The schema.yaml in the chart for the app's view
 const SCHEMA = stringify({
-	enums: {},
+	enums: { language: ["en", "fr"] },
 	sources: {
 		greetings: {
 			primary_key: "id",
-			columns: { id: "int4", message: "text" },
+			columns: { id: "int4", message: "text", language: "language" },
 			foreign_keys: {},
 		},
 	},

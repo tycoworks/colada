@@ -1,12 +1,17 @@
 // A small example app
 import { app, mutation, trigger } from "@tycoworks/colada";
-import { isNotNull } from "drizzle-orm";
-import { integer, pgView, text } from "drizzle-orm/pg-core";
+import { eq } from "drizzle-orm";
+import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
+
+const Language = { English: "en", French: "fr" } as const;
+
+const language = pgEnum("language", Language);
 
 // The database already has this view
 const greetings = pgView("greetings", {
 	id: integer().primaryKey(),
 	message: text(),
+	language: language(),
 }).existing();
 
 const readGreetings = mutation({
@@ -19,7 +24,7 @@ const readGreetings = mutation({
 
 const logGreetings = trigger({
 	view: greetings,
-	where: isNotNull(greetings.message),
+	where: eq(greetings.language, Language.English),
 	handler: (ctx, { inserts, updates, deletes }) => {
 		console.log(
 			`${inserts.length} greetings came, ${updates.length} changed, and ${deletes.length} left`,

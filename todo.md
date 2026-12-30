@@ -26,7 +26,7 @@ It comes before the gateway's new API, since both need the same views and tables
 - [ ] Before the next release, `@tycoworks/colada-sdk` and `@tycoworks/colada-worker` have to be on npm, and trust this repo's release workflow. npm can only trust a workflow for a package that's already there, so each needs a first version published by hand. By npm's docs, the trust runs out after two days if nothing is published with it. Without this, a release stops halfway, after it has pushed the images and the chart.
 - [ ] `colada build` stops when a package that the app or its worker imports isn't there. Today it only warns, and the worker fails when it starts.
 - [ ] A mistake that `colada build` finds is printed as its message alone. Today it comes with Node's whole stack trace.
-- [ ] An app can use a TypeScript `enum`, and import its own files without `.ts`. `colada build` runs the app's file in Node to read it, and Node refuses both, so it should bundle the app first and read the bundle. positions-app has an `enum`, so this comes before it moves over.
+- [x] An app describes an enum with Drizzle's own `pgEnum`, from an object with `as const`. Node can't run a TypeScript `enum`, so positions-app's becomes one of these when it moves over.
 - [ ] The connector writes to its database as well as reading from it, starting with Materialize. A transaction there can only insert, and only into one table, so changing two things together needs Postgres.
 - [ ] Postgres is a database the connector can use, beside Materialize, for queries and writes.
 - [ ] An app's config names a primary database, which it writes to, and a replica, which it reads from, or one database for both. App code uses them as one `db`.
