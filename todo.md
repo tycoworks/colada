@@ -12,7 +12,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 
 It comes before the gateway's new API, since both need the same views and tables. positions-app's page doesn't change until then. The order:
 
-1. An app describes its views with Drizzle, reads them with Drizzle's own queries, and can have a trigger follow a query.
+1. An app describes its views with Drizzle, reads them with Drizzle's own queries, and can have a trigger follow only some of a view's rows.
 2. Tables, and mutations that take arguments, and insert and update rows in Postgres.
 3. Reading what the app has just written.
 4. Queues and timers.
@@ -20,7 +20,7 @@ It comes before the gateway's new API, since both need the same views and tables
 
 - [x] App code reads with Drizzle's own queries, where it could only get every row of a view.
 - [x] An app describes its views with Drizzle's own `pgView`, in place of colada's `view` and `schema`, which also gave a join's rows the wrong type. `colada build` refuses a view that has no key, if a trigger or a client follows it.
-- [ ] A trigger follows a Drizzle query, and not only a whole view. To settle first: what the key is when a query joins or groups, and what a trigger does when its query is edited, since rows that match for the first time would be skipped.
+- [x] A trigger can follow only some of a view's rows, with a `where` that's written as in Drizzle's own. A join or a total goes in a view of its own, which has a key.
 - [ ] An app describes the tables it writes to with Drizzle's own `pgTable`, and a trigger or a client can follow one as they follow a view. A table's key can be on one column or in the table's `primaryKey()`. An app can use the Drizzle schema it already has, with its foreign keys and `serial` columns. One type covers a view or a table, probably called `Source`.
 - [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. The connector and the worker each decide how a value is written, and no test joins the two.
 - [ ] Before the next release, `@tycoworks/colada-sdk` and `@tycoworks/colada-worker` have to be on npm, and trust this repo's release workflow. npm can only trust a workflow for a package that's already there, so each needs a first version published by hand. By npm's docs, the trust runs out after two days if nothing is published with it. Without this, a release stops halfway, after it has pushed the images and the chart.
@@ -110,6 +110,7 @@ How an app is written gets settled here. Later features add to it, and don't cha
 - [ ] The connector checks the database's settings when it starts, and stops with an error that names any that are wrong. In Materialize, reads have to be strict serializable, or a trigger that missed changes could get rows from before the time it carries on from, and lose what changed in between. The history has to go back much further than the time between heartbeats. Once mutations write to Postgres and read their own writes from Materialize, it also checks that Postgres replicates to Materialize, and that real-time recency is on if those reads rely on it.
 - [ ] Migrations, which is a way to change a trigger, or the view it follows, without missing anything. A trigger can miss changes today when either one changes, and its `onResync` doesn't run. Restate keeps what a trigger has saved from one version of an app to the next, and leaves it to the app to handle a change. Materialize builds the new views beside the old ones, and then swaps them. What goes wrong today:
   - A deploy points a trigger at another view, or changes its columns. The two versions run side by side for a while and share the time the trigger has saved, and Restate runs each batch on the newest version. So a batch can reach the wrong version's code, or be skipped.
+  - A deploy changes a trigger's `where`. It carries on from the time it had saved, so it isn't given the rows that were already there and only match the new one.
   - A trigger is removed, and added back later. The changes made in between can be skipped.
   - A view is replaced in the database. Its trigger carries on from the time it had saved, so rows that only the new view has are never sent. Materialize can also replace a materialized view in place and pass on the difference, so check whether a trigger gets that.
   - Data changes shape while calls that hold it are waiting. The build could warn about a change that isn't safe.
@@ -141,7 +142,6 @@ What comes next once colada is right, and what it takes for someone new to build
 - [ ] Work started by a view. positions-app gets a `limit_breaches` view, which lists positions over their limit, and a trigger on it that records an alert to acknowledge. It tests that no breach is missed or recorded twice, through restarts.
 - [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff. A schedule is another kind of trigger, declared the same way with a time in place of a view. To settle first is what happens to a run that's late, one that starts before the last has finished, and one at an hour that the clocks skip or repeat.
 - [ ] An app can run on Postgres alone. A subscription runs its query again every second, or as often as the config says, and sends what's different. To settle first: a query that runs again can't start from an earlier time, so a row that comes and goes while the connector is down is lost. Postgres's own log of changes can, but only for tables, and for a few readers. The time of a batch can never go back, even when Postgres moves to a server whose clock is behind, or a trigger would skip the batch as one it has finished. The connector's code for Materialize also makes the batches and starts a subscription again, which any database needs, so that part moves out first.
-- [ ] A client's subscription follows a Drizzle query too, as a trigger does.
 - [ ] Mutations in an app without Restate, which is the only way to call a worker today.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
@@ -155,6 +155,7 @@ What comes next once colada is right, and what it takes for someone new to build
 
 ### From nothing to a running app
 
+- [ ] Someone can run and test their app on their own machine, without installing it on a cluster.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] The messages that someone meets on a first install say what to do. The build prints nothing when it works. A file that isn't there gets Node's own error, and a wrong setting is called `default.database.port`. Helm asks for `restate.cluster`, but it has to be set as `worker.restate.cluster`.
 - [ ] Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
