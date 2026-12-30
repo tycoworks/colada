@@ -1,0 +1,48 @@
+updates:
+  - package-ecosystem: npm
+    directory: /
+    groups:
+      # Each major update gets a pull request of its own
+      npm:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Its major version follows the Node that the images run
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+      # A new release candidate could change things, and apps have to use the same one, so it's updated by hand
+      - dependency-name: drizzle-orm
+      # Until typescript-eslint supports TypeScript 7
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directories:
+      # Stands for .github/workflows
+      - /
+      - /.github/actions/prepare
+    groups:
+      # One pull request for each action, wherever it's used
+      actions:
+        group-by: dependency-name
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directories:
+      - /packages/connector
+      - /packages/gateway
+      - /packages/worker
+    groups:
+      # One pull request for each base image, wherever it's used
+      images:
+        group-by: dependency-name
+    schedule:
+      interval: monthly
+
+version: 2

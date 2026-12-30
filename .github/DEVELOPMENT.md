@@ -115,3 +115,4 @@ git push origin v0.1.0-alpha.1
 ```
 
 The tag starts [`release.yaml`](workflows/release.yaml), which runs CI, then publishes the images, the Helm chart, and the npm packages.
+It also drafts a GitHub release, for you to edit and publish.

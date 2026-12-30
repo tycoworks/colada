@@ -6,7 +6,8 @@ jobs:
     name: Release
     needs: ci
     permissions:
-      contents: read
+      # To draft the release
+      contents: write
       # npm trusts this workflow by its identity, so there's no token to store
       id-token: write
       packages: write
@@ -46,6 +47,16 @@ jobs:
       # Every version is the latest, until there's a stable one
       - name: Publish Packages
         run: pnpm publish --recursive --access public --tag latest
+      - name: Draft The Release
+        run: |
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag \
+            --title "$GITHUB_REF_NAME" "${prerelease[@]}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 name: Release
 
