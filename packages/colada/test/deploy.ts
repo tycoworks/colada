@@ -109,7 +109,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("runs a trigger", async (t) => {
 		const restate = await forward(t, "restate", "restate", 9070);
 		const query =
-			"SELECT completion_result FROM sys_invocation WHERE target_handler_name = 'logGreetings'";
+			"SELECT completion_result FROM sys_invocation WHERE target_service_key = 'logGreetings' AND target_handler_name = 'runBatch'";
 		// The worker may not have subscribed to the greetings yet, so this changes them until the trigger has run
 		await t.waitFor(
 			async () => {

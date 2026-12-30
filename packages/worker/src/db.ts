@@ -1,4 +1,5 @@
-// Reads the app's database for its code, through the connector
+// The app's database, by its views. Each view becomes SQL for the connector, and the values that come back become the
+// rows it describes.
 import {
 	keyOf,
 	type Changes,
@@ -11,17 +12,28 @@ import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 
-// Drizzle writes the SQL, and makes each row the object that its view describes
-export function createDb(connector: Connector): Db {
+// App code only gets the queries
+export interface WorkerDb {
+	query: Db["query"];
+	// Every change to a view from now on
+	subscribe<V extends View>(
+		view: V,
+		signal: AbortSignal,
+	): AsyncIterable<Batch<RowOf<V>>>;
+}
+
+export function createDb(connector: Connector): WorkerDb {
 	const db = drizzle(
 		async (sql, params) => ({ rows: await connector.query({ sql, params }) }),
 		{ codecs: nodePgCodecs },
 	);
-	return { query: (view) => db.select().from(view) };
+	return {
+		query: (view) => db.select().from(view),
+		subscribe: (view, signal) => subscribe(connector, view, signal),
+	};
 }
 
-// Every change to a view from now on, with each row the object that its view describes
-export async function* subscribe<V extends View>(
+async function* subscribe<V extends View>(
 	connector: Connector,
 	view: V,
 	signal: AbortSignal,
@@ -33,7 +45,7 @@ export async function* subscribe<V extends View>(
 	};
 	const batches = connector.subscribe(subscription, signal);
 	for await (const { timestamp, changes } of batches) {
-		// The first batch has no changes, since the subscription leaves out the rows
+		// The first batch only gives the time that the subscription starts at
 		if (!isEmpty(changes)) {
 			yield { timestamp, changes: await toChanges(view, changes) };
 		}

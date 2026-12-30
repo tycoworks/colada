@@ -1,10 +1,10 @@
-// Sends on each batch of changes to the views that the app's triggers are on
+// Subscribes to the view that each trigger is on, and runs the trigger on each batch of changes
 import type { Trigger } from "@tycoworks/colada";
-import { log, type Connector } from "@tycoworks/colada-common";
+import { log } from "@tycoworks/colada-common";
 import { setTimeout } from "node:timers/promises";
-import { subscribe } from "./db.ts";
+import type { WorkerDb } from "./db.ts";
 import { createSubscriptionFailureCounter } from "./metrics.ts";
-import type { Send } from "./restate.ts";
+import type { EngineConnection } from "./restate/index.ts";
 
 // How long to wait before subscribing again, which is what gRPC first waits before it reconnects
 const RETRY_MS = 1000;
@@ -12,16 +12,16 @@ const RETRY_MS = 1000;
 // Subscribes to every trigger's view, until the function it returns is called
 export function startTriggers(
 	triggers: Record<string, Trigger>,
-	connector: Connector,
-	send: Send,
+	db: WorkerDb,
+	engine: EngineConnection,
 ): () => void {
 	const stopping = new AbortController();
 	const { signal } = stopping;
 	for (const [name, { view }] of Object.entries(triggers)) {
 		void keepSubscribed(name, signal, async () => {
-			// Each batch is saved before the next one is read, so they're saved in order
-			for await (const batch of subscribe(connector, view, signal)) {
-				await send(name, batch, signal);
+			// Each batch is finished before the next one is read, so they run in order
+			for await (const batch of db.subscribe(view, signal)) {
+				await engine.runTrigger(name, batch, signal);
 			}
 		});
 	}
@@ -35,12 +35,12 @@ export function startTriggers(
 async function keepSubscribed(
 	trigger: string,
 	signal: AbortSignal,
-	sendChanges: () => Promise<void>,
+	runBatches: () => Promise<void>,
 ): Promise<void> {
 	const countFailure = createSubscriptionFailureCounter();
 	while (true) {
 		try {
-			await sendChanges();
+			await runBatches();
 			return;
 		} catch (error) {
 			if (signal.aborted) {

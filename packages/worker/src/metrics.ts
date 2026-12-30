@@ -4,10 +4,7 @@ import { metrics } from "@opentelemetry/api";
 import { createTimer } from "@tycoworks/colada-common";
 
 // Runs something, and counts it under a name
-export type CountRun = (
-	name: string,
-	run: () => Promise<void>,
-) => Promise<void>;
+export type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
 
 // Whether the error that ended a run means that it failed
 type IsFailure = (error: unknown) => boolean;
@@ -50,8 +47,9 @@ function createRunCounter(type: string, isFailure: IsFailure): CountRun {
 		const stop = startRun();
 		running.add(1, labels);
 		try {
-			await run();
+			const result = await run();
 			stop(labels);
+			return result;
 		} catch (error) {
 			if (isFailure(error)) {
 				failures.add(1, labels);
