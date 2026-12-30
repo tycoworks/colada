@@ -30,6 +30,8 @@
 	},
 	"dependencies": {
 		"@tycoworks/colada-common": "workspace:*",
+		"@tycoworks/colada-sdk": "workspace:*",
+		"@tycoworks/colada-worker": "workspace:*",
 		"commander": "^15.1.0",
 		"rolldown": "^1.6.0",
 		"yaml": "^2.9.1",

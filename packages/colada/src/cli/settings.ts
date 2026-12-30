@@ -1,10 +1,9 @@
 // Reads what an app and its config declare from their files
 import { check } from "@tycoworks/colada-common";
+import type { App, Config } from "@tycoworks/colada-sdk";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import type { App } from "../app/app.ts";
-import type { Config } from "../config/config.ts";
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();

@@ -465,7 +465,7 @@ await test("each column has its name in the database, and its type's name in Pos
 	const app = changedApp(
 		VIEWS,
 		`queries: { every_type: view("types", {
-			id: pg.uuid().primaryKey(),
+			id: pg.uuid("type_id").primaryKey(),
 			instrumentId: pg.integer("instrument_id"),
 			smallint: pg.smallint(),
 			bigint: pg.bigint({ mode: "number" }),
@@ -485,9 +485,9 @@ await test("each column has its name in the database, and its type's name in Pos
 		enums: {},
 		sources: {
 			types: {
-				primary_key: "id",
+				primary_key: "type_id",
 				columns: {
-					id: "uuid",
+					type_id: "uuid",
 					instrument_id: "int4",
 					smallint: "int2",
 					bigint: "int8",

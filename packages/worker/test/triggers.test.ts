@@ -1,4 +1,5 @@
 // Runs triggers as the worker does, with stand-ins for Restate and the connector
+import type { Batch, RowValues } from "@tycoworks/colada-common";
 import {
 	schema,
 	trigger,
@@ -7,15 +8,14 @@ import {
 	type Db,
 	type Row,
 	type Trigger,
-} from "@tycoworks/colada";
-import type { Batch, RowValues } from "@tycoworks/colada-common";
+} from "@tycoworks/colada-sdk";
 import { bigint, integer, text, timestamp } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { startTriggers, toJobs } from "../src/app/triggers.ts";
 import { query } from "../src/core/query.ts";
 import { createSubscriptionMetrics } from "../src/metrics.ts";
-import { startTriggers, toJobs } from "../src/sdk/triggers.ts";
 import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
 

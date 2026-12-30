@@ -1,7 +1,7 @@
 // Runs each trigger when its view changes. Each batch of changes is a job in the trigger's own queue, so they run one at
 // a time, in order.
-import type { Changes, Db, Row, Trigger, View } from "@tycoworks/colada";
 import { log, type Connector } from "@tycoworks/colada-common";
+import type { Changes, Db, Row, Trigger, View } from "@tycoworks/colada-sdk";
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import type { Engine, Job, JobContext } from "../core/engine.ts";

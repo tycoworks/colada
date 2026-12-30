@@ -1,6 +1,6 @@
 // The worker's settings, which its chart writes as environment variables
-import type { Engine } from "@tycoworks/colada";
 import { CONNECTOR_CLIENT, SERVICE } from "@tycoworks/colada-common";
+import type { Engine } from "@tycoworks/colada-sdk";
 import { z } from "zod";
 
 export const SETTINGS = SERVICE.extend({

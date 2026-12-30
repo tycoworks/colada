@@ -1,12 +1,10 @@
 // The views an app reads
-import { getColumns, type DrizzleTypeError, type IsNever } from "drizzle-orm";
+import type { DrizzleTypeError, IsNever } from "drizzle-orm";
 import {
-	getViewConfig,
 	pgSchema,
 	pgView,
 	type AnyPgColumnBuilder,
 	type AnyPgView,
-	type PgColumn,
 	type PgColumns,
 } from "drizzle-orm/pg-core";
 
@@ -57,24 +55,4 @@ export function schema(schemaName: string) {
 
 function asView<D extends Definition>(definition: D): View<D> {
 	return definition as View<D>;
-}
-
-// The key of a view that clients read. Throws if it isn't one column, which is all schema.yaml holds.
-// TODO(new gateway): Remove this. It takes a key of several columns, and view() already checks that there's one.
-export function keyOf(view: View): string {
-	const keys = columnsOf(view).filter(({ primary }) => primary);
-	if (keys.length !== 1) {
-		throw new Error(
-			`View '${nameOf(view)}' needs one column marked with .primaryKey(), whose value is different in every row`,
-		);
-	}
-	return keys[0].name;
-}
-
-export function columnsOf(view: View): PgColumn[] {
-	return Object.values(getColumns(view));
-}
-
-export function nameOf(view: View): string {
-	return getViewConfig(view).name;
 }

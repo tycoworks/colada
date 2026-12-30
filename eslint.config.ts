@@ -63,7 +63,7 @@ export default defineConfig(
 			],
 		},
 	},
-	// The worker's layers are sdk, core, and platforms. The sdk layer is built on core, and core never imports from it.
+	// The worker's layers are app, core, and platforms. The app layer is built on core, and core never imports from it.
 	// Neither imports from platforms, which does what core asks for through an interface. Only platforms uses Restate.
 	// The index connects them all. A later block replaces an earlier one's patterns, so each one lists Restate.
 	{
@@ -74,7 +74,7 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ["packages/worker/src/sdk/**"],
+		files: ["packages/worker/src/app/**"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
@@ -87,7 +87,7 @@ export default defineConfig(
 		rules: {
 			"no-restricted-imports": [
 				"error",
-				{ patterns: ["**/platforms/**", "**/sdk/**", "@restatedev/**"] },
+				{ patterns: ["**/platforms/**", "**/app/**", "@restatedev/**"] },
 			],
 		},
 	},

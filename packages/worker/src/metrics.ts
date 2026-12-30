@@ -2,8 +2,8 @@
 // is, for Prometheus to read. A run of the app's code that fails is run again, and that's a run of its own. A query that
 // fails isn't run again by itself.
 import { metrics } from "@opentelemetry/api";
-import type { Db, Mutation, Trigger } from "@tycoworks/colada";
 import { createTimer, type Batch } from "@tycoworks/colada-common";
+import type { Db, Mutation, Trigger } from "@tycoworks/colada-sdk";
 import { getViewName } from "drizzle-orm";
 
 // Runs something, and counts it under a name

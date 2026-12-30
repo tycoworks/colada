@@ -3,15 +3,11 @@ import { getViewConfig, integer, pgView, text } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { trigger } from "../src/app/trigger.ts";
-import { keyOf, schema, view, type Row } from "../src/app/view.ts";
+import { schema, view, type Row } from "../src/app/view.ts";
 
 const trades = view("trades", {
 	id: integer("trade_id").primaryKey(),
 	symbol: text(),
-});
-
-await test("a view's key is the column marked with .primaryKey(), by its name in the database", () => {
-	assert.equal(keyOf(trades), "trade_id");
 });
 
 await test("a view can be in a schema", () => {
@@ -20,7 +16,7 @@ await test("a view can be in a schema", () => {
 		symbol: text(),
 	});
 	assert.equal(getViewConfig(positions).schema, "risk");
-	assert.equal(keyOf(positions), "instrument_id");
+	assert.equal(getViewConfig(trades).schema, undefined);
 });
 
 // Only the compiler checks the rest

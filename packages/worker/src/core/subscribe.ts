@@ -1,12 +1,12 @@
 // Follows the changes to a view. The view becomes SQL for the connector, and the values that come back become the rows
 // it describes.
-import type { Changes, Row, View } from "@tycoworks/colada";
 import {
 	log,
 	type Batch,
 	type Connector,
 	type RowValues,
 } from "@tycoworks/colada-common";
+import type { Changes, Row, View } from "@tycoworks/colada-sdk";
 import { getColumns, getViewName } from "drizzle-orm";
 import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";

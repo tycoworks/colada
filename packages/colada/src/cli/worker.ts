@@ -1,10 +1,13 @@
 // The files for the worker's image, which is the app's own since it holds the app's code
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { build as bundle } from "rolldown";
 
 // The worker's Dockerfile, which colada's build copies here from the worker's package
 const DOCKERFILE = new URL("../Dockerfile", import.meta.url);
+// Where the worker is, since colada has it installed, and the app might not
+const WORKER = fileURLToPath(import.meta.resolve("@tycoworks/colada-worker"));
 const MAIN = "main.ts";
 // The Dockerfile copies the bundle by this name
 const BUNDLE = "main.mjs";
@@ -20,6 +23,7 @@ export async function bundleWorker(
 	await bundle({
 		input: join(dir, MAIN),
 		platform: "node",
+		resolve: { alias: { "@tycoworks/colada-worker": WORKER } },
 		output: { file: join(dir, BUNDLE), format: "esm" },
 	});
 	await copyFile(DOCKERFILE, join(dir, "Dockerfile"));

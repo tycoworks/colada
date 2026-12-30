@@ -1,7 +1,6 @@
 {
 	"name": "@tycoworks/colada-worker",
 	"version": "0.1.0-alpha.2",
-	"private": true,
 	"description": "Runs a colada app's code.",
 	"repository": {
 		"type": "git",
@@ -27,8 +26,8 @@
 		"@restatedev/restate-sdk": "^1.19.1",
 		"@restatedev/restate-sdk-clients": "^1.19.1",
 		"@restatedev/restate-sdk-opentelemetry": "^1.19.1",
-		"@tycoworks/colada": "workspace:*",
 		"@tycoworks/colada-common": "workspace:*",
+		"@tycoworks/colada-sdk": "workspace:*",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {

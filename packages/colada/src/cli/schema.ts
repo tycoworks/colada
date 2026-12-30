@@ -5,7 +5,8 @@ import {
 	PostgresType,
 	readViews,
 } from "@tycoworks/colada-common";
-import { getColumnTable, getTableName, is } from "drizzle-orm";
+import type { View } from "@tycoworks/colada-sdk";
+import { getColumns, getColumnTable, getTableName, is } from "drizzle-orm";
 import {
 	getTableConfig,
 	getViewConfig,
@@ -15,7 +16,6 @@ import {
 	type PgTable,
 } from "drizzle-orm/pg-core";
 import { stringify } from "yaml";
-import { columnsOf, keyOf, nameOf, type View } from "../app/view.ts";
 
 // The types whose names in SQL, which Drizzle uses, aren't their names in Postgres's catalog
 const CATALOG_NAMES = new Map<string, PostgresType>([
@@ -87,6 +87,18 @@ function sources(views: Views) {
 	);
 }
 
+// The key of a view that clients read. Throws if it isn't one column, which is all schema.yaml holds.
+// TODO(new gateway): Remove this. It takes a key of several columns, and view() already checks that there's one.
+function keyOf(view: View): string {
+	const keys = columnsOf(view).filter(({ primary }) => primary);
+	if (keys.length !== 1) {
+		throw new Error(
+			`View '${nameOf(view)}' needs one column marked with .primaryKey(), whose value is different in every row`,
+		);
+	}
+	return keys[0].name;
+}
+
 function allOf({ queries, subscriptions }: Views): View[] {
 	return [...Object.values(queries), ...Object.values(subscriptions)];
 }
@@ -147,4 +159,12 @@ function foreignKeysOf(view: View) {
 			return [column.name, { source, column: referenced.name }];
 		}),
 	);
+}
+
+function columnsOf(view: View): PgColumn[] {
+	return Object.values(getColumns(view));
+}
+
+function nameOf(view: View): string {
+	return getViewConfig(view).name;
 }

@@ -1,6 +1,7 @@
 // The worker, which runs an app's code. App code never imports it.
-import type { App, Db, Mutation } from "@tycoworks/colada";
 import { connectTo, runService } from "@tycoworks/colada-common";
+import type { App, Db, Mutation } from "@tycoworks/colada-sdk";
+import { startTriggers, toJobs } from "./app/triggers.ts";
 import { mutation } from "./core/mutation.ts";
 import { query } from "./core/query.ts";
 import {
@@ -10,7 +11,6 @@ import {
 	createSubscriptionMetrics,
 } from "./metrics.ts";
 import { connectToRestate } from "./platforms/restate.ts";
-import { startTriggers, toJobs } from "./sdk/triggers.ts";
 import { SETTINGS, toEngine } from "./settings.ts";
 
 // Runs the app's mutations and triggers under its name
