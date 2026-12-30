@@ -1,6 +1,6 @@
-// Counts each run of the app's code, each query, and each subscription that fails, and keeps how far behind each trigger
-// is, for Prometheus to read. A run of the app's code that fails is run again, and that's a run of its own. A query that
-// fails isn't run again by itself.
+// Counts each run of the app's code, each query, and each time a trigger is interrupted, and keeps how far behind each
+// trigger is, for Prometheus to read. A run of the app's code that fails is run again, and that's a run of its own. A
+// query that fails isn't run again by itself.
 import { metrics } from "@opentelemetry/api";
 import { createTimer, type Batch } from "@tycoworks/colada-common";
 import type { Db, Mutation, Trigger } from "@tycoworks/colada-sdk";
@@ -56,23 +56,26 @@ export function countQueries(query: Db["query"]): Db["query"] {
 	return (view) => countRun(getViewName(view), () => query(view));
 }
 
-// Counts each time a trigger's subscription fails, and keeps how far behind the trigger is
+// Counts each time a trigger is interrupted, and keeps how far behind it is
 export function createSubscriptionMetrics(triggers: string[]) {
 	return {
-		countFailure: createSubscriptionFailureCounter(),
+		countFailure: createInterruptionCounter(),
 		trackDelay: createDelayTracker(triggers),
 	};
 }
 
-// Gives the function that counts each time the subscription to a trigger's view fails
-function createSubscriptionFailureCounter(): (trigger: string) => void {
+// Gives the function that counts each time a trigger is interrupted
+function createInterruptionCounter(): (trigger: string) => void {
 	const meter = metrics.getMeter("worker");
-	const failures = meter.createCounter(
-		"colada.worker.trigger.subscription.failures",
-		{ description: "Subscriptions to a trigger's view that failed" },
+	const interruptions = meter.createCounter(
+		"colada.worker.trigger.interruptions",
+		{
+			description:
+				"Times a trigger was interrupted by a failure of its view or its engine, and subscribed again",
+		},
 	);
 	return (trigger) => {
-		failures.add(1, { trigger });
+		interruptions.add(1, { trigger });
 	};
 }
 

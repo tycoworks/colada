@@ -108,7 +108,10 @@ async function keepSubscribed(
 			if (signal.aborted) {
 				return;
 			}
-			log.warn({ err: error, trigger }, "A trigger's subscription failed");
+			log.warn(
+				{ err: error, trigger },
+				"A trigger was interrupted, so subscribing again",
+			);
 			metrics.countFailure(trigger);
 		}
 		// The wait doesn't keep a worker that's stopping alive
