@@ -206,13 +206,13 @@ const worker = (heartbeatMs: string) => ({
 				containers: [
 					{
 						image: "worker:1",
-						ports: [{ name: "restate", containerPort: 9080 }, METRICS],
-						readinessProbe: { tcpSocket: { port: "restate" } },
+						ports: [{ name: "engine", containerPort: 9080 }, METRICS],
+						readinessProbe: { tcpSocket: { port: "engine" } },
 						livenessProbe: { httpGet: { path: "/metrics", port: "metrics" } },
 						env: toEnv({
 							PORT: "9080",
 							METRICS_PORT: "9464",
-							RESTATE_URL: "http://restate.restate:8080",
+							ENGINE_URL: "http://restate.restate:8080",
 							RETENTION_DAYS: "30",
 							HEARTBEAT_MS: heartbeatMs,
 							OTEL_SERVICE_NAME: "hello-worker",
