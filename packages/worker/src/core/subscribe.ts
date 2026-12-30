@@ -1,12 +1,6 @@
-// The app's database, by its views. Each view becomes SQL for the connector, and the values that come back become the
-// rows it describes.
-import {
-	keyOf,
-	type Changes,
-	type Db,
-	type RowOf,
-	type View,
-} from "@tycoworks/colada";
+// Follows the changes to a view. The view becomes SQL for the connector, and the values that come back become the rows
+// it describes.
+import { keyOf, type Changes, type RowOf, type View } from "@tycoworks/colada";
 import {
 	isTooOld,
 	log,
@@ -19,30 +13,9 @@ import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 
-// App code only gets the queries
-export interface WorkerDb {
-	query: Db["query"];
-	// Every change to a view since a time, or from now on if there's none. The first batch has a time, but no changes.
-	subscribe<V extends View>(
-		view: V,
-		from: bigint | undefined,
-		signal: AbortSignal,
-	): AsyncIterable<Batch<RowOf<V>>>;
-}
-
-export function createDb(connector: Connector): WorkerDb {
-	const db = drizzle(
-		async (sql, params) => ({ rows: await connector.query({ sql, params }) }),
-		{ codecs: nodePgCodecs },
-	);
-	return {
-		query: (view) => db.select().from(view),
-		subscribe: (view, from, signal) => subscribe(connector, view, from, signal),
-	};
-}
-
-// Starts from now if the database no longer has the changes since the time
-async function* subscribe<V extends View>(
+// Every change to a view since a time. It starts from now if there's no time, or if the database no longer has the
+// changes since then. The first batch has a time, but no changes.
+export async function* subscribe<V extends View>(
 	connector: Connector,
 	view: V,
 	from: bigint | undefined,

@@ -1,7 +1,7 @@
 // The worker, which runs an app's code. App code never imports it.
-import type { App } from "@tycoworks/colada";
+import type { App, Db } from "@tycoworks/colada";
 import { connectTo, runService } from "@tycoworks/colada-common";
-import { createDb } from "./db.ts";
+import { query } from "./core/query.ts";
 import { connectToEngine } from "./restate/index.ts";
 import { SETTINGS, toEngine } from "./settings.ts";
 import { startTriggers } from "./subscriptions.ts";
@@ -12,7 +12,7 @@ export async function start(name: string, app: App): Promise<void> {
 		const mutations = app.api.mutations ?? {};
 		const triggers = app.triggers ?? {};
 		const connector = connectTo(settings.CONNECTOR_URL);
-		const db = createDb(connector);
+		const db: Db = { query: (view) => query(connector, view) };
 		const engine = await connectToEngine(
 			toEngine(settings),
 			name,
@@ -20,7 +20,7 @@ export async function start(name: string, app: App): Promise<void> {
 			triggers,
 			db,
 		);
-		const stopTriggers = startTriggers(triggers, db, engine);
+		const stopTriggers = startTriggers(triggers, connector, engine);
 		return () => {
 			stopTriggers();
 			engine.stop();
