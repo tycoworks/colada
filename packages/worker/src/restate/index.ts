@@ -4,21 +4,13 @@ import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
 import { connect, Opts } from "@restatedev/restate-sdk-clients";
 import { openTelemetryHook } from "@restatedev/restate-sdk-opentelemetry";
-import type {
-	Db,
-	Engine,
-	Mutation,
-	RowOf,
-	Trigger,
-	View,
-} from "@tycoworks/colada";
+import type { Db, Engine, RowOf, Trigger, View } from "@tycoworks/colada";
 import { log, type Batch } from "@tycoworks/colada-common";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import { setTimeout } from "node:timers/promises";
 import { format } from "node:util";
-import { createMutationCounter, createTriggerCounter } from "../metrics.ts";
-import { defineMutations } from "./mutations.ts";
+import { createTriggerCounter } from "../metrics.ts";
 import {
 	defineTriggers,
 	describeTriggers,
@@ -44,13 +36,14 @@ export interface EngineConnection {
 export async function connectToEngine(
 	{ url, port, retentionDays }: Engine,
 	name: string,
-	mutations: Record<string, Mutation>,
+	mutations: Record<string, () => Promise<unknown>>,
 	triggers: Record<string, Trigger>,
 	db: Db,
 ): Promise<EngineConnection> {
 	const currentBatches: CurrentBatches = new Map();
 	const services = [
-		defineMutations(name, mutations, db, createMutationCounter()),
+		// A client calls each mutation at /<app>/<mutation>, and they run side by side
+		restate.service({ name, handlers: mutations }),
 		defineTriggers(name, triggers, db, createTriggerCounter(), currentBatches),
 	];
 	const server = await startServer(port, services, retentionDays);
