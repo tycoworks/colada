@@ -10,18 +10,17 @@ Done.
 
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
-It comes before the gateway's new API, since both need the same views, tables, and filters. positions-app's page doesn't change until then. The order:
+It comes before the gateway's new API, since both need the same views and tables. positions-app's page doesn't change until then. The order:
 
-1. `view` and `table`, and reading rows by key and by filter.
-2. Mutations that take arguments, and insert and update rows in Postgres.
+1. App code reads with Drizzle's own queries.
+2. A `table`, and mutations that take arguments, and insert and update rows in Postgres.
 3. Reading what the app has just written.
 4. Queues and timers.
 5. positions-app's backend moves over.
 
-- [ ] A `table` of colada's own, which is a view that an app can also write to. The columns of both come from `@tycoworks/colada`, so app code never imports Drizzle. It imports them from Drizzle today, and hovering over a view shows about 30 lines of Drizzle's types.
-- [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work. App code gets a few simple calls, which get a row, list rows, and insert, update, and delete them. Joins and harder queries go in views.
-- [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps its API. The gateway's checks on names move too, so the build makes them. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
-- [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. The connector and the worker each decide how a value is written, and no test joins the two.
+- [ ] App code reads with Drizzle's own queries, where it can only get every row of a view today. Two mistakes to fix with it. A join's rows have the wrong type, and a filter on a `bigint` fails.
+- [ ] A `table`, which is a view that an app can also write to.
+- [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. It goes wrong the other way too, since bytes in a filter reach the database as different bytes. The connector and the worker each decide how a value is written, and no test joins the two.
 - [ ] Before the next release, `@tycoworks/colada-sdk` and `@tycoworks/colada-worker` have to be on npm, and trust this repo's release workflow. npm can only trust a workflow for a package that's already there, so each needs a first version published by hand. By npm's docs, the trust runs out after two days if nothing is published with it. Without this, a release stops halfway, after it has pushed the images and the chart.
 - [ ] `colada build` stops when a package that the app or its worker imports isn't there. Today it only warns, and the worker fails when it starts.
 - [ ] A mistake that `colada build` finds is printed as its message alone. Today it comes with Node's whole stack trace.
@@ -55,6 +54,7 @@ Clients read and write an app's data over plain HTTP, and GraphQL goes. position
   - A metric of how far behind each view's subscriptions are. The connector's delay is one number, for whichever subscription is furthest behind, and it can't say which view that is, since it's only given SQL.
   - A mutation can return a `bigint`. Restate writes a mutation's result as JSON, which has no way to hold one, so a mutation that returns a view's rows fails if a column is a `bigint`.
   - To settle first: whether the gateway asks the worker to run a mutation, or asks Restate, which an app may not have. What serves the API in place of Hive Gateway, which also decides which websites can read it, and has a plugin that checks logins. What the gateway's `ui` setting shows, which could come from the OpenAPI description that PostgREST gives at `/`. How a client sends a filter that's too long for an address. How a page opens more than six streams, which is all a browser allows a site without HTTP/2, and HTTP/2 needs TLS.
+- [ ] The SDK and the gateway share what they both know about views. The gateway's checks on names move there, so the build makes them. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] A mutation that fails tells its client why. The gateway reports "Upstream HTTP Error" today, and keeps the reason deeper in the response.
 - [ ] Nothing in the code is marked `TODO(new gateway)`. Each of those is there only for the gateway we have now, such as the build's checks on a view's key and on its references.
 - [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. It waits for the gateway's new API, so that its page changes once.
@@ -213,6 +213,7 @@ What it takes to run colada in production, with many clients, more than one copy
 
 - Orders filled by an outside venue, in positions-app. Limit orders pass the same limit check and go to a stand-in venue over Kafka. Fills come back in parts as trades with an order id, and cancel stops the remainder. It tests a parent with children, a lifecycle driven from outside, a fill delivered twice booking once, and a cancel racing a fill. There's no matching engine, since matching is the venue's job.
 - Commit a mutation's write and the work it schedules together, through an outbox table in the app's Postgres. colada would create that table, and it creates nothing in Postgres today, so it needs a decision first.
+- Let Materialize pair the old and new row of an update, with `ENVELOPE DEBEZIUM`, once that's out of private preview. The connector pairs them itself today.
 - Keep a client's subscriptions at one timestamp. A timestamp would be released on a connection only once every subscription on it has passed it, so the slowest one sets the pace. Different clients still see each timestamp at their own pace.
 - Let an app define its own materialized views. A Job at deploy time would build them in a copy of the schema and cluster, wait until they catch up, then swap them in, as Materialize's blue/green deploys do with dbt. Read mz-deploy first.
 - The connector says which views it has, and whether each one can be queried, streamed, or both. The gateway asks it, in place of reading the views from `schema.yaml`. It fits the first database that can be queried but not streamed, such as Postgres.

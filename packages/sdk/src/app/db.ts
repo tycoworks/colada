@@ -1,7 +1,7 @@
-import type { Row, View } from "./view.ts";
+import type { PgRemoteDatabase } from "drizzle-orm/pg-proxy";
 
-/** What an app's code can do with its database */
-export interface Db {
-	/** Gives all of a view's rows */
-	query<V extends View>(view: V): Promise<Row<V>[]>;
-}
+/** What an app's code can do with its database, with Drizzle's own calls */
+export type Db = Pick<
+	PgRemoteDatabase,
+	"select" | "selectDistinct" | "selectDistinctOn" | "with" | "$with" | "$count"
+>;

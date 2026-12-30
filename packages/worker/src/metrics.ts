@@ -1,13 +1,16 @@
 // Counts each run of the app's code, each query, and each time a trigger is interrupted, and keeps how far behind each
 // trigger is, for Prometheus to read. A run of the app's code that fails is run again, and that's a run of its own. A
 // query that fails isn't run again by itself.
-import { metrics } from "@opentelemetry/api";
-import { createTimer, type Batch } from "@tycoworks/colada-common";
-import type { Db, Mutation, Trigger } from "@tycoworks/colada-sdk";
-import { getViewName } from "drizzle-orm";
+import { metrics, type Attributes } from "@opentelemetry/api";
+import {
+	createTimer,
+	type Batch,
+	type Connector,
+} from "@tycoworks/colada-common";
+import type { Mutation, Trigger } from "@tycoworks/colada-sdk";
 
-// Runs something, and counts it under a name
-type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
+// Runs something, and counts it with these labels
+type CountRun = <T>(labels: Attributes, run: () => Promise<T>) => Promise<T>;
 
 export type SubscriptionMetrics = ReturnType<typeof createSubscriptionMetrics>;
 
@@ -22,7 +25,7 @@ export function countMutations(
 			{
 				...mutation,
 				handler: (ctx) =>
-					countRun(name, async () => await mutation.handler(ctx)),
+					countRun({ mutation: name }, async () => await mutation.handler(ctx)),
 			},
 		]),
 	);
@@ -40,9 +43,15 @@ export function countTriggers(
 			{
 				...trigger,
 				handler: (ctx, changes) =>
-					countRun(name, async () => await trigger.handler(ctx, changes)),
+					countRun(
+						{ trigger: name },
+						async () => await trigger.handler(ctx, changes),
+					),
 				onResync: async (ctx, rows) => {
-					await countRun(name, async () => await trigger.onResync(ctx, rows));
+					await countRun(
+						{ trigger: name },
+						async () => await trigger.onResync(ctx, rows),
+					);
 					countResync(name);
 				},
 			},
@@ -50,10 +59,14 @@ export function countTriggers(
 	);
 }
 
-// The same query, with each run counted
-export function countQueries(query: Db["query"]): Db["query"] {
-	const countRun = createRunCounter("query", "view");
-	return (view) => countRun(getViewName(view), () => query(view));
+// The same connector, with each query counted
+export function countQueries(connector: Connector): Connector {
+	const countRun = createRunCounter("query");
+	return {
+		...connector,
+		query: (statement, signal) =>
+			countRun({}, () => connector.query(statement, signal)),
+	};
 }
 
 // Counts each time a trigger is interrupted, and keeps how far behind it is
@@ -140,7 +153,7 @@ function createResyncCounter(triggers: string[]): (trigger: string) => void {
 	};
 }
 
-function createRunCounter(type: string, label = type): CountRun {
+function createRunCounter(type: string): CountRun {
 	const meter = metrics.getMeter("worker");
 	const startRun = createTimer(
 		meter,
@@ -153,8 +166,7 @@ function createRunCounter(type: string, label = type): CountRun {
 	const failures = meter.createCounter(`colada.worker.${type}.failures`, {
 		description: `Runs of a ${type} that failed`,
 	});
-	return async (name, run) => {
-		const labels = { [label]: name };
+	return async (labels, run) => {
 		const stop = startRun();
 		running.add(1, labels);
 		try {

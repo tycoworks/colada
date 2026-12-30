@@ -3,7 +3,7 @@ import { connectTo, runService } from "@tycoworks/colada-common";
 import type { App, Db, Mutation } from "@tycoworks/colada-sdk";
 import { startTriggers, toJobs } from "./app/triggers.ts";
 import { mutation } from "./core/mutation.ts";
-import { query } from "./core/query.ts";
+import { createDb } from "./core/query.ts";
 import {
 	countMutations,
 	countQueries,
@@ -17,7 +17,7 @@ import { SETTINGS, toEngine } from "./settings.ts";
 export async function start(app: App): Promise<void> {
 	await runService(SETTINGS, async (settings) => {
 		const connector = connectTo(settings.CONNECTOR_URL);
-		const db: Db = { query: countQueries((view) => query(connector, view)) };
+		const db = createDb(countQueries(connector));
 		const mutations = countMutations(app.api.mutations ?? {});
 		const triggers = countTriggers(app.triggers ?? {});
 		const engine = await connectToRestate(

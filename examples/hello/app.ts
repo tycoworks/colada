@@ -10,7 +10,7 @@ const greetings = view("greetings", {
 
 const readGreetings = mutation({
 	handler: async (ctx) => {
-		const rows = await ctx.db.query(greetings);
+		const rows = await ctx.db.select().from(greetings);
 		console.log(`Read ${rows.length} greetings`);
 		return rows;
 	},

@@ -5,7 +5,6 @@ import {
 	trigger,
 	view,
 	type Changes,
-	type Db,
 	type Row,
 	type Trigger,
 } from "@tycoworks/colada-sdk";
@@ -14,7 +13,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { startTriggers, toJobs } from "../src/app/triggers.ts";
-import { query } from "../src/core/query.ts";
+import { createDb } from "../src/core/query.ts";
 import { countTriggers, createSubscriptionMetrics } from "../src/metrics.ts";
 import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
@@ -186,7 +185,7 @@ await test(
 			}),
 		});
 		const queries = t.mock.method(connector, "query");
-		await query(connector, positions);
+		await createDb(connector).select().from(positions);
 		startWorker();
 		const subscription = await connector.subscribed();
 		const inSchema = / from "risk"\."positions"$/;
@@ -418,7 +417,7 @@ await test("nothing more runs once the triggers stop", TIMEOUT, async () => {
 // returns the function that stops it. The jobs run on the app's latest triggers, which a deploy can change.
 function setUp(triggers: Record<string, Trigger>, latest = triggers) {
 	const connector = createConnector([APPLE, MICROSOFT]);
-	const db: Db = { query: (view) => query(connector, view) };
+	const db = createDb(connector);
 	// Counts their runs too, as the worker does
 	const engine = createEngine(toJobs(countTriggers(latest), db));
 	const failures: string[] = [];

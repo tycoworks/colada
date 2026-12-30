@@ -76,7 +76,7 @@ export function toJobs(
 		const trigger = triggers[ctx.queue];
 		// A new trigger has nothing to miss
 		if (restarted && lastTime !== undefined) {
-			await trigger.onResync({ db }, await db.query(trigger.view));
+			await trigger.onResync({ db }, await db.select().from(trigger.view));
 		} else if (!isEmpty(changes)) {
 			await trigger.handler({ db }, changes);
 		}
