@@ -6,15 +6,12 @@ import { createTimer } from "@tycoworks/colada-common";
 // Runs something, and counts it under a name
 export type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
 
-// Whether the error that ended a run means that it failed
-type IsFailure = (error: unknown) => boolean;
-
-export function createMutationCounter(isFailure: IsFailure): CountRun {
-	return createRunCounter("mutation", isFailure);
+export function createMutationCounter(): CountRun {
+	return createRunCounter("mutation");
 }
 
-export function createTriggerCounter(isFailure: IsFailure): CountRun {
-	return createRunCounter("trigger", isFailure);
+export function createTriggerCounter(): CountRun {
+	return createRunCounter("trigger");
 }
 
 // Gives the function that counts each time the subscription to a trigger's view fails
@@ -29,7 +26,7 @@ export function createSubscriptionFailureCounter(): (trigger: string) => void {
 	};
 }
 
-function createRunCounter(type: string, isFailure: IsFailure): CountRun {
+function createRunCounter(type: string): CountRun {
 	const meter = metrics.getMeter("worker");
 	const startRun = createTimer(
 		meter,
@@ -51,9 +48,7 @@ function createRunCounter(type: string, isFailure: IsFailure): CountRun {
 			stop(labels);
 			return result;
 		} catch (error) {
-			if (isFailure(error)) {
-				failures.add(1, labels);
-			}
+			failures.add(1, labels);
 			throw error;
 		} finally {
 			running.add(-1, labels);

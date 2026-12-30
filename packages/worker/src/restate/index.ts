@@ -54,14 +54,8 @@ export async function connectToEngine(
 ): Promise<EngineConnection> {
 	const currentBatches: CurrentBatches = new Map();
 	const services = [
-		defineMutations(name, mutations, db, createMutationCounter(isFailure)),
-		defineTriggers(
-			name,
-			triggers,
-			db,
-			createTriggerCounter(isFailure),
-			currentBatches,
-		),
+		defineMutations(name, mutations, db, createMutationCounter()),
+		defineTriggers(name, triggers, db, createTriggerCounter(), currentBatches),
 	];
 	const server = await startServer(port, services, retentionDays);
 	return {
@@ -143,11 +137,6 @@ function toServiceOptions(retentionDays: number) {
 		// Restate keeps no journal for longer than this when a call has an idempotency key
 		idempotencyRetention: retention,
 	};
-}
-
-// Restate also ends a run with an error when it pauses one, or loses its connection
-function isFailure(error: unknown): boolean {
-	return !restate.internal.isSuspendedError(error);
 }
 
 // Sends what Restate's SDK logs to the worker's own log
