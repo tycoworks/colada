@@ -1,7 +1,12 @@
 // Runs SQL on the app's database, through the connector
 import { fromJsonString } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
-import { createClient, type Interceptor } from "@connectrpc/connect";
+import {
+	Code,
+	ConnectError,
+	createClient,
+	type Interceptor,
+} from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { context, propagation } from "@opentelemetry/api";
 import { ConnectorService } from "@tycoworks/colada-protocol";
@@ -37,6 +42,8 @@ interface Subscription {
 	key: string[];
 	// Whether the rows come first, before any changes
 	snapshot: boolean;
+	// The time to start from, which an earlier batch gave. It's now if there's none.
+	from?: bigint | undefined;
 }
 
 // A row's values, in the order the statement selects them
@@ -87,8 +94,8 @@ export function connectTo(url: string): Connector {
 			);
 			return responses.flatMap(({ rows }) => rows.map(toRow));
 		},
-		async *subscribe({ statement, key, snapshot }, signal) {
-			const request = { ...toRequest(statement), key, snapshot };
+		async *subscribe({ statement, key, snapshot, from }, signal) {
+			const request = { ...toRequest(statement), key, snapshot, from };
 			const responses = client.subscribe(request, { signal });
 			try {
 				for await (const response of responses) {
@@ -103,6 +110,11 @@ export function connectTo(url: string): Connector {
 			}
 		},
 	};
+}
+
+// Whether a subscription failed because the database no longer has the changes since the time it starts from
+export function isTooOld(error: unknown): boolean {
+	return error instanceof ConnectError && error.code === Code.OutOfRange;
 }
 
 // The same changes, with each row made into something else

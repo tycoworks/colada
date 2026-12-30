@@ -109,8 +109,9 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("runs a trigger", async (t) => {
 		const restate = await forward(t, "restate", "restate", 9070);
 		const query =
-			"SELECT completion_result FROM sys_invocation WHERE target_service_key = 'logGreetings' AND target_handler_name = 'runBatch'";
-		// The worker may not have subscribed to the greetings yet, so this changes them until the trigger has run
+			"SELECT count(*) > 1 AS ran FROM sys_invocation WHERE target_service_key = 'logGreetings' AND target_handler_name = 'runBatch' AND completion_result = 'success'";
+		// The first call only saves the time that the trigger starts from. The worker may not have subscribed to the
+		// greetings yet, so this changes them until there's another.
 		await t.waitFor(
 			async () => {
 				runSql(
@@ -126,7 +127,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 					body: JSON.stringify({ query }),
 				});
 				assert.partialDeepStrictEqual(await response.json(), {
-					rows: [{ completion_result: "success" }],
+					rows: [{ ran: true }],
 				});
 			},
 			{ interval: 500, timeout: 10_000 },

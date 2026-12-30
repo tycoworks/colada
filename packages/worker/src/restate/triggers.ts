@@ -38,19 +38,31 @@ export function defineTriggers(
 		if (batch?.timestamp !== BigInt(time)) {
 			return false;
 		}
-		await runCode(ctx.key, batch.changes);
+		if (!isEmpty(batch.changes)) {
+			await runCode(ctx.key, batch.changes);
+		}
 		saveFinished(ctx, time);
 		return true;
 	}
-	return restate.implement(describeTriggers(name), { handlers: { runBatch } });
+	return restate.implement(describeTriggers(name), {
+		handlers: { lastTime, runBatch },
+	});
+}
+
+function isEmpty({ inserts, updates, deletes }: Changes<unknown>): boolean {
+	return inserts.length + updates.length + deletes.length === 0;
+}
+
+function lastTime(ctx: restate.ObjectSharedContext): Promise<string | null> {
+	return ctx.get<string>(LAST_TIME);
 }
 
 async function isFinished(
 	ctx: restate.ObjectContext,
 	time: string,
 ): Promise<boolean> {
-	const lastTime = await ctx.get<string>(LAST_TIME);
-	return lastTime !== null && BigInt(time) <= BigInt(lastTime);
+	const last = await lastTime(ctx);
+	return last !== null && BigInt(time) <= BigInt(last);
 }
 
 function saveFinished(ctx: restate.ObjectContext, time: string): void {
@@ -60,6 +72,7 @@ function saveFinished(ctx: restate.ObjectContext, time: string): void {
 // Times are written as text, since JSON can't hold a bigint
 export function describeTriggers(app: string) {
 	return restate.iface.object(`${app}-triggers`, {
+		lastTime: restate.iface.shared.json<undefined, string | null>(),
 		runBatch: restate.iface.json<string, boolean>(),
 	});
 }

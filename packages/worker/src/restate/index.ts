@@ -2,12 +2,7 @@
 // triggers.
 import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
-import {
-	connect,
-	Opts,
-	type RetryFailure,
-	type RetryPolicy,
-} from "@restatedev/restate-sdk-clients";
+import { connect, Opts } from "@restatedev/restate-sdk-clients";
 import { openTelemetryHook } from "@restatedev/restate-sdk-opentelemetry";
 import type {
 	Db,
@@ -18,7 +13,6 @@ import type {
 	View,
 } from "@tycoworks/colada";
 import { log, type Batch } from "@tycoworks/colada-common";
-import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import { setTimeout } from "node:timers/promises";
@@ -35,6 +29,8 @@ import {
 const RETRY_MS = 1000;
 
 export interface EngineConnection {
+	// The time of the last batch that a trigger finished, if there is one
+	lastTime(trigger: string, signal: AbortSignal): Promise<bigint | undefined>;
 	// Resolves once the trigger has finished the batch
 	runTrigger(
 		trigger: string,
@@ -58,13 +54,19 @@ export async function connectToEngine(
 		defineTriggers(name, triggers, db, createTriggerCounter(), currentBatches),
 	];
 	const server = await startServer(port, services, retentionDays);
+	const clientFor = (trigger: string) =>
+		connect({ url }).client(describeTriggers(name), trigger);
 	return {
+		async lastTime(trigger, signal) {
+			const time = await clientFor(trigger).lastTime(Opts.from({ signal }));
+			return time === null ? undefined : BigInt(time);
+		},
 		async runTrigger(trigger, batch, signal) {
-			const askRestate = () =>
-				requestRun(url, name, trigger, batch.timestamp, signal);
+			const client = clientFor(trigger);
+			const time = String(batch.timestamp);
 			currentBatches.set(trigger, batch);
 			// Restate may have called another worker, which isn't on this batch
-			while (!(await askRestate())) {
+			while (!(await client.runBatch(time, Opts.from({ signal })))) {
 				await setTimeout(RETRY_MS, undefined, { signal });
 			}
 			currentBatches.delete(trigger);
@@ -88,43 +90,6 @@ async function startServer(
 	server.listen(port);
 	await once(server, "listening");
 	return server;
-}
-
-// Asks Restate to run a trigger on the batch from a time, and returns whether it's finished
-async function requestRun(
-	url: string,
-	app: string,
-	trigger: string,
-	time: bigint,
-	signal: AbortSignal,
-): Promise<boolean> {
-	const ingress = connect({ url, retry: retryForever(trigger) });
-	const client = ingress.client(describeTriggers(app), trigger);
-	// Restate's client only tries a call again if it has a key
-	const options = Opts.from<string, boolean>({
-		idempotencyKey: randomUUID(),
-		signal,
-	});
-	return client.runBatch(String(time), options);
-}
-
-// There's no limit, since giving up would lose the changes. Restate refuses a call until it knows the worker, so a new
-// worker's first tries can fail.
-function retryForever(trigger: string): RetryPolicy {
-	return {
-		maxAttempts: false,
-		maxDuration: false,
-		shouldRetry: (failure) => {
-			log.warn({ ...reasonOf(failure), trigger }, "Restate didn't answer");
-			return true;
-		},
-	};
-}
-
-function reasonOf(failure: RetryFailure) {
-	return failure.kind === "network"
-		? { err: failure.error }
-		: { status: failure.status, body: failure.body };
 }
 
 // Each run is traced, and Restate remembers it for the days given

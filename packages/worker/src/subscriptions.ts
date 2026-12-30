@@ -19,8 +19,9 @@ export function startTriggers(
 	const { signal } = stopping;
 	for (const [name, { view }] of Object.entries(triggers)) {
 		void keepSubscribed(name, signal, async () => {
+			const lastTime = await engine.lastTime(name, signal);
 			// Each batch is finished before the next one is read, so they run in order
-			for await (const batch of db.subscribe(view, signal)) {
+			for await (const batch of db.subscribe(view, lastTime, signal)) {
 				await engine.runTrigger(name, batch, signal);
 			}
 		});
@@ -30,8 +31,7 @@ export function startTriggers(
 	};
 }
 
-// Subscribes again after a failure, and misses the changes in between. Returns once the view can't change any more, or
-// the signal aborts.
+// Subscribes again after a failure. Returns once the view can't change any more, or the signal aborts.
 async function keepSubscribed(
 	trigger: string,
 	signal: AbortSignal,
