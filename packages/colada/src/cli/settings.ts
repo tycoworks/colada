@@ -31,7 +31,7 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 	triggers: z.strictObject({ heartbeatMs: LIMIT }).optional(),
 });
 
-// TypeScript checks an app where it's written, so nothing here does
+// The build has already checked the app's types, so nothing here does
 export function readApp(file: string): Promise<App> {
 	return readDefault(file, z.custom<App>());
 }

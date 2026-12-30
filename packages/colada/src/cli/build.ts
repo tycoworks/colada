@@ -4,6 +4,7 @@ import type { Config } from "../config/config.ts";
 import { imageOf, type Service, ServiceName, writeValues } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
 import { readApp, readConfig } from "./settings.ts";
+import { checkTypes } from "./types.ts";
 import { bundleWorker } from "./worker.ts";
 
 export async function build(
@@ -12,6 +13,7 @@ export async function build(
 	dir: string,
 	name: string,
 ): Promise<void> {
+	checkTypes(appFile, configFile);
 	const app = await readApp(appFile);
 	const config = await readConfig(configFile);
 	const services = [

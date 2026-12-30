@@ -92,7 +92,6 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] The port that Restate calls the worker on is set in the chart, and not in the app's config, as the connector's is.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] An app can describe its own API, beside the default one. Each query and subscription is a view, as it is today, or a description of what clients get, such as which columns they can filter by, or whether an update comes with the row as it was before. Those are settings, so the gateway stays the same for every app. Anything that takes code runs in the worker, as a mutation does. Each setting waits until an app needs it.
-- [ ] `colada build` checks the types of an app and its config before it builds them, and stops if TypeScript finds a mistake. Node ignores types, so an app that writes `query` in place of `queries` builds today without its gateway, and without a word.
 - [ ] `colada build` works when a link leads to the folder it writes to, as with `/tmp` on a Mac. Today it stops, because it looks for the app from the wrong place.
 - [ ] A mistake that `colada build` finds is printed as its message alone. Today it comes with Node's whole stack trace.
 - [ ] A setting has the same name at install as in the app's config. The database's host is `database.host` in the config and `connector.database.host` at install today, so whoever installs an app has to know which service each setting belongs to.

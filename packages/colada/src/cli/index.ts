@@ -2,6 +2,7 @@
 // The colada command
 import { Command } from "commander";
 import { build } from "./build.ts";
+import { TypeCheckError } from "./types.ts";
 
 const CONFIG = "colada.config.ts";
 
@@ -23,4 +24,12 @@ program
 		build(app, options.config, dir, options.name),
 	);
 
-await program.parseAsync();
+try {
+	await program.parseAsync();
+} catch (error) {
+	if (error instanceof TypeCheckError) {
+		// A stack trace would bury what TypeScript says
+		program.error(error.message);
+	}
+	throw error;
+}

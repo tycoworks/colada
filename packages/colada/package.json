@@ -36,9 +36,11 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"drizzle-orm": "1.0.0-rc.6"
+		"drizzle-orm": "1.0.0-rc.6",
+		"typescript": "^6.0.0 || ^7.0.0"
 	},
 	"devDependencies": {
-		"drizzle-orm": "1.0.0-rc.6"
+		"drizzle-orm": "1.0.0-rc.6",
+		"typescript": "6.0.3"
 	}
 }

@@ -1,7 +1,13 @@
 // Builds the hello example with the colada command, and checks what the chart then gives Kubernetes
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments, stringify } from "yaml";
@@ -19,6 +25,7 @@ const PORTS = "build/ports";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
+const WRONG_TYPES = "build/wrong-types";
 
 const SERVICE_CHARTS = [
 	"../worker/chart",
@@ -42,6 +49,32 @@ function build(dir: string, { app = APP, config = CONFIG } = {}) {
 	execFileSync("node", ["dist/cli/index.mjs", "build", ...args], {
 		stdio: "pipe",
 	});
+}
+
+// Checks that a build prints what TypeScript says, with no stack trace, and writes nothing
+function stopsOnTypes(
+	files: { app?: string; config?: string },
+	messages: RegExp[],
+): void {
+	const dir = join(WRONG_TYPES, "built");
+	// An earlier run could have left it
+	rmSync(dir, { recursive: true, force: true });
+	assert.throws(
+		() => {
+			build(dir, files);
+		},
+		(error: Error) => {
+			for (const message of messages) {
+				assert.match(error.message, message);
+			}
+			const stackTrace = /^ +at /m;
+			assert.doesNotMatch(error.message, stackTrace);
+			return true;
+		},
+	);
+	assert.equal(existsSync(dir), false);
+	const tsconfigs = readdirSync(".").filter((file) => /^tsconfig/.test(file));
+	assert.deepEqual(tsconfigs, ["tsconfig.json"]);
 }
 
 // Writes the hello app with changes to its API, and with other triggers if they're given, and returns its file
@@ -397,6 +430,37 @@ await test("a setting that's wrong stops the build, and a password is one", () =
 	);
 });
 
+await test("a trigger on a view with no key doesn't compile, so nothing is built", () => {
+	const app = changedApp(
+		WRONG_TYPES,
+		"",
+		`{ logTrades: {
+			view: view("trades", { id: pg.integer() }),
+			handler: () => undefined,
+			onResync: () => undefined,
+		} }`,
+	);
+	stopsOnTypes({ app }, [
+		/app\.ts\(5,/,
+		/A view needs at least one column marked with \.primaryKey\(\)/,
+	]);
+});
+
+await test("a type mistake in the config stops the build", () => {
+	const config = join(WRONG_TYPES, "colada.config.ts");
+	mkdirSync(WRONG_TYPES, { recursive: true });
+	writeFileSync(
+		config,
+		`import { config } from "@tycoworks/colada";
+export default config({ gateway: { port: "4000", ui: true } });
+`,
+	);
+	stopsOnTypes({ config }, [
+		/colada\.config\.ts\(2,/,
+		/Type 'string' is not assignable to type 'number'/,
+	]);
+});
+
 await test("each column has its name in the database, and its type's name in Postgres's catalog", () => {
 	const app = changedApp(
 		VIEWS,
@@ -489,11 +553,6 @@ const ID = "id: pg.integer().primaryKey()";
 // What's wrong with an app's views, the changes that make it so, and what the build says
 const MISTAKES: [string, string, RegExp][] = [
 	[
-		"a view with no key",
-		'queries: { trades: view("trades", { id: pg.integer() }) }',
-		/View 'trades' needs one column marked with \.primaryKey\(\)/,
-	],
-	[
 		"a view with two keys",
 		`queries: { trades: view("trades", { ${ID}, side: pg.text().primaryKey() }) }`,
 		/View 'trades' needs one column marked with \.primaryKey\(\)/,
@@ -513,7 +572,10 @@ const MISTAKES: [string, string, RegExp][] = [
 	],
 	[
 		"a reference to a column that isn't a key or unique",
-		`queries: { replies: view("replies", { ${ID}, greeting: pg.text().references(() => original.api.queries.greetings.message) }) }`,
+		`queries: { replies: view("replies", {
+			${ID},
+			greeting: pg.text().references(() => view("greetings", { ${ID}, message: pg.text() }).message),
+		}) }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
 ];
