@@ -37,23 +37,30 @@ const ADDED = "1";
 const REMOVED = "-1";
 
 // The first batch is the rows the subscription starts with, and says whether it's one that started again. The key is the
-// columns that identify a row, by name.
+// columns that identify a row, by name. A heartbeat is an empty batch, sent when the last batch is heartbeatMs old, if
+// that's given.
 export async function* toBatches(
 	fetches: AsyncIterable<Fetched>,
 	key: string[],
 	restarted: boolean,
+	heartbeatMs?: number,
 ): AsyncGenerator<Batch> {
 	let first = true;
+	let lastSent = 0n;
 	for await (const { timestamp, fields, rows } of byTimestamp(fetches)) {
 		const columns = fields.slice(VALUES);
 		const places = placesOf(key, columns);
+		const time = BigInt(timestamp);
+		const heartbeatDue =
+			heartbeatMs !== undefined && time - lastSent >= heartbeatMs;
 		// The first is sent even when it's empty, so the caller knows there are no rows yet
-		if (first || rows.length > 0) {
+		if (first || rows.length > 0 || heartbeatDue) {
 			yield {
-				timestamp: BigInt(timestamp),
+				timestamp: time,
 				restarted: first && restarted,
 				...toChanges(rows, columns, places),
 			};
+			lastSent = time;
 		}
 		first = false;
 	}

@@ -155,6 +155,32 @@ await test("progress with no changes sends nothing", async () => {
 	assert.equal(batches.length, 1);
 });
 
+await test("a heartbeat is an empty batch, once the last batch is old enough", async () => {
+	const fetches = [
+		[progress(1000), progress(1999)],
+		// Due, a second after the first batch
+		[progress(2000)],
+		[added(2500, "1", "AAPL", "100")],
+		// Due, a second after the changes, and then a second after the last heartbeat
+		[progress(3499), progress(3500), progress(4499), progress(4500)],
+		// Completes the one before
+		[progress(4501)],
+	];
+	const batches = await Array.fromAsync(
+		toBatches(fetched(fetches), ID, false, 1000),
+	);
+	assert.deepEqual(
+		batches.map(({ timestamp, inserts }) => [timestamp, inserts.length]),
+		[
+			[1000n, 0],
+			[2000n, 0],
+			[2500n, 1],
+			[3500n, 0],
+			[4500n, 0],
+		],
+	);
+});
+
 await test("a subscription that ends sends the rows it still holds", async () => {
 	const batches = await batchesOf([
 		[progress(1), added(1, "1", "AAPL", "100")],

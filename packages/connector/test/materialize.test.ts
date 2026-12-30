@@ -250,6 +250,27 @@ await describe("a connector to Materialize", options, async () => {
 		assert.deepEqual(withoutRows.inserts, []);
 	});
 
+	await test("sends heartbeats to a quiet subscription, and to one that started again", async () => {
+		const quiet = { ...CHANGES, heartbeatMs: 500 };
+		for (const request of [quiet, { ...quiet, from: 1n }]) {
+			const received = [];
+			for await (const message of connector.client.subscribe(request)) {
+				received.push(message);
+				if (received.length === 3) {
+					break;
+				}
+			}
+			const [first, second, third] = received;
+			assert.equal(first.restarted, "from" in request);
+			assert.ok(first.timestamp < second.timestamp);
+			assert.ok(second.timestamp < third.timestamp);
+			assert.deepEqual(
+				received.map(({ inserts }) => inserts),
+				[[], [], []],
+			);
+		}
+	});
+
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {
 		const messages = await Array.fromAsync(
 			connector.client.subscribe({ sql: "select n from numbers", key: ["n"] }),

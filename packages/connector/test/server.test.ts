@@ -107,6 +107,7 @@ await test(
 			params,
 			key: ["id", "quantity"],
 			from: 1n,
+			heartbeatMs: 1000,
 		});
 		for await (const message of subscription) {
 			assert.equal(message.timestamp, 1n);
@@ -122,7 +123,7 @@ await test(
 		// The rows come first unless the caller says otherwise
 		assert.deepEqual(calls, [
 			statement,
-			{ statement, key, snapshot: true, from: 1n },
+			{ statement, key, snapshot: true, from: 1n, heartbeatMs: 1000 },
 		]);
 		stop();
 	},

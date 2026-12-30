@@ -106,8 +106,9 @@ function toStatement({
 }
 
 function toSubscription(request: SubscribeRequest): Subscription {
-	const { key, snapshot = true, from } = request;
-	return { statement: toStatement(request), key, snapshot, from };
+	const { key, snapshot = true, from, heartbeatMs } = request;
+	const statement = toStatement(request);
+	return { statement, key, snapshot, from, heartbeatMs };
 }
 
 function toSubscribeResponse(batch: Batch) {

@@ -40,13 +40,16 @@ interface Subscription {
 	// The time to carry on from, which an earlier batch gave, with only the changes after it. It starts again from now if
 	// the database can't go back that far.
 	from?: bigint | undefined;
+	// How many milliseconds can pass with nothing to send before a heartbeat comes, which is an empty batch with the
+	// latest timestamp. None come unless it's given.
+	heartbeatMs?: number | undefined;
 }
 
 // A row's values, in the order the statement selects them
 export type RowValues = unknown[];
 
 // The changes the database made at one time. A subscription's first batch is its rows as inserts, and is empty when it
-// has none, leaves them out, or carries on from a time.
+// has none, leaves them out, or carries on from a time. A later one is only empty when it's a heartbeat.
 export interface Batch<T> {
 	timestamp: bigint;
 	// Whether the subscription had to start again. Only its first batch can say so.
@@ -92,8 +95,9 @@ export function connectTo(url: string): Connector {
 			);
 			return responses.flatMap(({ rows }) => rows.map(toRowValues));
 		},
-		async *subscribe({ statement, key, snapshot, from }, signal) {
-			const request = { ...toRequest(statement), key, snapshot, from };
+		async *subscribe({ statement, key, snapshot, from, heartbeatMs }, signal) {
+			const options = { key, snapshot, from, heartbeatMs };
+			const request = { ...toRequest(statement), ...options };
 			const responses = client.subscribe(request, { signal });
 			try {
 				for await (const response of responses) {

@@ -29,13 +29,16 @@ export interface Subscription {
 	// The timestamp to carry on from, with only the changes after it. It starts again from now if the database's history
 	// doesn't go back that far.
 	from?: bigint;
+	// How many milliseconds can pass with nothing to send before a heartbeat comes, which is an empty batch with the
+	// latest timestamp. None come unless it's given.
+	heartbeatMs?: number;
 }
 
 // A row's values, in the order the statement selects them
 export type Row = JsonValue[];
 
 // One timestamp's changes. A subscription's first batch is its rows as inserts, and is empty when it has none, leaves
-// them out, or carries on from a timestamp.
+// them out, or carries on from a timestamp. A later one is only empty when it's a heartbeat.
 export interface Batch {
 	timestamp: bigint;
 	// Whether the subscription had to start again. Only its first batch can say so.

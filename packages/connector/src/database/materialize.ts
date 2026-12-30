@@ -66,12 +66,13 @@ async function* subscribe(
 	subscription: Subscription,
 	metrics: Metrics,
 ): AsyncGenerator<Batch> {
-	const { statement, key, snapshot, from } = subscription;
+	const { key, from, heartbeatMs } = subscription;
 	const follow = (start: Subscription, restarted: boolean) =>
 		toBatches(
 			metrics.trackDelay(readChanges(connection, start)),
 			key,
 			restarted,
+			heartbeatMs,
 		);
 	try {
 		yield* follow(subscription, false);
@@ -80,7 +81,7 @@ async function* subscribe(
 			throw error;
 		}
 		await run(connection, { text: "ROLLBACK" });
-		yield* follow({ statement, key, snapshot }, true);
+		yield* follow({ ...subscription, from: undefined }, true);
 	}
 }
 
