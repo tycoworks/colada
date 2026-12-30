@@ -6,6 +6,7 @@ dist/
 .DS_Store
 build/
 .colada/
+.astro/
 # The services' charts, which Helm copies into colada's when it packages it
 /packages/colada/chart/charts/
 /packages/colada/chart/Chart.lock

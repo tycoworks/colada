@@ -1,0 +1,84 @@
+---
+title: Views
+description: Describe the views in your streaming database, and let clients query them and subscribe to them.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import app from "../../../examples/app.ts?raw";
+import views from "../../../examples/views.ts?raw";
+
+An app reads the views that are already in your streaming database. To describe two of them, use [Drizzle](https://orm.drizzle.team/docs/views):
+
+<Code code={views} lang="ts" title="views.ts" />
+
+A view needs a key if clients read it or a trigger subscribes to it. Mark each column of the key with `.primaryKey()`. Clients can't read a view yet if its key has more than one column.
+
+## Let clients read a view
+
+To let clients query `positions` and subscribe to it, name it under `queries` and `subscriptions`:
+
+<Code
+	code={app}
+	lang="ts"
+	title="app.ts"
+	mark={["queries: { positions }", "subscriptions: { positions }"]}
+/>
+
+Clients use GraphQL. To get every position:
+
+```graphql
+{
+	positions {
+		symbol
+		quantity
+	}
+}
+```
+
+To get the ten largest positions over 100:
+
+```graphql
+{
+	positions(
+		where: { quantity: { _gt: 100 } }
+		order_by: [{ quantity: desc }]
+		limit: 10
+	) {
+		symbol
+		quantity
+	}
+}
+```
+
+To get every position, and then each change:
+
+```graphql
+subscription {
+	positions {
+		operation
+		key
+		data {
+			symbol
+			quantity
+		}
+	}
+}
+```
+
+A subscription can filter, sort, and limit in the same way. Its changes come as server-sent events, so clients have to ask for `text/event-stream`:
+
+```shell
+curl --no-buffer http://localhost:4000/graphql \
+  --header "Accept: text/event-stream" \
+  --json '{ "query": "subscription { positions { operation key data { symbol quantity } } }" }'
+```
+
+A plain HTTP API will replace GraphQL.
+
+## Read a view in a handler
+
+To read a view in a trigger or a mutation, use Drizzle's queries on `ctx.db`:
+
+```ts
+const breaches = await ctx.db.select().from(limitBreaches);
+```

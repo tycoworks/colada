@@ -1,0 +1,15 @@
+---
+title: Apps
+description: Name what clients can reach in an app, and what runs when a view changes.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import app from "../../../examples/app.ts?raw";
+
+An app names the [views](/views/) that clients can read, the [mutations](/mutations/) they can call, and the [triggers](/triggers/) that run when a view changes:
+
+<Code code={app} lang="ts" title="app.ts" />
+
+Clients use everything in `api` by the name you give it there. A trigger isn't for clients, so triggers go beside `api`.
+
+The names of the app and its mutations start with a letter, and have only letters, digits, and underscores.

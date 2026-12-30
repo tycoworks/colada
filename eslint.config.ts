@@ -29,7 +29,14 @@ const LAYERS = {
 
 export default defineConfig(
 	globalIgnores(
-		["**/dist", "**/build", "**/.colada", "**/node_modules", "pnpm-lock.yaml"],
+		[
+			"**/dist",
+			"**/build",
+			"**/.colada",
+			"**/.astro",
+			"**/node_modules",
+			"pnpm-lock.yaml",
+		],
 		"Global Ignores",
 	),
 	{ linterOptions: { reportUnusedDisableDirectives: "error" } },

@@ -1,0 +1,11 @@
+---
+import { getEntry, render } from "astro:content";
+
+const readme = await getEntry("readme", "home");
+if (readme === undefined) {
+	throw new Error("The README wasn't loaded");
+}
+const { Content } = await render(readme);
+---
+
+<Content />

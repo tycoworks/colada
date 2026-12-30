@@ -1,0 +1,38 @@
+/* The logo's purple */
+:root {
+	--sl-color-accent-low: #2b0a52;
+	--sl-color-accent: #7c3aed;
+	--sl-color-accent-high: #d6c5f5;
+}
+
+:root[data-theme="light"] {
+	--sl-color-accent-low: #e9e0f6;
+	--sl-color-accent: #471088;
+	--sl-color-accent-high: #2b0a52;
+}
+
+/* Starlight makes the sidebar's group names larger than its pages */
+.sidebar-content .large {
+	font-size: var(--sl-text-sm);
+}
+
+/* A ticked list has its boxes, so it doesn't need bullets too */
+.contains-task-list {
+	list-style: none;
+	padding-inline-start: 0;
+}
+
+.contains-task-list .contains-task-list {
+	padding-inline-start: 1.5rem;
+}
+
+/* Brings the features up the home page */
+.hero {
+	padding-block: 3rem 1rem;
+}
+
+/* The name and the GitHub link at the top are white, or black in the light theme */
+.site-title,
+.social-icons a {
+	color: var(--sl-color-white);
+}

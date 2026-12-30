@@ -9,5 +9,9 @@ export default {
 			// colada build reads these files
 			entry: ["app.ts", "colada.config.ts"],
 		},
+		docs: {
+			// The pages show these files
+			entry: ["examples/*.ts"],
+		},
 	},
 } satisfies KnipConfig;

@@ -1,0 +1,118 @@
+---
+title: Example app
+description: Build a small app, and run it on a Kubernetes cluster on your own machine.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import app from "../../../../examples/hello/app.ts?raw";
+import config from "../../../../examples/hello/colada.config.ts?raw";
+
+The example app has one view, `greetings`. Clients can query it and subscribe to it, a mutation reads it, and a trigger logs each change to it.
+
+To run it on your own machine, you need Docker, Node.js 26, [kind](https://kind.sigs.k8s.io), kubectl, and [Helm](https://helm.sh).
+
+## App
+
+To start a new app:
+
+```shell
+mkdir hello
+cd hello
+npm init --yes
+npm pkg set type=module
+npm install @tycoworks/colada drizzle-orm@1.0.0-rc.6
+```
+
+Then add these three files:
+
+```json title="tsconfig.json"
+{
+	"compilerOptions": {
+		"module": "nodenext",
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true
+	}
+}
+```
+
+<Code code={app} lang="ts" title="app.ts" />
+
+<Code code={config} lang="ts" title="colada.config.ts" />
+
+## Materialize and Restate
+
+To start a cluster, with Materialize and one greeting in it:
+
+```shell
+kind create cluster
+kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/materialize.yaml
+kubectl rollout status deployment/materialize
+kubectl exec deployment/materialize -- \
+  psql --host=localhost --port=6875 --username=materialize \
+  --command="CREATE TABLE greetings (id int, message text)" \
+  --command="INSERT INTO greetings VALUES (1, 'hello world')"
+```
+
+To start Restate:
+
+```shell
+helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
+kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/restate.yaml
+kubectl wait restatecluster/restate --for=condition=Ready --timeout=3m
+```
+
+## Build and install
+
+To build the app, and load its image into the cluster:
+
+```shell
+npx colada build app.ts
+docker build .colada --tag hello:1
+kind load docker-image hello:1
+```
+
+To install it, with the chart that has the same version as your `@tycoworks/colada`:
+
+```shell
+helm install hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
+  --values .colada/values.yaml \
+  --set worker.image=hello:1 \
+  --set worker.restate.cluster=restate
+kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
+```
+
+## Query the greetings
+
+To reach the app from your machine, leave this running:
+
+```shell
+kubectl port-forward service/hello-gateway 4000
+```
+
+Then, to query the greetings from another terminal:
+
+```shell
+curl http://localhost:4000/graphql --json '{ "query": "{ greetings { id message } }" }'
+```
+
+```json
+{ "data": { "greetings": [{ "id": 1, "message": "hello world" }] } }
+```
+
+## Run the trigger
+
+To add a greeting, and see what the trigger logs:
+
+```shell
+kubectl exec deployment/materialize -- \
+  psql --host=localhost --port=6875 --username=materialize \
+  --command="INSERT INTO greetings VALUES (2, 'hi')"
+kubectl logs --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker
+```
+
+```
+1 greetings came, 0 changed, and 0 left
+```
+
+To remove everything, run `kind delete cluster`.

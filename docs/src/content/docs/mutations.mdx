@@ -1,0 +1,34 @@
+---
+title: Mutations
+description: Run code when a client calls it.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import app from "../../../examples/app.ts?raw";
+import mutations from "../../../examples/mutations.ts?raw";
+
+A mutation runs your code when a client calls it. To send the trading desk every open breach again:
+
+<Code code={mutations} lang="ts" title="mutations.ts" />
+
+To let clients call the mutation, name it in the app:
+
+<Code code={app} lang="ts" title="app.ts" mark="mutations: { resendAlerts }" />
+
+## Call a mutation
+
+Mutations aren't in the GraphQL API yet. Clients call one through Restate, by the name of the app and then its own:
+
+```shell
+curl --request POST http://restate.restate:8080/positions/resendAlerts
+```
+
+What it returns goes back to the client as JSON.
+
+## Failures
+
+If a mutation throws, or its worker stops halfway, it runs again from the top, so make it idempotent. In the example, the desk could get the same alert twice.
+
+## What's missing
+
+A mutation can't take arguments or write to a table yet. Both are [next on the to-do list](https://github.com/tycoworks/colada/blob/main/todo.md).

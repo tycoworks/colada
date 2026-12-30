@@ -1,0 +1,65 @@
+---
+title: Configuration
+description: Say which streaming database and durable execution platform an app runs on.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import config from "../../../examples/colada.config.ts?raw";
+
+`colada.config.ts` says what an app runs on:
+
+<Code code={config} lang="ts" title="colada.config.ts" />
+
+An app only needs the groups for what it does:
+
+| Group      | Needed for                                              |
+| ---------- | ------------------------------------------------------- |
+| `database` | Queries, subscriptions, triggers, and reads in handlers |
+| `engine`   | Triggers and mutations                                  |
+| `gateway`  | Queries and subscriptions                               |
+| `triggers` | Triggers                                                |
+
+Nothing has a default, so a group needs all of its settings.
+
+## Database
+
+| Setting               | What it is                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `host`, `port`        | Where the database is. If it's in another namespace, add that to the host, such as `materialize.environment`.                    |
+| `user`, `name`        | The user to connect as, and the name of the database.                                                                            |
+| `passwordSecret`      | The Kubernetes Secret with the user's password, under the key `password`. It has to be in the namespace the app is installed in. |
+| `maxQueries`          | The most queries running at once. Any more wait for a connection.                                                                |
+| `maxSubscriptions`    | The most subscriptions open at once.                                                                                             |
+| `connectionTimeoutMs` | How long a call waits for a connection.                                                                                          |
+
+The user only needs to read the app's views. In Materialize, that takes `SELECT` on each view, and `USAGE` on its schema and on the cluster. Colada uses the user's default cluster.
+
+The connection to the database isn't encrypted yet, so keep the app and the database on a network you trust.
+
+Materialize's transaction isolation level has to be strict serializable, which is its default. With a weaker level, a trigger that missed changes could get rows that are out of date, and never hear what changed in between.
+
+## Engine
+
+| Setting            | What it is                                                    |
+| ------------------ | ------------------------------------------------------------- |
+| `url`              | Where the app calls Restate.                                  |
+| `port`             | The port Restate calls the app on.                            |
+| `retentionDays`    | How many days Restate remembers a call for after it finishes. |
+| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.    |
+
+Restate doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
+
+## Gateway
+
+| Setting | What it is                                                         |
+| ------- | ------------------------------------------------------------------ |
+| `port`  | The port clients reach the app on.                                 |
+| `ui`    | Whether to serve GraphiQL, a page for trying queries in a browser. |
+
+## Triggers
+
+| Setting       | What it is                                                                            |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `heartbeatMs` | How long a view can be quiet before its trigger saves the time it will carry on from. |
+
+Make `heartbeatMs` much shorter than the history your database keeps, or a [restart](/triggers/#restarts) can look like missed changes.

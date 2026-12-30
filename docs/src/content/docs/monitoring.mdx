@@ -1,0 +1,53 @@
+---
+title: Monitoring
+description: Read the logs, metrics, and traces of an app's services.
+---
+
+Each of an app's [services](/deployment/) writes logs, serves metrics to Prometheus, and can send traces to OpenTelemetry.
+
+## Logs
+
+Each entry is a line of JSON on standard output. One that's part of a trace has its `trace_id` and `span_id`. Anything your own code writes with `console.log` goes to the worker's log as it is.
+
+To log more from the worker, add this to `helm install`:
+
+```shell
+--set worker.logLevel=debug
+```
+
+The level can be `debug`, `info`, `warn`, or `error`, and is `info` if you don't set it. The gateway and the connector have a `logLevel` too.
+
+## Metrics
+
+Each service serves its metrics on port 9464, at `/metrics`. Its pod has the `prometheus.io/scrape` and `prometheus.io/port` annotations.
+
+These show whether an app is keeping up:
+
+| Metric                                     | What it is                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `colada_worker_trigger_delay_milliseconds` | How old a trigger's last changes are. It's 0 when the trigger is up to date.                   |
+| `colada_connector_delay_milliseconds`      | How old the data is in the subscription that's furthest behind. Its client can be what's slow. |
+| `colada_gateway_subscription_open`         | Clients' open subscriptions.                                                                   |
+
+These show whether something went wrong:
+
+| Metric                                      | What it is                                                      |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| `colada_worker_trigger_failures_total`      | Runs of a trigger that failed.                                  |
+| `colada_worker_trigger_interruptions_total` | Times a trigger lost its view or Restate, and subscribed again. |
+| `colada_worker_trigger_resyncs_total`       | Times a trigger missed changes, and ran `onResync`.             |
+| `colada_worker_mutation_failures_total`     | Runs of a mutation that failed.                                 |
+| `colada_gateway_failures_total`             | Queries and subscriptions that failed, with the reason.         |
+| `colada_connector_lost_connections_total`   | Connections to the database that were lost.                     |
+
+The failure counts aren't there until something fails, so an alert on one going up misses the first failure.
+
+## Traces
+
+To send traces to an OpenTelemetry collector, add this to `helm install`:
+
+```shell
+--set global.tracesUrl=http://collector:4318
+```
+
+Turn on tracing in Restate too, or each run of a mutation gets a trace of its own.

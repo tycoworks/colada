@@ -1,0 +1,56 @@
+---
+title: Deployment
+description: Build an app, and install it on Kubernetes with Helm.
+---
+
+Colada runs an app on Kubernetes, as up to three services:
+
+- The **worker** runs the app's triggers and mutations.
+- The **gateway** answers clients' queries and subscriptions.
+- The **connector** reads the database for the other two.
+
+Each one runs as a single copy for now.
+
+## Requirements
+
+- Restate, installed with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes). It has to accept calls from the app's namespace.
+- A Restate for each copy of the app, such as dev and prod, since Restate knows an app by its name.
+- The Secret with the database's password, which the [configuration](/configuration/#database) names.
+
+## Build
+
+To build an app:
+
+```shell
+npx colada build app.ts
+```
+
+It checks the app's types, and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git. The app's `tsconfig.json` has to turn on `skipLibCheck`, or the check stops on mistakes in Drizzle's own types.
+
+The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so it's yours to build and push:
+
+```shell
+docker build .colada --tag registry.example.com/positions:1
+docker push registry.example.com/positions:1
+```
+
+## Install
+
+To install the app, with the chart that has the same version as your `@tycoworks/colada`:
+
+```shell
+helm install positions oci://ghcr.io/tycoworks/colada --version <version> \
+  --values .colada/values.yaml \
+  --set worker.image=registry.example.com/positions:1 \
+  --set worker.restate.cluster=restate
+```
+
+`worker.restate.cluster` is the name of your `RestateCluster`.
+
+To install a new version of the app, run `helm upgrade` with the same options. The new worker gets the new work, and the old one finishes what it started.
+
+## Access
+
+Clients reach the gateway inside the cluster, at `positions-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
+
+Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`, and anyone who can reach Restate can run its mutations and triggers.
