@@ -100,8 +100,7 @@ How an app is written gets settled here. Later features add to it, and don't cha
 - [ ] What's left for a trigger that carries on from an earlier time, as one does today when its worker restarts. Materialize keeps a view's history for as long as it's told to, which is a private preview, and the connector starts from there. To settle:
   - What happens to a batch whose values can't be read. The worker tries it again every second today, until the history runs out, and then runs the trigger's `onResync`, as it does for any changes it missed.
   - What to do with a batch that's too big for Restate, which took 16 MB in a trial and refused 32 MB. Its trigger gets the same batch again every second, until the history runs out and its `onResync` runs.
-  - How a service notices that the connector has gone. One whose machine vanishes leaves a subscription waiting forever today.
-  - What to do about a trigger that's stuck for a long time. The worker's call to Restate gives up after five minutes, which is Node's limit, so it subscribes and asks again, and each time leaves another call waiting in Restate. Once a trigger is stuck for longer than the history goes back, it misses changes, and its `onResync` runs when it's free again.
+  - What a trigger does when Materialize goes quiet while the connection to it is fine, as its docs say happens when a cluster has no replicas. The connector's delay goes up, so an alert can catch it, but a trigger that was up to date still says it's 0 behind.
   - Who turns the history on, and how. It has to go back much further than the time between heartbeats, since that's how often a trigger on a quiet view saves its time.
   - What a trigger does on a view whose rows can never change. Materialize gives the last time there is, so a trigger that saves it hears nothing more, even once the view is replaced by one that does change.
 - [ ] The build checks the column types of a trigger's view, as it does for a view that clients read, since a list reaches the handler as text today.
@@ -118,7 +117,7 @@ How an app is written gets settled here. Later features add to it, and don't cha
 ### Proof
 
 - [ ] First, find out how established open source infrastructure projects test themselves, and copy what fits. Read the test suites and CI of Linkerd and Drizzle, and of what colada runs on, such as Materialize, Restate, and Hive Gateway. For each one: what kinds of test it has, how it tests failures, whether it uses fuzzing, models, or a service such as Antithesis, and what it runs on every change or only before a release. The rest of this part depends on the answer.
-- [ ] A crash test, which stops the worker, the connector, and Restate while a trigger's view changes, with two workers at once, and in the middle of a deploy. The tool comes from the item above. What has to be true:
+- [ ] A crash test, which stops the worker, the connector, and Restate while a trigger's view changes, with two workers at once, and in the middle of a deploy. It also cuts a connection without closing it, and runs a handler for longer than five minutes, which have only been checked by hand. The tool comes from the item above. What has to be true:
   - The trigger misses no change, and gets them in order.
   - A batch only runs twice if something stopped while it was running.
   - If the database's history doesn't go back far enough, `onResync` gets the rows as they are now.
@@ -199,6 +198,7 @@ What it takes to run colada in production, with many clients, more than one copy
 - [ ] A service with thousands of traces to send, and nowhere to send them, takes about 40 seconds to stop, so Kubernetes ends it first. A shorter limit on sending them would cover that.
 - [ ] A connection to the connector that never sends anything keeps it from stopping, until Kubernetes ends it.
 - [ ] Decide whether colada needs a Kubernetes operator of its own. Kubernetes, Helm, and Restate's operator do everything so far. It would take a job that has to carry on after an install, such as cleaning up views that a stopped connector left behind, or an upgrade whose steps Helm can't put in order.
+- [ ] The charts pass kube-linter, a standard checker of Kubernetes files, and CI runs it. It finds four things missing from both the connector and the gateway today, and the worker's pod has the same gaps. Nothing says how much memory or CPU a service needs, so one that leaks can use up its whole machine, and nothing says that it never runs as root or writes to its own disk.
 - [ ] A guide to an environment that looks like a firm's, which colada only binds to.
 
 ### Access
