@@ -76,6 +76,11 @@ function runSql(...statements: string[]): void {
 	]);
 }
 
+// Runs kubectl, and gives what it says
+function runKubectl(...args: string[]): string {
+	return execFileSync("kubectl", args, { encoding: "utf8" });
+}
+
 await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a query", async (t) => {
 		const answer = await ask(
@@ -129,6 +134,72 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 				assert.partialDeepStrictEqual(await response.json(), {
 					rows: [{ ran: true }],
 				});
+			},
+			{ interval: 500, timeout: 10_000 },
+		);
+	});
+
+	await test("carries on with a trigger after its worker was down", async (t) => {
+		const worker =
+			"--selector=app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker";
+		t.after(() => {
+			runSql("DELETE FROM greetings WHERE id = 2");
+		});
+		// The greeting comes once the old worker has gone, and before there's a new one. A trigger that lost its saved time
+		// would start from now, and never hear of it.
+		try {
+			runKubectl(
+				"scale",
+				"restatedeployment/hello",
+				"--namespace=default",
+				"--replicas=0",
+			);
+			runKubectl(
+				"wait",
+				"pod",
+				"--namespace=default",
+				worker,
+				"--for=delete",
+				"--timeout=10s",
+			);
+			runSql("INSERT INTO greetings VALUES (2, 'hi')");
+		} finally {
+			runKubectl(
+				"scale",
+				"restatedeployment/hello",
+				"--namespace=default",
+				"--replicas=1",
+			);
+		}
+		// Waiting for a pod to be ready fails if there isn't one yet
+		const pod = runKubectl(
+			"wait",
+			"pod",
+			"--namespace=default",
+			worker,
+			"--for=create",
+			"--timeout=10s",
+			"--output=jsonpath={.metadata.name}",
+		);
+		runKubectl(
+			"wait",
+			`pod/${pod}`,
+			"--namespace=default",
+			"--for=condition=Ready",
+			"--timeout=10s",
+		);
+		// The new pod counts from 0, so any run is one of its own
+		await t.waitFor(
+			() => {
+				const metrics = runKubectl(
+					"get",
+					"--raw",
+					`/api/v1/namespaces/default/pods/${pod}:9464/proxy/metrics`,
+				);
+				assert.match(
+					metrics,
+					/^colada_worker_trigger_duration_milliseconds_count\{trigger="logGreetings".*\} [1-9]/m,
+				);
 			},
 			{ interval: 500, timeout: 10_000 },
 		);
