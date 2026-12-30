@@ -4,6 +4,8 @@ import type { Trigger } from "./trigger.ts";
 import type { View } from "./view.ts";
 
 export interface App {
+	// The name of the app
+	name: string;
 	// What clients can reach, each under the name they use for it
 	api: {
 		// The views they can query, and the ones they can subscribe to

@@ -14,7 +14,7 @@ import { connectToRestate } from "./platforms/restate.ts";
 import { SETTINGS, toEngine } from "./settings.ts";
 
 // Runs the app's mutations and triggers under its name
-export async function start(name: string, app: App): Promise<void> {
+export async function start(app: App): Promise<void> {
 	await runService(SETTINGS, async (settings) => {
 		const connector = connectTo(settings.CONNECTOR_URL);
 		const db: Db = { query: countQueries((view) => query(connector, view)) };
@@ -22,7 +22,7 @@ export async function start(name: string, app: App): Promise<void> {
 		const triggers = countTriggers(app.triggers ?? {});
 		const engine = await connectToRestate(
 			toEngine(settings),
-			name,
+			app.name,
 			toFunctions(mutations, db),
 			toJobs(triggers, db),
 		);

@@ -1,6 +1,6 @@
 // The files for the worker's image, which is the app's own since it holds the app's code
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { copyFile, writeFile } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as bundle } from "rolldown";
 
@@ -13,15 +13,11 @@ const MAIN = "main.ts";
 const BUNDLE = "main.mjs";
 
 // The bundle holds the worker, the app, and every package they import, so the image needs only Node
-export async function bundleWorker(
-	app: string,
-	dir: string,
-	name: string,
-): Promise<void> {
-	await mkdir(dir, { recursive: true });
-	await writeFile(join(dir, MAIN), main(name, importPath(app, dir)));
+export async function bundleWorker(app: string, dir: string): Promise<void> {
+	await writeFile(join(dir, MAIN), main(importPath(app, dir)));
 	await bundle({
-		input: join(dir, MAIN),
+		// The whole path, since the bundler can't find a relative one that starts with a dot
+		input: resolve(dir, MAIN),
 		platform: "node",
 		resolve: { alias: { "@tycoworks/colada-worker": WORKER } },
 		output: { file: join(dir, BUNDLE), format: "esm" },
@@ -29,18 +25,17 @@ export async function bundleWorker(
 	await copyFile(DOCKERFILE, join(dir, "Dockerfile"));
 }
 
-// Starts the worker on the app, under its name
-function main(name: string, app: string): string {
+// Starts the worker on the app
+function main(app: string): string {
 	return `// Written by colada build, to start the worker
 import { start } from "@tycoworks/colada-worker";
 import app from "${app}";
 
-await start(${JSON.stringify(name)}, app);
+await start(app);
 `;
 }
 
 // The app's path from the folder main.ts goes in, as an import names it
 function importPath(app: string, dir: string): string {
-	const path = relative(dir, app).split(sep).join("/");
-	return path.startsWith("../") ? path : `./${path}`;
+	return relative(dir, app).split(sep).join("/");
 }

@@ -8,14 +8,18 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments, stringify } from "yaml";
 import colada from "../package.json" with { type: "json" };
 
+const COMMAND = resolve("dist/cli/index.mjs");
 const APP = "../../examples/hello/app.ts";
 const CONFIG = "../../examples/hello/colada.config.ts";
 const APP_WITH_TRADES = "test/trades.ts";
+// The folder in each of these that the build writes to
+const BUILT = ".colada";
+const DROPPED = "build/dropped";
 const HELLO = "build/hello";
 const TEXT = "build/text";
 const NO_DATABASE = "build/no-database";
@@ -44,9 +48,12 @@ execFileSync("helm", [
 	`--destination=${CHARTS}`,
 ]);
 
+// Runs the command from a folder
 function build(dir: string, { app = APP, config = CONFIG } = {}) {
-	const args = [app, dir, "--config", config, "--name", "hello"];
-	execFileSync("node", ["dist/cli/index.mjs", "build", ...args], {
+	mkdirSync(dir, { recursive: true });
+	const args = [resolve(app), "--config", resolve(config)];
+	execFileSync("node", [COMMAND, "build", ...args], {
+		cwd: dir,
 		stdio: "pipe",
 	});
 }
@@ -56,12 +63,12 @@ function stopsOnTypes(
 	files: { app?: string; config?: string },
 	messages: RegExp[],
 ): void {
-	const dir = join(WRONG_TYPES, "built");
+	const dir = join(WRONG_TYPES, BUILT);
 	// An earlier run could have left it
 	rmSync(dir, { recursive: true, force: true });
 	assert.throws(
 		() => {
-			build(dir, files);
+			build(WRONG_TYPES, files);
 		},
 		(error: Error) => {
 			for (const message of messages) {
@@ -122,7 +129,7 @@ const WORKER_SETTINGS = [
 // What Helm would install
 function manifests(dir: string, ...options: string[]): unknown[] {
 	const values = [
-		`--values=${join(dir, "values.yaml")}`,
+		`--values=${join(dir, BUILT, "values.yaml")}`,
 		...WORKER_SETTINGS,
 		...options,
 	];
@@ -326,6 +333,13 @@ await test("the chart runs only what an app needs", () => {
 	});
 	// All but the worker's one
 	assert.equal(manifests(NO_MUTATIONS).length, 5);
+});
+
+await test("an app that stops needing a worker loses its old one's files", () => {
+	build(DROPPED);
+	const app = changedApp(DROPPED, "mutations: undefined", "undefined");
+	build(DROPPED, { app });
+	assert.deepEqual(readdirSync(join(DROPPED, BUILT)), ["values.yaml"]);
 });
 
 await test("the config has what the app needs", () => {
@@ -557,7 +571,7 @@ await test("the chart holds the views' schemas and enums, and the columns they r
 
 const ID = "id: pg.integer().primaryKey()";
 
-// What's wrong with an app's views, the changes that make it so, and what the build says
+// What's wrong with an app's API, the changes that make it so, and what the build says
 const MISTAKES: [string, string, RegExp][] = [
 	[
 		"a view with two keys",
@@ -585,6 +599,17 @@ const MISTAKES: [string, string, RegExp][] = [
 		}) }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
+	[
+		"one name for two views",
+		`queries: { items: view("positions", { ${ID} }) },
+		subscriptions: { items: view("trades", { ${ID} }) }`,
+		/'items' is one view in queries and another in subscriptions/,
+	],
+	[
+		"a mutation's name with a dash",
+		`mutations: { "book-trade": { handler: () => undefined } }`,
+		/The name 'book-trade' can't be used/,
+	],
 ];
 
 for (const [mistake, changes, message] of MISTAKES) {
@@ -595,3 +620,10 @@ for (const [mistake, changes, message] of MISTAKES) {
 		}, message);
 	});
 }
+
+await test("an app's name with a dash stops the build", () => {
+	const app = changed(WRONG, "app.ts", APP, `name: "my-app"`);
+	assert.throws(() => {
+		build(WRONG, { app });
+	}, /The name 'my-app' can't be used/);
+});

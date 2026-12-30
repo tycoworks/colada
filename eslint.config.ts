@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
 	globalIgnores(
-		["**/dist", "**/build", "**/node_modules", "pnpm-lock.yaml"],
+		["**/dist", "**/build", "**/.colada", "**/node_modules", "pnpm-lock.yaml"],
 		"Global Ignores",
 	),
 	{ linterOptions: { reportUnusedDisableDirectives: "error" } },

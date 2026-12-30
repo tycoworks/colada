@@ -40,6 +40,7 @@ export interface Views {
 // Throws if a view has a mistake
 export function writeSchema(views: Views): string {
 	checkViewNames(views);
+	checkClientNames(views);
 	const schema = stringify({
 		enums: enums(views),
 		// The views in the database
@@ -70,6 +71,18 @@ function checkViewNames(views: Views): void {
 	const repeated = names.find((name, index) => names.indexOf(name) < index);
 	if (repeated !== undefined) {
 		throw new Error(`Two views are called '${repeated}'`);
+	}
+}
+
+// Each name clients use is listed once, with one view, so it can't be one view to query and another to subscribe to
+function checkClientNames({ queries, subscriptions }: Views): void {
+	const names = Object.keys(queries);
+	const shared = names.filter((name) => Object.hasOwn(subscriptions, name));
+	const mixed = shared.find((name) => queries[name] !== subscriptions[name]);
+	if (mixed !== undefined) {
+		throw new Error(
+			`'${mixed}' is one view in queries and another in subscriptions`,
+		);
 	}
 }
 

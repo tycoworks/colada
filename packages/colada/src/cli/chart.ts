@@ -1,5 +1,5 @@
 // What an app gives colada's Helm chart, which is the same for every app
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import colada from "../../package.json" with { type: "json" };
@@ -42,6 +42,5 @@ export async function writeValues(
 			{ enabled: true, ...settings },
 		]),
 	);
-	await mkdir(dir, { recursive: true });
 	await writeFile(join(dir, VALUES), stringify(values, QUOTED));
 }

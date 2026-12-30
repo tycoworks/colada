@@ -23,6 +23,7 @@ const limits = view("limits", {
 });
 
 export default {
+	name: "trades",
 	api: {
 		...app.api,
 		queries: { positions, trades, limits },

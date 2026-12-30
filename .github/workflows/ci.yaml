@@ -61,8 +61,8 @@ jobs:
             run: docker build packages/gateway --tag gateway:test
           - name: Worker Image
             run: |
-              pnpm --filter hello exec colada build app.ts build --name hello
-              docker build examples/hello/build --tag worker:test
+              pnpm --filter hello exec colada build app.ts
+              docker build examples/hello/.colada --tag worker:test
       - name: Load Images
         run: kind load docker-image connector:test gateway:test worker:test
       - parallel:
@@ -82,7 +82,7 @@ jobs:
       - name: Install The App
         run: |
           helm install hello packages/colada/chart --dependency-update --wait \
-            --values examples/hello/build/values.yaml \
+            --values examples/hello/.colada/values.yaml \
             --set connector.image=connector:test \
             --set gateway.image=gateway:test \
             --set worker.image=worker:test \

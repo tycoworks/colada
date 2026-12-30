@@ -31,6 +31,7 @@ const logGreetings = trigger({
 });
 
 export default app({
+	name: "hello",
 	api: {
 		queries: { greetings },
 		subscriptions: { greetings },
