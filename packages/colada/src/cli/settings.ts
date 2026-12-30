@@ -3,8 +3,8 @@ import { check } from "@tycoworks/colada-common";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import type { App } from "../core/app.ts";
-import type { Config } from "../core/config.ts";
+import type { App } from "../app/app.ts";
+import type { Config } from "../config/config.ts";
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();

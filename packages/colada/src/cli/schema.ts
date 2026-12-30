@@ -15,7 +15,7 @@ import {
 	type PgTable,
 } from "drizzle-orm/pg-core";
 import { stringify } from "yaml";
-import { columnsOf, keyOf, nameOf, type View } from "../core/view.ts";
+import { columnsOf, keyOf, nameOf, type View } from "../app/view.ts";
 
 // The types whose names in SQL, which Drizzle uses, aren't their names in Postgres's catalog
 const CATALOG_NAMES = new Map<string, PostgresType>([

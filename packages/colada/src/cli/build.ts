@@ -1,6 +1,6 @@
 // colada build: writes what Kubernetes needs to run an app
-import type { App } from "../core/app.ts";
-import type { Config } from "../core/config.ts";
+import type { App } from "../app/app.ts";
+import type { Config } from "../config/config.ts";
 import { imageOf, type Service, ServiceName, writeValues } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
 import { readApp, readConfig } from "./settings.ts";
