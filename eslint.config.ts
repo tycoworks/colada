@@ -91,4 +91,15 @@ export default defineConfig(
 			],
 		},
 	},
+	// Only the connector's main picks the database. Nothing else imports from platforms, where each database's code is.
+	{
+		files: ["packages/connector/src/**"],
+		ignores: [
+			"packages/connector/src/main.ts",
+			"packages/connector/src/platforms/**",
+		],
+		rules: {
+			"no-restricted-imports": ["error", { patterns: ["**/platforms/**"] }],
+		},
+	},
 );

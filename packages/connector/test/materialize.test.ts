@@ -1,4 +1,4 @@
-// Runs the connector on views of its own in Materialize
+// Runs the connector on views of its own in Materialize. The tests of byTimestamp need no database.
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, type CallOptions } from "@connectrpc/connect";
@@ -8,7 +8,13 @@ import { once } from "node:events";
 import { connect, createServer, type Socket } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { materialize } from "../src/database/materialize.ts";
+import {
+	byTimestamp,
+	materialize,
+	type Fetched,
+	type SubscribeRow,
+} from "../src/platforms/materialize.ts";
+import type { Row } from "../src/database/types.ts";
 import { start, updateOf, valuesOf } from "./connector.ts";
 import { createDatabase, login, options } from "./database.ts";
 
@@ -77,6 +83,16 @@ const CHANGES = {
 	snapshot: false,
 };
 
+// What Materialize sends for a subscription to an id, a symbol, and a quantity
+const fields = [
+	{ name: "mz_timestamp" },
+	{ name: "mz_progressed" },
+	{ name: "mz_diff" },
+	{ name: "id" },
+	{ name: "symbol" },
+	{ name: "quantity" },
+];
+
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let connector: Awaited<ReturnType<typeof start>>;
 
@@ -103,10 +119,11 @@ await describe("a connector to Materialize", options, async () => {
 		assert.deepEqual(await query("select id from positions where id = 0"), []);
 	});
 
-	await test("sends each type as a JSON value", async () => {
-		assert.deepEqual(await query("select * from every_type"), [
-			Object.values(EVERY_VALUE),
-		]);
+	await test("sends each type as a JSON value, in a query and in a subscription", async () => {
+		const sql = "select 1 as id, every_type.* from every_type";
+		const rows = [[1, ...Object.values(EVERY_VALUE)]];
+		assert.deepEqual(await query(sql), rows);
+		assert.deepEqual(await subscribe(sql), rows);
 	});
 
 	await test("passes on each kind of parameter", async () => {
@@ -377,6 +394,115 @@ await test("a database that can't be reached is unavailable, and its connector i
 	assert.equal(await down.isAlive(), true);
 	down.stop();
 });
+
+await test("a timestamp has the rows added and the rows removed, in either order", async () => {
+	const timestamps = await timestampsOf([
+		[
+			progress(1),
+			removed(2, 1, "AAPL", 100),
+			added(2, 1, "AAPL", 150),
+			added(3, 2, "MSFT", 60),
+			removed(3, 2, "MSFT", 50),
+			progress(4),
+		],
+	]);
+	const columns = ["id", "symbol", "quantity"];
+	assert.deepEqual(timestamps, [
+		{ timestamp: 1n, columns, added: [], removed: [] },
+		{
+			timestamp: 2n,
+			columns,
+			added: [[1, "AAPL", 150]],
+			removed: [[1, "AAPL", 100]],
+		},
+		{
+			timestamp: 3n,
+			columns,
+			added: [[2, "MSFT", 60]],
+			removed: [[2, "MSFT", 50]],
+		},
+		{ timestamp: 4n, columns, added: [], removed: [] },
+	]);
+});
+
+await test("a timestamp waits until it's complete", async () => {
+	let complete = false;
+	async function* fetches(): AsyncGenerator<Fetched> {
+		yield { fields, rows: [progress(1), added(1, 1, "AAPL", 100)] };
+		// Progress that has only reached the timestamp doesn't complete it
+		yield { fields, rows: [progress(1)] };
+		yield { fields, rows: [added(1, 2, "MSFT", 50)] };
+		complete = true;
+		yield await Promise.resolve({ fields, rows: [progress(2)] });
+	}
+	const rows = [];
+	for await (const { added } of byTimestamp(fetches())) {
+		assert.ok(complete);
+		rows.push(added.length);
+	}
+	assert.deepEqual(rows, [2, 0]);
+});
+
+await test("progress with no changes is a timestamp with no rows", async () => {
+	const timestamps = await timestampsOf([
+		[progress(1), progress(2)],
+		[progress(3)],
+		[progress(4)],
+	]);
+	assert.deepEqual(
+		timestamps.map(({ timestamp, added, removed }) => [
+			timestamp,
+			added.length + removed.length,
+		]),
+		[
+			[1n, 0],
+			[2n, 0],
+			[3n, 0],
+			[4n, 0],
+		],
+	);
+});
+
+await test("a subscription that ends gives the rows it still holds", async () => {
+	const [last] = await timestampsOf([[progress(1), added(1, 1, "AAPL", 100)]]);
+	assert.deepEqual(last.added, [[1, "AAPL", 100]]);
+});
+
+await test("a row with several copies comes twice, however many there are", async () => {
+	const came = [1, "AAPL", 100];
+	const went = [2, "MSFT", 50];
+	const [timestamp] = await timestampsOf([
+		[
+			["2", false, "2", ...came],
+			["2", false, "-1000000000", ...went],
+		],
+	]);
+	assert.deepEqual(timestamp.added, [came, came]);
+	assert.deepEqual(timestamp.removed, [went, went]);
+});
+
+function added(timestamp: number, ...values: Row): SubscribeRow {
+	return [String(timestamp), false, "1", ...values];
+}
+
+function removed(timestamp: number, ...values: Row): SubscribeRow {
+	return [String(timestamp), false, "-1", ...values];
+}
+
+function progress(timestamp: number): SubscribeRow {
+	return [String(timestamp), true, null, null, null, null];
+}
+
+// The timestamps that come of some fetches, one list of rows for each
+function timestampsOf(fetches: SubscribeRow[][]) {
+	return Array.fromAsync(byTimestamp(fetched(fetches)));
+}
+
+async function* fetched(fetches: SubscribeRow[][]): AsyncGenerator<Fetched> {
+	for (const rows of fetches) {
+		yield await Promise.resolve({ fields, rows });
+	}
+}
 
 function startOn(host: string, port: number) {
 	const { user, password } = login;

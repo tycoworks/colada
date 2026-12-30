@@ -30,7 +30,7 @@ import { traceCalls } from "./tracing.ts";
 const LIVENESS = "liveness";
 
 // Serves a database over gRPC on a port, and returns the function that stops it. Stopping ends the open
-// calls, since a subscription never ends by itself.
+// calls, since a subscription may never end by itself.
 export async function serve(
 	port: number,
 	database: Database,

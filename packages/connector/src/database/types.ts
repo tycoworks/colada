@@ -4,7 +4,8 @@ import type { JsonValue } from "@bufbuild/protobuf";
 export interface Database {
 	// The rows a statement selects, once
 	query(statement: Statement, signal: AbortSignal): Promise<Row[]>;
-	// The same rows, then every change to them, until the signal aborts. A subscription can leave out the rows.
+	// The same rows, then every change to them, until the signal aborts. A subscription can leave out the rows. It can end
+	// by itself, when its rows can never change.
 	subscribe(
 		subscription: Subscription,
 		signal: AbortSignal,
@@ -40,6 +41,7 @@ export type Row = JsonValue[];
 // One timestamp's changes. A subscription's first batch is its rows as inserts, and is empty when it has none, leaves
 // them out, or carries on from a timestamp. A later one is only empty when it's a heartbeat.
 export interface Batch {
+	// In milliseconds since 1970. It never goes back, even in a later subscription.
 	timestamp: bigint;
 	// Whether the subscription had to start again. Only its first batch can say so.
 	restarted: boolean;

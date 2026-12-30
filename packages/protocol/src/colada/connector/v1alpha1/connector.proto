@@ -5,7 +5,7 @@ package colada.connector.v1alpha1;
 import "google/protobuf/struct.proto";
 
 // Reads the app's database. A query sends the rows it selects, then ends. A subscription sends them, then
-// every change, or only the changes.
+// every change, or only the changes. It can end by itself, when its rows can never change.
 service ConnectorService {
   rpc Query(QueryRequest) returns (stream QueryResponse);
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
@@ -47,7 +47,8 @@ message QueryResponse {
 message SubscribeResponse {
   // Held the columns, which nothing read, and the updates without their old rows
   reserved 1, 4;
-  // The database's timestamp for these changes
+  // The database's timestamp for these changes, in milliseconds since 1970. It never goes back, even in a later
+  // subscription.
   uint64 timestamp = 2;
   // The rows that are new, each written as in QueryResponse. A row is in one of these three at most.
   repeated string inserts = 3;

@@ -1,8 +1,12 @@
 // Reads Materialize, over Postgres's protocol
 import type pg from "pg";
-import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
-import { openConnections, run, type DatabaseSettings } from "./connections.ts";
-import { createMetrics, type Metrics } from "./metrics.ts";
+import { toBatches, type Timestamp } from "../database/changes.ts";
+import {
+	openConnections,
+	run,
+	type DatabaseSettings,
+} from "../database/connections.ts";
+import { createMetrics, type Metrics } from "../database/metrics.ts";
 import {
 	InvalidStatementError,
 	type Batch,
@@ -10,7 +14,7 @@ import {
 	type Row,
 	type Statement,
 	type Subscription,
-} from "./types.ts";
+} from "../database/types.ts";
 
 const CURSOR = "changes";
 
@@ -20,8 +24,24 @@ const FETCH_SIZE = 1000;
 // What Materialize says when its history doesn't go back to a timestamp
 const TOO_OLD = "could not find a valid timestamp for the query";
 
-// Leaves each value as text, for toBatches to parse the ones it sends
-const AS_TEXT = { getTypeParser: () => (text: string) => text };
+// What one FETCH gives from SUBSCRIBE (...) WITH (PROGRESS)
+export interface Fetched {
+	fields: { name: string }[];
+	rows: SubscribeRow[];
+}
+
+export type SubscribeRow = [
+	timestamp: string,
+	// True in a row that only says every earlier timestamp is complete
+	progressed: boolean,
+	// How many copies of the row came, or went if it's negative
+	diff: string | null,
+	// What the statement selects
+	...values: Row,
+];
+
+// Where the statement's own columns start
+const VALUES = 3;
 
 export function materialize(settings: DatabaseSettings): Database {
 	const metrics = createMetrics();
@@ -69,7 +89,7 @@ async function* subscribe(
 	const { key, from, heartbeatMs } = subscription;
 	const follow = (start: Subscription, restarted: boolean) =>
 		toBatches(
-			metrics.trackDelay(readChanges(connection, start)),
+			metrics.trackDelay(byTimestamp(readChanges(connection, start))),
 			key,
 			restarted,
 			heartbeatMs,
@@ -130,6 +150,40 @@ async function openCursor(
 async function fetchRows(connection: pg.ClientBase): Promise<Fetched> {
 	return run<SubscribeRow>(connection, {
 		text: `FETCH ${String(FETCH_SIZE)} ${CURSOR}`,
-		types: AS_TEXT,
 	});
+}
+
+// Holds each timestamp's rows until they're complete. Materialize never goes back to an earlier timestamp,
+// so the first row of the next one completes them.
+export async function* byTimestamp(
+	fetches: AsyncIterable<Fetched>,
+): AsyncGenerator<Timestamp> {
+	let current: Timestamp | undefined;
+	for await (const { fields, rows } of fetches) {
+		const columns = fields.slice(VALUES).map(({ name }) => name);
+		for (const [time, progressed, diff, ...row] of rows) {
+			const timestamp = BigInt(time);
+			if (current?.timestamp !== timestamp) {
+				if (current !== undefined) {
+					yield current;
+				}
+				current = { timestamp, columns, added: [], removed: [] };
+			}
+			if (!progressed) {
+				const copies = Number(diff);
+				const side = copies > 0 ? current.added : current.removed;
+				side.push(...copiesOf(row, copies));
+			}
+		}
+	}
+	// The subscription has ended, so nothing more is coming
+	if (current !== undefined) {
+		yield current;
+	}
+}
+
+// A row that came or went more than once is given twice, which is enough to see that the key isn't unique. Materialize
+// cancels out identical rows itself.
+function copiesOf(row: Row, copies: number): Row[] {
+	return Math.abs(copies) === 1 ? [row] : [row, row];
 }

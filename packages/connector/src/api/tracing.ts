@@ -30,7 +30,7 @@ export const traceCalls: Interceptor = (next) => async (request) => {
 	return { ...response, message: record(span, answers, request.signal) };
 };
 
-// Records a call up to its first answer, since a subscription never ends by itself
+// Records a call up to its first answer, since a subscription may never end by itself
 async function* record<T>(
 	span: Span,
 	answers: AsyncIterable<T>,

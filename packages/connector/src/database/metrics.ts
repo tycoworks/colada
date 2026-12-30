@@ -2,7 +2,7 @@
 // where it has one.
 import { metrics } from "@opentelemetry/api";
 import type { ClientBase } from "pg";
-import type { Fetched } from "./changes.ts";
+import type { Timestamp } from "./changes.ts";
 
 const POOL = "db.client.connection.pool.name";
 const STATE = "db.client.connection.state";
@@ -53,7 +53,7 @@ export function createMetrics() {
 	);
 
 	// The time that each open subscription's data is from, or when it opened if it has none yet
-	const times = new Map<AsyncIterable<Fetched>, number>();
+	const times = new Map<AsyncIterable<Timestamp>, number>();
 	delay.addCallback((result) => {
 		// Nothing is behind when there are no subscriptions
 		const now = Date.now();
@@ -84,19 +84,18 @@ export function createMetrics() {
 			});
 		},
 
-		// The same fetches, with how far behind they are kept for as long as the subscription is open. Each has a row.
+		// The same timestamps, with how far behind they are kept for as long as the subscription is open
 		async *trackDelay(
-			fetches: AsyncIterable<Fetched>,
-		): AsyncGenerator<Fetched> {
-			times.set(fetches, Date.now());
+			timestamps: AsyncIterable<Timestamp>,
+		): AsyncGenerator<Timestamp> {
+			times.set(timestamps, Date.now());
 			try {
-				for await (const fetched of fetches) {
-					const [timestamp] = fetched.rows[fetched.rows.length - 1];
-					times.set(fetches, Number(timestamp));
-					yield fetched;
+				for await (const latest of timestamps) {
+					times.set(timestamps, Number(latest.timestamp));
+					yield latest;
 				}
 			} finally {
-				times.delete(fetches);
+				times.delete(timestamps);
 			}
 		},
 	};
