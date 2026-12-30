@@ -1,6 +1,7 @@
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
+import { connectTo } from "@tycoworks/colada-common";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dummy } from "./dummy.ts";
@@ -16,21 +17,22 @@ const ROWS = [
 	[2, "MSFT", 50, 410],
 ];
 
-await test("a query sends its rows, then ends", async () => {
+await test("a query sends its rows, then ends", async (t) => {
 	const { client, stop } = await start(dummy);
+	t.after(stop);
 	const received = [];
 	for await (const { rows } of client.query({ sql: SQL })) {
 		received.push(rows.map(valuesOf));
 	}
 	assert.deepEqual(received, [ROWS]);
-	stop();
 });
 
 await test(
 	"a subscription sends its rows as inserts, then each change",
 	TIMEOUT,
-	async () => {
+	async (t) => {
 		const { client, stop } = await start(dummy);
+		t.after(stop);
 		const received = [];
 		for await (const message of client.subscribe({ sql: SQL })) {
 			received.push({
@@ -52,15 +54,15 @@ await test(
 				deletes: [],
 			},
 		]);
-		stop();
 	},
 );
 
 await test(
 	"stopping the connector ends its subscriptions, and says it's unavailable",
 	TIMEOUT,
-	async () => {
+	async (t) => {
 		const { client, stop } = await start(dummy);
+		t.after(stop);
 		await assert.rejects(
 			async () => {
 				for await (const { inserts } of client.subscribe({ sql: SQL })) {
@@ -79,7 +81,7 @@ const VALUES: JsonValue[] = ["AAPL", 0.25, true, null, [1, 2], { a: [null] }];
 await test(
 	"the SQL, its parameters, and the key reach the database, and everything in a batch comes back",
 	TIMEOUT,
-	async () => {
+	async (t) => {
 		const calls: unknown[] = [];
 		const { client, stop } = await start({
 			...dummy,
@@ -98,6 +100,7 @@ await test(
 				});
 			},
 		});
+		t.after(stop);
 		const params = VALUES.map((value) => fromJson(ValueSchema, value));
 		for await (const { rows } of client.query({ sql: SQL, params })) {
 			assert.deepEqual(rows.map(valuesOf), [VALUES]);
@@ -125,6 +128,66 @@ await test(
 			statement,
 			{ statement, key, snapshot: true, from: 1n, heartbeatMs: 1000 },
 		]);
-		stop();
+	},
+);
+
+await test(
+	"all of a service's subscription reaches the database, and all of each batch reaches the service",
+	TIMEOUT,
+	async (t) => {
+		const calls: unknown[] = [];
+		const changes = {
+			inserts: [[1, "AAPL"]],
+			updates: [{ row: [2, "MSFT"], oldRow: [2, "msft"] }],
+			deletes: [[3, "NVDA"]],
+		};
+		const { url, stop } = await start({
+			...dummy,
+			async *subscribe(subscription) {
+				calls.push(subscription);
+				yield await Promise.resolve({
+					timestamp: 5n,
+					restarted: true,
+					...changes,
+				});
+			},
+		});
+		t.after(stop);
+		const subscription = {
+			statement: { sql: SQL, params: [] },
+			key: ["id"],
+			snapshot: false,
+			from: 4n,
+			heartbeatMs: 1000,
+		};
+		const batches = await Array.fromAsync(
+			connectTo(url).subscribe(subscription),
+		);
+		assert.deepEqual(calls, [subscription]);
+		assert.deepEqual(batches, [{ timestamp: 5n, restarted: true, changes }]);
+	},
+);
+
+await test(
+	"a service's subscription fails if the connector stops, and just ends if the service leaves",
+	TIMEOUT,
+	async (t) => {
+		const { url, stop } = await start(dummy);
+		t.after(stop);
+		const follow = async (onBatch: () => void, signal?: AbortSignal) => {
+			const batches = connectTo(url).subscribe(
+				{ statement: { sql: SQL, params: [] }, key: ["id"], snapshot: true },
+				signal,
+			);
+			for await (const { changes } of batches) {
+				assert.equal(changes.inserts.length, 2);
+				onBatch();
+			}
+		};
+		const leaving = new AbortController();
+		await follow(() => {
+			leaving.abort();
+		}, leaving.signal);
+		await assert.rejects(follow(stop), { code: Code.Unavailable });
 	},
 );

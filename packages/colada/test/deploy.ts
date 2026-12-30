@@ -200,6 +200,10 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 					metrics,
 					/^colada_worker_trigger_duration_milliseconds_count\{trigger="logGreetings".*\} [1-9]/m,
 				);
+				assert.match(
+					metrics,
+					/^colada_worker_trigger_delay_milliseconds\{trigger="logGreetings".*\} 0$/m,
+				);
 			},
 			{ interval: 500, timeout: 10_000 },
 		);

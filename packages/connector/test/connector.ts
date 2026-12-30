@@ -15,9 +15,8 @@ import type { Database } from "../src/database/types.ts";
 export async function start(database: Database) {
 	const port = await getPort();
 	const stop = await serve(port, database);
-	const transport = createGrpcTransport({
-		baseUrl: `http://localhost:${String(port)}`,
-	});
+	const url = `http://localhost:${String(port)}`;
+	const transport = createGrpcTransport({ baseUrl: url });
 	const health = createClient(Health, transport);
 	// Asks as Kubernetes does
 	async function isServing(service: string) {
@@ -25,6 +24,7 @@ export async function start(database: Database) {
 		return status === ServingStatus.SERVING;
 	}
 	return {
+		url,
 		stop,
 		client: createClient(ConnectorService, transport),
 		isReady: () => isServing(""),

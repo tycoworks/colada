@@ -72,7 +72,7 @@ docker run --detach --name colada-tests --publish 127.0.0.1:6875:6875 materializ
 Once it has started, which takes a few seconds, run the tests on it:
 
 ```shell
-DATABASE_HOST=127.0.0.1 DATABASE_PORT=6875 DATABASE_USER=materialize DATABASE_NAME=materialize pnpm test
+DATABASE_HOST=127.0.0.1 DATABASE_PORT=6875 DATABASE_USER=materialize DATABASE_PASSWORD= DATABASE_NAME=materialize pnpm test
 ```
 
 CI also installs the hello example on a small cluster made with [kind](https://kind.sigs.k8s.io), then asks it for its greetings.

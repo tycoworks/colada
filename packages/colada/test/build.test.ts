@@ -73,7 +73,9 @@ function stopsOnTypes(
 		},
 	);
 	assert.equal(existsSync(dir), false);
-	const tsconfigs = readdirSync(".").filter((file) => /^tsconfig/.test(file));
+	const tsconfigs = readdirSync(".").filter((file) =>
+		file.startsWith("tsconfig"),
+	);
 	assert.deepEqual(tsconfigs, ["tsconfig.json"]);
 }
 
@@ -416,7 +418,7 @@ await test("a setting that looks like a number stays text", () => {
 await test("a setting that's wrong stops the build, and a password is one", () => {
 	const config = changedConfig(
 		WRONG,
-		`database: { ...original.database, port: "6875", password: "secret" }`,
+		`database: { ...original.database, port: "6875", password: "secret" }, triggers: { heartbeatMs: 0 }`,
 	);
 	assert.throws(
 		() => {
@@ -425,6 +427,7 @@ await test("a setting that's wrong stops the build, and a password is one", () =
 		(error: Error) => {
 			assert.match(error.message, /at default\.database\.port/);
 			assert.match(error.message, /Unrecognized key: "password"/);
+			assert.match(error.message, /at default\.triggers\.heartbeatMs/);
 			return true;
 		},
 	);

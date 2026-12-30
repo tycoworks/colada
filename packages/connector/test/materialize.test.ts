@@ -6,8 +6,7 @@ import getPort from "get-port";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { connect, createServer, type Socket } from "node:net";
-import { after, before, describe, test } from "node:test";
-import { setTimeout } from "node:timers/promises";
+import { after, before, describe, test, type TestContext } from "node:test";
 import {
 	byTimestamp,
 	materialize,
@@ -46,6 +45,8 @@ const VIEWS = [
 	"create table idle (id int)",
 	"create table trades (id int)",
 	"insert into trades values (1)",
+	"create table twins (id int)",
+	"insert into twins values (0)",
 ];
 
 // Each type's column, and the JSON value it becomes
@@ -74,7 +75,9 @@ const IDLE = { sql: "select id from idle", key: ["id"] };
 const OPEN = `
 	select count(*)::int4 from mz_internal.mz_subscriptions
 	join mz_catalog.mz_objects on mz_objects.id = any(referenced_object_ids)
-	where mz_objects.name = 'idle'`;
+	join mz_catalog.mz_schemas on mz_schemas.id = mz_objects.schema_id
+	join mz_catalog.mz_databases on mz_databases.id = mz_schemas.database_id
+	where mz_objects.name = 'idle' and mz_databases.name = current_database()`;
 
 // Only the changes to a table
 const CHANGES = {
@@ -92,6 +95,9 @@ const fields = [
 	{ name: "symbol" },
 	{ name: "quantity" },
 ];
+
+// For a test that follows a subscription, which waits for ever if something it expects never comes
+const FOLLOW = { timeout: 15_000 };
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let connector: Awaited<ReturnType<typeof start>>;
@@ -245,13 +251,40 @@ await describe("a connector to Materialize", options, async () => {
 		await database.run("insert into trades values (4)");
 		const received = [];
 		const request = { ...CHANGES, snapshot: true, from: timestamp };
-		for await (const { inserts } of connector.client.subscribe(request)) {
-			received.push(inserts);
+		for await (const message of connector.client.subscribe(request)) {
+			received.push(message);
 			if (received.length === 3) {
 				break;
 			}
 		}
-		assert.deepEqual(received, [[], ["[3]"], ["[4]"]]);
+		assert.equal(received[0].timestamp, timestamp);
+		assert.deepEqual(
+			received.map(({ inserts }) => inserts),
+			[[], ["[3]"], ["[4]"]],
+		);
+	});
+
+	await test("refuses a subscription from an earlier time whose key isn't unique, rather than starting it again", async (t) => {
+		const { timestamp, stop } = await database.keepChanges("twins");
+		t.after(stop);
+		await database.run("insert into twins values (1), (1)");
+		const request = {
+			sql: "select id from twins",
+			key: ["id"],
+			snapshot: false,
+			from: timestamp,
+		};
+		await assert.rejects(
+			async () => {
+				for await (const message of connector.client.subscribe(request)) {
+					assert.equal(message.restarted, false);
+				}
+			},
+			{
+				code: Code.FailedPrecondition,
+				rawMessage: "The key (id) isn't unique",
+			},
+		);
 	});
 
 	await test("starts a subscription again from now, and says so, when the database's history doesn't go back far enough", async () => {
@@ -267,26 +300,30 @@ await describe("a connector to Materialize", options, async () => {
 		assert.deepEqual(withoutRows.inserts, []);
 	});
 
-	await test("sends heartbeats to a quiet subscription, and to one that started again", async () => {
-		const quiet = { ...CHANGES, heartbeatMs: 500 };
-		for (const request of [quiet, { ...quiet, from: 1n }]) {
-			const received = [];
-			for await (const message of connector.client.subscribe(request)) {
-				received.push(message);
-				if (received.length === 3) {
-					break;
+	await test(
+		"sends heartbeats to a quiet subscription, and to one that started again",
+		FOLLOW,
+		async () => {
+			const quiet = { ...CHANGES, heartbeatMs: 500 };
+			for (const request of [quiet, { ...quiet, from: 1n }]) {
+				const received = [];
+				for await (const message of connector.client.subscribe(request)) {
+					received.push(message);
+					if (received.length === 3) {
+						break;
+					}
 				}
+				const [first, second, third] = received;
+				assert.equal(first.restarted, "from" in request);
+				assert.ok(first.timestamp < second.timestamp);
+				assert.ok(second.timestamp < third.timestamp);
+				assert.deepEqual(
+					received.map(({ inserts }) => inserts),
+					[[], [], []],
+				);
 			}
-			const [first, second, third] = received;
-			assert.equal(first.restarted, "from" in request);
-			assert.ok(first.timestamp < second.timestamp);
-			assert.ok(second.timestamp < third.timestamp);
-			assert.deepEqual(
-				received.map(({ inserts }) => inserts),
-				[[], [], []],
-			);
-		}
-	});
+		},
+	);
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {
 		const messages = await Array.fromAsync(
@@ -311,14 +348,14 @@ await describe("a connector to Materialize", options, async () => {
 		await stillWorks();
 	});
 
-	await test("ends a subscription in Materialize when its caller leaves, even when no row is changing", async () => {
+	await test("ends a subscription in Materialize when its caller leaves, even when no row is changing", async (t) => {
 		const leave = await openIdle();
-		await untilOpen(1);
+		await untilOpen(t, 1);
 		await leave();
-		await untilOpen(0);
+		await untilOpen(t, 0);
 	});
 
-	await test("fails a subscription over the limit at once, and still runs queries", async () => {
+	await test("fails a subscription over the limit at once, and still runs queries", async (t) => {
 		const open = [];
 		for (let i = 0; i < MAX_SUBSCRIPTIONS; i += 1) {
 			open.push(await openIdle());
@@ -330,11 +367,11 @@ await describe("a connector to Materialize", options, async () => {
 		await stillWorks();
 
 		await Promise.all(open.map((leave) => leave()));
-		await untilOpen(0);
+		await untilOpen(t, 0);
 		assert.deepEqual(await subscribe("select 1 as id"), [[1]]);
 	});
 
-	await test("says a subscription that loses its database is unavailable, and isn't ready until it's back", async () => {
+	await test("says a subscription that loses its database is unavailable, and isn't ready until it's back", async (t) => {
 		// Stands between the connector and Materialize, so the connection can be cut
 		const sockets: Socket[] = [];
 		const port = await getPort();
@@ -347,8 +384,10 @@ await describe("a connector to Materialize", options, async () => {
 			proxy.close();
 			sockets.forEach((socket) => socket.destroy());
 		};
+		t.after(disconnect);
 		await once(proxy, "listening");
 		const cut = await startOn("127.0.0.1", port);
+		t.after(cut.stop);
 		assert.equal(await cut.isReady(), true);
 		await assert.rejects(
 			async () => {
@@ -363,12 +402,10 @@ await describe("a connector to Materialize", options, async () => {
 
 		await once(proxy.listen(port), "listening");
 		assert.equal(await cut.isReady(), true);
-		cut.stop();
-		disconnect();
 	});
 });
 
-await test("a database that can't be reached is unavailable, and its connector is alive but not ready", async () => {
+await test("a database that can't be reached is unavailable, and its connector is alive but not ready", async (t) => {
 	const down = await start(
 		materialize({
 			...login,
@@ -378,6 +415,7 @@ await test("a database that can't be reached is unavailable, and its connector i
 			...limits,
 		}),
 	);
+	t.after(down.stop);
 	const unavailable = {
 		code: Code.Unavailable,
 		rawMessage: "The database is unavailable",
@@ -392,7 +430,6 @@ await test("a database that can't be reached is unavailable, and its connector i
 		assert.equal(await down.isReady(), false);
 	}
 	assert.equal(await down.isAlive(), true);
-	down.stop();
 });
 
 await test("a timestamp has the rows added and the rows removed, in either order", async () => {
@@ -560,8 +597,11 @@ async function openIdle() {
 	};
 }
 
-async function untilOpen(count: number) {
-	while ((await database.run(OPEN))[0][0] !== count) {
-		await setTimeout(100);
-	}
+function untilOpen(t: TestContext, count: number) {
+	return t.waitFor(
+		async () => {
+			assert.deepEqual(await database.run(OPEN), [[count]]);
+		},
+		{ interval: 100, timeout: 10_000 },
+	);
 }

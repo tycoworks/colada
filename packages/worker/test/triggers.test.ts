@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { startTriggers, toJobs } from "../src/app/triggers.ts";
 import { query } from "../src/core/query.ts";
-import { createSubscriptionMetrics } from "../src/metrics.ts";
+import { countTriggers, createSubscriptionMetrics } from "../src/metrics.ts";
 import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
 
@@ -37,7 +37,7 @@ const MICROSOFT = [2, "MSFT", "50", "2026-12-30T14:31:00+00:00"];
 const NVIDIA = [3, "NVDA", "200", "2026-12-30T14:32:00+00:00"];
 
 // For a trigger that never misses anything
-const onResync = () => undefined;
+const onResync = () => assert.fail("Nothing was missed");
 
 await test(
 	"batches run one at a time, in order, even when the app's code is slow",
@@ -91,13 +91,60 @@ await test(
 );
 
 await test(
-	"a trigger asks for heartbeats as often as it's told to",
+	"a heartbeat moves the time that a restarted worker carries on from",
+	TIMEOUT,
+	async () => {
+		const runs: string[] = [];
+		const { connector, startWorker } = setUp({ recordTrades: recordIn(runs) });
+		const stop = startWorker();
+		const before = await connector.subscribed();
+		await before.send(booked(2n, APPLE));
+		await before.send(empty(3n));
+		stop();
+		startWorker();
+		const after = await connector.subscribed();
+		assert.equal(after.from, 3n);
+		assert.deepEqual(runs, ["AAPL"]);
+	},
+);
+
+await test(
+	"a new trigger asks for only the changes from now on, with heartbeats",
 	TIMEOUT,
 	async () => {
 		const { connector, startWorker } = setUp({ recordTrades: recordIn([]) });
 		startWorker();
+		const { snapshot, from, heartbeatMs } = await connector.subscribed();
+		assert.deepEqual(
+			{ snapshot, from, heartbeatMs },
+			{ snapshot: false, from: undefined, heartbeatMs: HEARTBEAT_MS },
+		);
+	},
+);
+
+await test(
+	"a handler that fails runs again on the same changes, before the next batch",
+	TIMEOUT,
+	async () => {
+		const runs: string[] = [];
+		const recordTrades = trigger({
+			view: trades,
+			onResync,
+			handler: (_ctx, changes) => {
+				runs.push(symbolsOf(changes));
+				if (runs.length === 1) {
+					throw new Error("The app's code failed");
+				}
+			},
+		});
+		const { connector, failures, startWorker } = setUp({ recordTrades });
+		startWorker();
 		const subscription = await connector.subscribed();
-		assert.equal(subscription.heartbeatMs, HEARTBEAT_MS);
+		await subscription.send(booked(2n, APPLE));
+		await subscription.send(booked(3n, MICROSOFT));
+		assert.deepEqual(runs, ["AAPL", "AAPL", "MSFT"]);
+		// The subscription has nothing to do with it
+		assert.deepEqual(failures, []);
 	},
 );
 
@@ -175,11 +222,7 @@ await test(
 		const { connector, startWorker } = setUp({ recordTrades: recordIn(runs) });
 		const stop = startWorker();
 		const before = await connector.subscribed();
-		await before.send({
-			timestamp: 1n,
-			restarted: false,
-			changes: { inserts: [], updates: [], deletes: [] },
-		});
+		await before.send(empty(1n));
 		stop();
 		startWorker();
 		const after = await connector.subscribed();
@@ -195,7 +238,9 @@ await test(
 		const runs: unknown[] = [];
 		const recordTrades = trigger({
 			view: trades,
-			onResync: (_ctx, rows) => {
+			onResync: async (_ctx, rows) => {
+				// Anything else that can run goes first
+				await setImmediate();
 				runs.push(rows);
 			},
 			handler: (_ctx, changes) => {
@@ -209,11 +254,7 @@ await test(
 		stop();
 		startWorker();
 		const after = await connector.subscribed();
-		await after.send({
-			timestamp: 5n,
-			restarted: true,
-			changes: { inserts: [], updates: [], deletes: [] },
-		});
+		await after.send({ ...empty(5n), restarted: true });
 		await after.send(booked(6n, NVIDIA));
 		assert.deepEqual(runs, [
 			"AAPL",
@@ -223,6 +264,37 @@ await test(
 			],
 			"NVDA",
 		]);
+	},
+);
+
+await test(
+	"an onResync that fails runs again, and then its time is saved",
+	TIMEOUT,
+	async () => {
+		const runs: number[] = [];
+		const recordTrades = trigger({
+			view: trades,
+			onResync: (_ctx, rows) => {
+				runs.push(rows.length);
+				if (runs.length === 1) {
+					throw new Error("The app's code failed");
+				}
+			},
+			handler: () => undefined,
+		});
+		const { connector, startWorker } = setUp({ recordTrades });
+		const stopFirst = startWorker();
+		const first = await connector.subscribed();
+		await first.send(booked(2n, APPLE));
+		stopFirst();
+		const stopSecond = startWorker();
+		const second = await connector.subscribed();
+		await second.send({ ...empty(5n), restarted: true });
+		stopSecond();
+		startWorker();
+		const third = await connector.subscribed();
+		assert.deepEqual(runs, [2, 2]);
+		assert.equal(third.from, 5n);
 	},
 );
 
@@ -347,7 +419,8 @@ await test("nothing more runs once the triggers stop", TIMEOUT, async () => {
 function setUp(triggers: Record<string, Trigger>, latest = triggers) {
 	const connector = createConnector([APPLE, MICROSOFT]);
 	const db: Db = { query: (view) => query(connector, view) };
-	const engine = createEngine(toJobs(latest, db));
+	// Counts their runs too, as the worker does
+	const engine = createEngine(toJobs(countTriggers(latest), db));
 	const failures: string[] = [];
 	const metrics = {
 		...createSubscriptionMetrics(Object.keys(triggers)),
@@ -381,6 +454,12 @@ function symbolsOf({ inserts }: TradeChanges): string {
 // A batch with one new trade
 function booked(time: bigint, row: RowValues): Batch<RowValues> {
 	const changes = { inserts: [row], updates: [], deletes: [] };
+	return { timestamp: time, restarted: false, changes };
+}
+
+// A batch with no changes, such as the first one, or a heartbeat
+function empty(time: bigint): Batch<RowValues> {
+	const changes = { inserts: [], updates: [], deletes: [] };
 	return { timestamp: time, restarted: false, changes };
 }
 

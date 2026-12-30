@@ -31,6 +31,20 @@ await test("a trigger is as far behind as its batch is old, until it's finished"
 	});
 });
 
+await test("a trigger that was up to date is behind again while it's stuck on its next batch", async (t) => {
+	const { runBatches, delay } = setUp(t);
+	async function* sendTwo() {
+		yield* send(NOW - 1000);
+		yield* send(NOW);
+	}
+	await runBatches(sendTwo(), ({ timestamp }) => {
+		if (timestamp === BigInt(NOW)) {
+			t.mock.timers.tick(500);
+			assert.equal(delay(), 500);
+		}
+	});
+});
+
 await test("a trigger whose job failed is still as far behind as its batch is old", async (t) => {
 	const { runBatches, delay } = setUp(t);
 	const running = runBatches(send(NOW - 1000), () => {
