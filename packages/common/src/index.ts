@@ -7,6 +7,7 @@ export {
 	type Connector,
 	type RowValues,
 	type Statement,
+	type Update,
 } from "./connector.ts";
 export { serveHttp } from "./http.ts";
 export { log } from "./log.ts";

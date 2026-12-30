@@ -57,18 +57,21 @@ export interface Batch<T> {
 	changes: Changes<T>;
 }
 
+/** The changes made to a view at one time */
 export interface Changes<T> {
+	/** The new rows */
 	inserts: T[];
+	/** The rows that changed */
 	updates: Update<T>[];
-	// Rows as they were
+	/** The deleted rows, as they were */
 	deletes: T[];
 }
 
-// A row that changed
-interface Update<T> {
-	// As it is now
+/** A row that changed */
+export interface Update<T> {
+	/** As it is now */
 	row: T;
-	// As it was
+	/** As it was */
 	oldRow: T;
 }
 

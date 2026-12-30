@@ -18,10 +18,10 @@ interface HasKey {
 	readonly [keyed]: true;
 }
 
-// A view that's already in the database, and has a key
+/** A view that's already in the database, and has a key */
 export type View<D extends Definition = Definition> = D & HasKey;
 
-// One row of a view, as an app's code gets it
+/** One row of a view */
 export type Row<V extends View> = V["$inferSelect"];
 
 type Columns = Record<string, AnyPgColumnBuilder>;
@@ -37,16 +37,21 @@ type Keyed<C extends Columns> =
 		? DrizzleTypeError<"A view needs at least one column marked with .primaryKey()">
 		: C;
 
-// Describes a view by its name and columns. Its key is every column marked with .primaryKey().
+/**
+ * Describes a view that's already in the database, by its name and columns. Mark each column of its key with
+ * .primaryKey().
+ */
 export function view<C extends Columns>(name: string, columns: C & Keyed<C>) {
 	return asView(pgView<string, C>(name, columns).existing());
 }
 
-// Names a schema in the database, to describe the views in it. A view on its own is in the schema the database looks in
-// by default.
+/**
+ * Names a schema in the database, to describe the views in it. A view on its own is in the database's default schema.
+ */
 export function schema(schemaName: string) {
 	const drizzleSchema = pgSchema(schemaName);
 	return {
+		/** Describes a view in this schema */
 		view<C extends Columns>(name: string, columns: C & Keyed<C>) {
 			return asView(drizzleSchema.view<string, C>(name, columns).existing());
 		},
