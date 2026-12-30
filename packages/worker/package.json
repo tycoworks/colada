@@ -19,6 +19,7 @@
 	],
 	"scripts": {
 		"build": "tsdown",
+		"test": "node --test \"test/**/*.test.ts\"",
 		"typecheck": "tsc"
 	},
 	"dependencies": {

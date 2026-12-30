@@ -1,0 +1,278 @@
+// Runs triggers as the worker does, with stand-ins for Restate and the connector
+import {
+	trigger,
+	type Changes,
+	type Db,
+	type RowOf,
+	type Trigger,
+} from "@tycoworks/colada";
+import type { Batch, Row } from "@tycoworks/colada-common";
+import { bigint, integer, pgView, text, timestamp } from "drizzle-orm/pg-core";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { startTriggers, toJobs } from "../src/sdk/triggers.ts";
+import { createConnector } from "./connector.ts";
+import { createEngine } from "./engine.ts";
+
+const TIMEOUT = { timeout: 5000 };
+
+const trades = pgView("trades", {
+	id: integer().primaryKey(),
+	symbol: text().notNull(),
+	quantity: bigint({ mode: "bigint" }),
+	booked_at: timestamp({ withTimezone: true }),
+}).existing();
+
+type TradeChanges = Changes<RowOf<typeof trades>>;
+
+// Trades as the connector sends them, with their values in the order of the view's columns
+const APPLE = [1, "AAPL", "100", "2026-12-30T14:30:00+00:00"];
+const MICROSOFT = [2, "MSFT", "50", "2026-12-30T14:31:00+00:00"];
+const NVIDIA = [3, "NVDA", "200", "2026-12-30T14:32:00+00:00"];
+
+// No trigger here reads a view
+const db: Db = { query: () => Promise.resolve([]) };
+
+await test(
+	"batches run one at a time, in order, even when the app's code is slow",
+	TIMEOUT,
+	async () => {
+		const steps: string[] = [];
+		const recordTrades = trigger({
+			view: trades,
+			handler: async (_ctx, changes) => {
+				const symbols = symbolsOf(changes);
+				steps.push(`${symbols} started`);
+				// Anything else that can run goes first
+				await setImmediate();
+				steps.push(`${symbols} finished`);
+			},
+		});
+		const { connector, startWorker } = setUp({ recordTrades });
+		startWorker();
+		const subscription = await connector.subscribed();
+		await Promise.all([
+			subscription.send(booked(2n, APPLE)),
+			subscription.send(booked(3n, MICROSOFT)),
+			subscription.send(booked(4n, NVIDIA)),
+		]);
+		assert.deepEqual(steps, [
+			"AAPL started",
+			"AAPL finished",
+			"MSFT started",
+			"MSFT finished",
+			"NVDA started",
+			"NVDA finished",
+		]);
+	},
+);
+
+await test(
+	"a restarted worker subscribes from the time of the last finished batch",
+	TIMEOUT,
+	async () => {
+		const { connector, startWorker } = setUp({ recordTrades: recordIn([]) });
+		const stop = startWorker();
+		const before = await connector.subscribed();
+		await before.send(booked(2n, APPLE));
+		await before.send(booked(3n, MICROSOFT));
+		stop();
+		startWorker();
+		const after = await connector.subscribed();
+		assert.equal(after.from, 3n);
+	},
+);
+
+await test(
+	"a batch that's already finished is skipped when it's sent again",
+	TIMEOUT,
+	async () => {
+		const runs: string[] = [];
+		const { connector, startWorker } = setUp({ recordTrades: recordIn(runs) });
+		// During a deploy, the old worker and the new one both send every batch
+		startWorker();
+		startWorker();
+		const before = await connector.subscribed();
+		const after = await connector.subscribed();
+		for (const subscription of [before, after]) {
+			await subscription.send(booked(2n, APPLE));
+			await subscription.send(booked(3n, MICROSOFT));
+		}
+		assert.deepEqual(runs, ["AAPL", "MSFT"]);
+	},
+);
+
+await test(
+	"the first batch, which has no changes, saves its time without running the app's code",
+	TIMEOUT,
+	async () => {
+		const runs: string[] = [];
+		const { connector, startWorker } = setUp({ recordTrades: recordIn(runs) });
+		const stop = startWorker();
+		const before = await connector.subscribed();
+		await before.send({
+			timestamp: 1n,
+			changes: { inserts: [], updates: [], deletes: [] },
+		});
+		stop();
+		startWorker();
+		const after = await connector.subscribed();
+		assert.equal(after.from, 1n);
+		assert.deepEqual(runs, []);
+	},
+);
+
+await test(
+	"a subscription that fails is counted, and starts again from the last finished batch",
+	TIMEOUT,
+	async (t) => {
+		const { connector, failures, startWorker } = setUp({
+			recordTrades: recordIn([]),
+		});
+		startWorker();
+		const before = await connector.subscribed();
+		await before.send(booked(2n, APPLE));
+		before.fail(new Error("The connector went away"));
+		// The worker waits before it subscribes again, and its timer doesn't keep Node running, but this one does
+		const after = await t.waitFor(() => connector.subscribed(), TIMEOUT);
+		assert.equal(after.from, 2n);
+		assert.deepEqual(failures, ["recordTrades"]);
+	},
+);
+
+await test(
+	"a batch for a trigger that the app doesn't have is skipped, and fails nothing",
+	TIMEOUT,
+	async () => {
+		// A deploy has removed it, but the old worker still sends its changes
+		const { connector, failures, startWorker } = setUp(
+			{ recordTrades: recordIn([]) },
+			{},
+		);
+		startWorker();
+		const subscription = await connector.subscribed();
+		await subscription.send(booked(2n, APPLE));
+		assert.deepEqual(failures, []);
+	},
+);
+
+await test(
+	"dates and bigints reach the app's code as a Date and a bigint, in every kind of change",
+	TIMEOUT,
+	async () => {
+		const received: TradeChanges[] = [];
+		const recordTrades = trigger({
+			view: trades,
+			handler: (_ctx, changes) => {
+				received.push(changes);
+			},
+		});
+		const { connector, startWorker } = setUp({ recordTrades });
+		startWorker();
+		const subscription = await connector.subscribed();
+		await subscription.send({
+			timestamp: 2n,
+			changes: {
+				inserts: [APPLE],
+				updates: [
+					{
+						row: [2, "MSFT", "75", "2026-12-30T14:45:00+00:00"],
+						oldRow: MICROSOFT,
+					},
+				],
+				deletes: [NVIDIA],
+			},
+		});
+		assert.deepEqual(received, [
+			{
+				inserts: [trade(1, "AAPL", 100n, "2026-12-30T14:30:00Z")],
+				updates: [
+					{
+						row: trade(2, "MSFT", 75n, "2026-12-30T14:45:00Z"),
+						oldRow: trade(2, "MSFT", 50n, "2026-12-30T14:31:00Z"),
+					},
+				],
+				deletes: [trade(3, "NVDA", 200n, "2026-12-30T14:32:00Z")],
+			},
+		]);
+	},
+);
+
+await test(
+	"a trigger that's stuck doesn't hold up another",
+	TIMEOUT,
+	async () => {
+		const runs: string[] = [];
+		const checkLimits = trigger({
+			view: trades,
+			handler: () => Promise.withResolvers().promise,
+		});
+		const { connector, startWorker } = setUp({
+			checkLimits,
+			recordTrades: recordIn(runs),
+		});
+		startWorker();
+		const first = await connector.subscribed();
+		const second = await connector.subscribed();
+		// Only one of them ever finishes
+		await Promise.race([
+			first.send(booked(2n, APPLE)),
+			second.send(booked(2n, APPLE)),
+		]);
+		assert.deepEqual(runs, ["AAPL"]);
+	},
+);
+
+await test("nothing more runs once the triggers stop", TIMEOUT, async () => {
+	const runs: string[] = [];
+	const { connector, startWorker } = setUp({ recordTrades: recordIn(runs) });
+	const stop = startWorker();
+	const subscription = await connector.subscribed();
+	await subscription.send(booked(2n, APPLE));
+	stop();
+	// There's nobody to send it to
+	await assert.rejects(subscription.send(booked(3n, MICROSOFT)));
+	assert.deepEqual(runs, ["AAPL"]);
+});
+
+// Everything a worker needs to run some triggers, all of which is still there when another one starts. Starting one
+// returns the function that stops it. The jobs run on the app's latest triggers, which a deploy can change.
+function setUp(triggers: Record<string, Trigger>, latest = triggers) {
+	const connector = createConnector();
+	const engine = createEngine(toJobs(latest, db));
+	const failures: string[] = [];
+	const countFailure = (name: string) => {
+		failures.push(name);
+	};
+	return {
+		connector,
+		failures,
+		startWorker: () => startTriggers(triggers, connector, engine, countFailure),
+	};
+}
+
+// A trigger that adds to a list each time it runs, with the symbols of the new trades
+function recordIn(runs: string[]) {
+	return trigger({
+		view: trades,
+		handler: (_ctx, changes) => {
+			runs.push(symbolsOf(changes));
+		},
+	});
+}
+
+function symbolsOf({ inserts }: TradeChanges): string {
+	return inserts.map(({ symbol }) => symbol).join(", ");
+}
+
+// A batch with one new trade
+function booked(time: bigint, row: Row): Batch<Row> {
+	const changes = { inserts: [row], updates: [], deletes: [] };
+	return { timestamp: time, changes };
+}
+
+// A trade as the app's code gets it
+function trade(id: number, symbol: string, quantity: bigint, time: string) {
+	return { id, symbol, quantity, booked_at: new Date(time) };
+}

@@ -1,0 +1,71 @@
+// A stand-in for the connector, whose subscriptions send what a test gives them
+import type { Batch, Connector, Row } from "@tycoworks/colada-common";
+import assert from "node:assert/strict";
+import { ReadableStream, TransformStream } from "node:stream/web";
+
+interface TestConnector extends Connector {
+	// Waits for the worker's next subscription
+	subscribed(): Promise<Subscription>;
+}
+
+interface Subscription {
+	// The time the worker asked to start from
+	from: bigint | undefined;
+	// Sends a batch, and waits until the worker has finished with it. Throws if the subscription has already ended.
+	send(batch: Batch<Row>): Promise<void>;
+	// Ends it with an error
+	fail(error: Error): void;
+}
+
+// A batch on its way to the worker
+interface Sent {
+	batch: Batch<Row>;
+	finish(): void;
+}
+
+export function createConnector(): TestConnector {
+	// Holds each subscription until the test takes it
+	const opened = new TransformStream<Subscription, Subscription>();
+	const writer = opened.writable.getWriter();
+	const reader = opened.readable.getReader();
+	return {
+		isReady: () => Promise.resolve(true),
+		query: () => Promise.resolve([]),
+		async *subscribe({ from }, signal) {
+			const batches = new ReadableStream<Sent>({
+				start(controller) {
+					signal?.addEventListener("abort", () => {
+						controller.error(signal.reason);
+					});
+					void writer.write({
+						from,
+						send: (batch) =>
+							new Promise((finish) => {
+								controller.enqueue({ batch, finish });
+							}),
+						fail: (error) => {
+							controller.error(error);
+						},
+					});
+				},
+			});
+			try {
+				for await (const sent of batches) {
+					yield sent.batch;
+					// The worker has asked for the next one
+					sent.finish();
+				}
+			} catch (error) {
+				// The real one ends without an error too, when the worker stops it
+				if (signal?.aborted !== true) {
+					throw error;
+				}
+			}
+		},
+		async subscribed() {
+			const { value } = await reader.read();
+			assert(value);
+			return value;
+		},
+	};
+}
