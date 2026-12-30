@@ -2,6 +2,32 @@ import eslint from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+// What a layer can't import, unless its row below lists it
+const RESTRICTED = ["**/../*", "@restatedev/**", "graphql", "@graphql-*/**"];
+
+// What each layer can import from the files and folders beside it, and from Restate and GraphQL
+const LAYERS = {
+	"packages/worker/src/core": [],
+	"packages/worker/src/app": ["../core", "../metrics.ts"],
+	"packages/worker/src/platforms": ["../core", "@restatedev/**"],
+	"packages/connector/src/database": [],
+	"packages/connector/src/api": ["../database"],
+	"packages/connector/src/platforms": ["../database"],
+	"packages/gateway/src/config": ["graphql"],
+	"packages/gateway/src/database": [],
+	"packages/gateway/src/nesting": ["../config", "../database"],
+	"packages/gateway/src/api": [
+		"../config",
+		"../database",
+		"../nesting",
+		"graphql",
+		"@graphql-*/**",
+	],
+	"packages/sdk/src/config": [],
+	"packages/sdk/src/adapters": ["../config"],
+	"packages/sdk/src/app": [],
+};
+
 export default defineConfig(
 	globalIgnores(
 		["**/dist", "**/build", "**/.colada", "**/node_modules", "pnpm-lock.yaml"],
@@ -35,71 +61,33 @@ export default defineConfig(
 			],
 		},
 	},
-	// The gateway's layers are api, then nesting, then database. None imports from one above it, and only api uses
-	// GraphQL. The database layer reads views, and doesn't know the sources they're served as.
-	{
-		files: ["packages/gateway/src/nesting/**"],
-		rules: {
-			"no-restricted-imports": [
-				"error",
-				{ patterns: ["**/api/**", "graphql", "@graphql-*/**"] },
-			],
-		},
-	},
-	{
-		files: ["packages/gateway/src/database/**"],
-		rules: {
-			"no-restricted-imports": [
-				"error",
-				{
-					patterns: [
-						"**/api/**",
-						"**/nesting/**",
-						"**/config/**",
-						"graphql",
-						"@graphql-*/**",
-					],
-				},
-			],
-		},
-	},
-	// The worker's layers are app, core, and platforms. The app layer is built on core, and core never imports from it.
-	// Neither imports from platforms, which does what core asks for through an interface. Only platforms uses Restate.
-	// The index connects them all. A later block replaces an earlier one's patterns, so each one lists Restate.
+	// Only the worker's platforms use Restate. A later block replaces this one's patterns.
 	{
 		files: ["packages/worker/**"],
-		ignores: ["packages/worker/src/platforms/**"],
 		rules: {
 			"no-restricted-imports": ["error", { patterns: ["@restatedev/**"] }],
 		},
 	},
+	// Only the connector's main and the worker's index choose a platform
 	{
-		files: ["packages/worker/src/app/**"],
+		files: ["packages/{connector,gateway,worker}/src/*.ts"],
+		ignores: ["packages/connector/src/main.ts", "packages/worker/src/index.ts"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
-				{ patterns: ["**/platforms/**", "@restatedev/**"] },
+				{ patterns: ["**/platforms/**", ...RESTRICTED] },
 			],
 		},
 	},
-	{
-		files: ["packages/worker/src/core/**"],
+	Object.entries(LAYERS).map(([layer, allowed]) => ({
+		files: [`${layer}/**`],
 		rules: {
 			"no-restricted-imports": [
 				"error",
-				{ patterns: ["**/platforms/**", "**/app/**", "@restatedev/**"] },
+				{
+					patterns: [...RESTRICTED, ...allowed.map((path) => `!${path}`)],
+				},
 			],
 		},
-	},
-	// Only the connector's main picks the database. Nothing else imports from platforms, where each database's code is.
-	{
-		files: ["packages/connector/src/**"],
-		ignores: [
-			"packages/connector/src/main.ts",
-			"packages/connector/src/platforms/**",
-		],
-		rules: {
-			"no-restricted-imports": ["error", { patterns: ["**/platforms/**"] }],
-		},
-	},
+	})),
 );
