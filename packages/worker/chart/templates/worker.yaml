@@ -36,6 +36,8 @@ spec:
               containerPort: {{ $metricsPort }}
           readinessProbe:
             tcpSocket: { port: restate }
+            # Restate can't reach it until it's ready, so this asks often
+            periodSeconds: 1
           # Restarted when it stops answering. Kubernetes asks over HTTP/1, and Restate's SDK only answers HTTP/2.
           livenessProbe:
             httpGet: { path: /metrics, port: metrics }
