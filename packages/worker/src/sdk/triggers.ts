@@ -6,6 +6,7 @@ import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import type { Engine, Job, JobContext } from "../core/engine.ts";
 import { subscribe } from "../core/subscribe.ts";
+import type { SubscriptionMetrics } from "../metrics.ts";
 
 const JobName = { LastTime: "lastTime", RunBatch: "runBatch" } as const;
 
@@ -29,12 +30,12 @@ export function startTriggers(
 	connector: Connector,
 	engine: Engine,
 	heartbeatMs: number,
-	countFailure: (trigger: string) => void,
+	metrics: SubscriptionMetrics,
 ): () => void {
 	const stopping = new AbortController();
 	const { signal } = stopping;
 	for (const [name, { view }] of Object.entries(triggers)) {
-		void keepSubscribed(name, signal, countFailure, async () => {
+		void keepSubscribed(name, signal, metrics, async () => {
 			const lastTime = await engine.run(
 				name,
 				JobName.LastTime,
@@ -42,7 +43,10 @@ export function startTriggers(
 				signal,
 			);
 			const since = TIME.parse(lastTime);
-			const batches = subscribe(connector, view, since, heartbeatMs, signal);
+			const batches = metrics.trackDelay(
+				name,
+				subscribe(connector, view, since, heartbeatMs, signal),
+			);
 			for await (const batch of batches) {
 				await engine.run(name, JobName.RunBatch, batch, signal);
 			}
@@ -93,7 +97,7 @@ function isEmpty({ inserts, updates, deletes }: Changes<unknown>): boolean {
 async function keepSubscribed(
 	trigger: string,
 	signal: AbortSignal,
-	countFailure: (trigger: string) => void,
+	metrics: SubscriptionMetrics,
 	runBatches: () => Promise<void>,
 ): Promise<void> {
 	while (true) {
@@ -105,7 +109,7 @@ async function keepSubscribed(
 				return;
 			}
 			log.warn({ err: error, trigger }, "A trigger's subscription failed");
-			countFailure(trigger);
+			metrics.countFailure(trigger);
 		}
 		// The wait doesn't keep a worker that's stopping alive
 		await setTimeout(RETRY_MS, undefined, { ref: false });

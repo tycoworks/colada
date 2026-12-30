@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { query } from "../src/core/query.ts";
+import { createSubscriptionMetrics } from "../src/metrics.ts";
 import { startTriggers, toJobs } from "../src/sdk/triggers.ts";
 import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
@@ -299,14 +300,17 @@ function setUp(triggers: Record<string, Trigger>, latest = triggers) {
 	const db: Db = { query: (view) => query(connector, view) };
 	const engine = createEngine(toJobs(latest, db));
 	const failures: string[] = [];
-	const countFailure = (name: string) => {
-		failures.push(name);
+	const metrics = {
+		...createSubscriptionMetrics(Object.keys(triggers)),
+		countFailure: (name: string) => {
+			failures.push(name);
+		},
 	};
 	return {
 		connector,
 		failures,
 		startWorker: () =>
-			startTriggers(triggers, connector, engine, HEARTBEAT_MS, countFailure),
+			startTriggers(triggers, connector, engine, HEARTBEAT_MS, metrics),
 	};
 }
 

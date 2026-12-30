@@ -7,7 +7,7 @@ import {
 	countMutations,
 	countQueries,
 	countTriggers,
-	createSubscriptionFailureCounter,
+	createSubscriptionMetrics,
 } from "./metrics.ts";
 import { connectToRestate } from "./platforms/restate.ts";
 import { startTriggers, toJobs } from "./sdk/triggers.ts";
@@ -31,7 +31,7 @@ export async function start(name: string, app: App): Promise<void> {
 			connector,
 			engine,
 			settings.HEARTBEAT_MS,
-			createSubscriptionFailureCounter(),
+			createSubscriptionMetrics(Object.keys(triggers)),
 		);
 		return () => {
 			stopTriggers();
