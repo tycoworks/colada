@@ -36,11 +36,12 @@ const VALUES = 3;
 const ADDED = "1";
 const REMOVED = "-1";
 
-// The first batch is the rows the subscription starts with. The key is the columns that identify a row, by
-// name.
+// The first batch is the rows the subscription starts with, and says whether it's one that started again. The key is the
+// columns that identify a row, by name.
 export async function* toBatches(
 	fetches: AsyncIterable<Fetched>,
 	key: string[],
+	restarted: boolean,
 ): AsyncGenerator<Batch> {
 	let first = true;
 	for await (const { timestamp, fields, rows } of byTimestamp(fetches)) {
@@ -50,6 +51,7 @@ export async function* toBatches(
 		if (first || rows.length > 0) {
 			yield {
 				timestamp: BigInt(timestamp),
+				restarted: first && restarted,
 				...toChanges(rows, columns, places),
 			};
 		}

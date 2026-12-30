@@ -24,20 +24,22 @@ export interface Subscription {
 	statement: Statement;
 	// The columns that identify a row, by name
 	key: string[];
-	// Whether the rows come first, before any changes
+	// Whether the rows come first when it starts, before any changes
 	snapshot: boolean;
-	// The timestamp to start from, or none for now. The rows are as they were then, and the changes are the ones
-	// after it.
+	// The timestamp to carry on from, with only the changes after it. It starts again from now if the database's history
+	// doesn't go back that far.
 	from?: bigint;
 }
 
 // A row's values, in the order the statement selects them
 export type Row = JsonValue[];
 
-// One timestamp's changes. A subscription's first batch is its rows as inserts, and is empty when it has none or
-// leaves them out.
+// One timestamp's changes. A subscription's first batch is its rows as inserts, and is empty when it has none, leaves
+// them out, or carries on from a timestamp.
 export interface Batch {
 	timestamp: bigint;
+	// Whether the subscription had to start again. Only its first batch can say so.
+	restarted: boolean;
 	inserts: Row[];
 	updates: Update[];
 	// Rows as they were
@@ -54,13 +56,6 @@ export interface Update {
 
 // A statement, or a subscription's key, that can't be used. The message says why.
 export class InvalidStatementError extends Error {}
-
-// A subscription asked to start from a timestamp that's before the database's history
-export class TimestampTooOldError extends Error {
-	constructor(from: bigint) {
-		super(`The database's history doesn't go back to ${String(from)}`);
-	}
-}
 
 // The database couldn't be reached, or went away. The cause says how.
 export class DatabaseUnavailableError extends Error {

@@ -227,7 +227,7 @@ await describe("a connector to Materialize", options, async () => {
 		await database.run("insert into trades values (3)");
 		await database.run("insert into trades values (4)");
 		const received = [];
-		const request = { ...CHANGES, from: timestamp };
+		const request = { ...CHANGES, snapshot: true, from: timestamp };
 		for await (const { inserts } of connector.client.subscribe(request)) {
 			received.push(inserts);
 			if (received.length === 3) {
@@ -237,12 +237,17 @@ await describe("a connector to Materialize", options, async () => {
 		assert.deepEqual(received, [[], ["[3]"], ["[4]"]]);
 	});
 
-	await test("refuses to start a subscription from before the database's history", async () => {
-		const request = { ...CHANGES, from: 1n };
-		await assert.rejects(Array.fromAsync(connector.client.subscribe(request)), {
-			code: Code.OutOfRange,
-			rawMessage: "The database's history doesn't go back to 1",
-		});
+	await test("starts a subscription again from now, and says so, when the database's history doesn't go back far enough", async () => {
+		const rows = await query("select id from trades order by id");
+		const withRows = await firstOf({ ...CHANGES, snapshot: true, from: 1n });
+		assert.equal(withRows.restarted, true);
+		assert.deepEqual(
+			withRows.inserts.toSorted(),
+			rows.map((row) => JSON.stringify(row)),
+		);
+		const withoutRows = await firstOf({ ...CHANGES, from: 1n });
+		assert.equal(withoutRows.restarted, true);
+		assert.deepEqual(withoutRows.inserts, []);
 	});
 
 	await test("ends a subscription whose rows can never change, with more of them than one fetch gives", async () => {
@@ -381,6 +386,14 @@ async function subscribe(sql: string) {
 		connector.client.subscribe({ sql, key: ["id"] }),
 	);
 	return messages.flatMap(({ inserts }) => inserts.map(valuesOf));
+}
+
+// A subscription's first message, for one that stays open
+async function firstOf(request: typeof CHANGES & { from: bigint }) {
+	for await (const message of connector.client.subscribe(request)) {
+		return message;
+	}
+	throw new Error("The subscription sent nothing");
 }
 
 async function stillWorks() {

@@ -17,7 +17,6 @@ import { createServer } from "node:http2";
 import {
 	DatabaseUnavailableError,
 	InvalidStatementError,
-	TimestampTooOldError,
 	TooManySubscriptionsError,
 	type Batch,
 	type Database,
@@ -114,6 +113,7 @@ function toSubscription(request: SubscribeRequest): Subscription {
 function toSubscribeResponse(batch: Batch) {
 	return {
 		timestamp: batch.timestamp,
+		restarted: batch.restarted,
 		inserts: toJsonRows(batch.inserts),
 		updates: batch.updates.map(({ row, oldRow }) => ({
 			row: JSON.stringify(row),
@@ -140,9 +140,6 @@ function toConnectError(
 	log.error({ err: error, sql }, "A call failed");
 	if (error instanceof InvalidStatementError) {
 		return new ConnectError(error.message, Code.FailedPrecondition);
-	}
-	if (error instanceof TimestampTooOldError) {
-		return new ConnectError(error.message, Code.OutOfRange);
 	}
 	if (error instanceof DatabaseUnavailableError) {
 		return new ConnectError(error.message, Code.Unavailable);

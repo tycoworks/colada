@@ -24,10 +24,10 @@ message SubscribeRequest {
   // The columns that identify a row, by the names the SELECT gives them, which no other column can share. A
   // SELECT that only ever gives one row needs none.
   repeated string key = 3;
-  // Whether the rows come first, before any changes. They do unless it's false.
+  // Whether the rows come first when a subscription starts, before any changes. They do unless it's false.
   optional bool snapshot = 4;
-  // The time to start from, which is a timestamp that an earlier subscription gave. It's now if there's none. The
-  // rows are as they were then, and the changes are the ones after it.
+  // The time to carry on from, which is a timestamp that an earlier subscription gave. Only the changes after it come,
+  // and none of the rows. A subscription that can't go back that far starts again from now, and says it restarted.
   optional uint64 from = 5;
 }
 
@@ -38,8 +38,8 @@ message QueryResponse {
   repeated string rows = 2;
 }
 
-// One timestamp's changes. A subscription's first message is its rows as inserts, and is empty when it has none
-// or leaves them out.
+// One timestamp's changes. A subscription's first message is its rows as inserts, and is empty when it has none,
+// leaves them out, or carries on from a time.
 // The changes in a message have no order, so a caller that wants its rows sorted has to sort them.
 message SubscribeResponse {
   // Held the columns, which nothing read, and the updates without their old rows
@@ -52,6 +52,9 @@ message SubscribeResponse {
   repeated Update updates = 6;
   // The rows that went, as they were
   repeated string deletes = 5;
+  // Whether the subscription started again, since the database no longer has all the changes after the time it was given.
+  // Only its first message can say so.
+  bool restarted = 7;
 }
 
 // A row that changed, written as in QueryResponse

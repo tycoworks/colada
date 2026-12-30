@@ -77,7 +77,7 @@ await test(
 const VALUES: JsonValue[] = ["AAPL", 0.25, true, null, [1, 2], { a: [null] }];
 
 await test(
-	"the SQL, its parameters, and the key reach the database, and every kind of value comes back",
+	"the SQL, its parameters, and the key reach the database, and everything in a batch comes back",
 	TIMEOUT,
 	async () => {
 		const calls: unknown[] = [];
@@ -91,6 +91,7 @@ await test(
 				calls.push(subscription);
 				yield await Promise.resolve({
 					timestamp: 1n,
+					restarted: true,
 					inserts: [VALUES],
 					updates: [{ row: VALUES, oldRow: VALUES }],
 					deletes: [VALUES],
@@ -109,6 +110,7 @@ await test(
 		});
 		for await (const message of subscription) {
 			assert.equal(message.timestamp, 1n);
+			assert.equal(message.restarted, true);
 			assert.deepEqual(message.inserts.map(valuesOf), [VALUES]);
 			assert.deepEqual(message.updates.map(updateOf), [
 				{ row: VALUES, oldRow: VALUES },

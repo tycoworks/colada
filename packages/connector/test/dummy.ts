@@ -15,6 +15,7 @@ export const dummy: Database = {
 	async *subscribe(_subscription, signal) {
 		yield {
 			timestamp: now(),
+			restarted: false,
 			inserts: ROWS,
 			updates: [],
 			deletes: [],
@@ -26,6 +27,7 @@ export const dummy: Database = {
 			price += 0.25;
 			yield {
 				timestamp: now(),
+				restarted: false,
 				inserts: [],
 				updates: [{ row: apple(price), oldRow }],
 				deletes: [],

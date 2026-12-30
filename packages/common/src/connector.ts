@@ -1,12 +1,7 @@
 // Runs SQL on the app's database, through the connector
 import { fromJsonString } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
-import {
-	Code,
-	ConnectError,
-	createClient,
-	type Interceptor,
-} from "@connectrpc/connect";
+import { createClient, type Interceptor } from "@connectrpc/connect";
 import { createGrpcTransport } from "@connectrpc/connect-node";
 import { context, propagation } from "@opentelemetry/api";
 import { ConnectorService } from "@tycoworks/colada-protocol";
@@ -40,9 +35,10 @@ interface Subscription {
 	statement: Statement;
 	// The columns that identify a row, by name
 	key: string[];
-	// Whether the rows come first, before any changes
+	// Whether the rows come first when it starts, before any changes
 	snapshot: boolean;
-	// The time to start from, which an earlier batch gave. It's now if there's none.
+	// The time to carry on from, which an earlier batch gave, with only the changes after it. It starts again from now if
+	// the database can't go back that far.
 	from?: bigint | undefined;
 }
 
@@ -50,9 +46,11 @@ interface Subscription {
 export type Row = unknown[];
 
 // The changes the database made at one time. A subscription's first batch is its rows as inserts, and is empty when it
-// has none or leaves them out.
+// has none, leaves them out, or carries on from a time.
 export interface Batch<T> {
 	timestamp: bigint;
+	// Whether the subscription had to start again. Only its first batch can say so.
+	restarted: boolean;
 	changes: Changes<T>;
 }
 
@@ -99,8 +97,9 @@ export function connectTo(url: string): Connector {
 			const responses = client.subscribe(request, { signal });
 			try {
 				for await (const response of responses) {
-					const { timestamp } = response;
-					yield { timestamp, changes: mapChanges(response, toRow) };
+					const { timestamp, restarted } = response;
+					const changes = mapChanges(response, toRow);
+					yield { timestamp, restarted, changes };
 				}
 			} catch (error) {
 				// The caller left, which is how most subscriptions end, and not a failure
@@ -110,11 +109,6 @@ export function connectTo(url: string): Connector {
 			}
 		},
 	};
-}
-
-// Whether a subscription failed because the database no longer has the changes since the time it starts from
-export function isTooOld(error: unknown): boolean {
-	return error instanceof ConnectError && error.code === Code.OutOfRange;
 }
 
 // The same changes, with each row made into something else

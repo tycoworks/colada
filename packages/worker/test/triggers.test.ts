@@ -113,6 +113,7 @@ await test(
 		const before = await connector.subscribed();
 		await before.send({
 			timestamp: 1n,
+			restarted: false,
 			changes: { inserts: [], updates: [], deletes: [] },
 		});
 		stop();
@@ -173,6 +174,7 @@ await test(
 		const subscription = await connector.subscribed();
 		await subscription.send({
 			timestamp: 2n,
+			restarted: false,
 			changes: {
 				inserts: [APPLE],
 				updates: [
@@ -269,7 +271,7 @@ function symbolsOf({ inserts }: TradeChanges): string {
 // A batch with one new trade
 function booked(time: bigint, row: Row): Batch<Row> {
 	const changes = { inserts: [row], updates: [], deletes: [] };
-	return { timestamp: time, changes };
+	return { timestamp: time, restarted: false, changes };
 }
 
 // A trade as the app's code gets it

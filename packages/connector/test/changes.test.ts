@@ -42,7 +42,7 @@ async function batchesOf(
 	key = ID,
 ): Promise<Batch[]> {
 	const batches = [];
-	for await (const batch of toBatches(fetched(fetches), key)) {
+	for await (const batch of toBatches(fetched(fetches), key, false)) {
 		batches.push(batch);
 	}
 	return batches;
@@ -76,6 +76,7 @@ await test("the first batch has its rows as inserts", async () => {
 	assert.deepEqual(batches, [
 		{
 			timestamp: 1n,
+			restarted: false,
 			inserts: [
 				[1, "AAPL", 100],
 				[2, "MSFT", 50],
@@ -92,12 +93,22 @@ await test("the first batch comes even with no rows", async () => {
 	assert.deepEqual(batches[0].inserts, []);
 });
 
+await test("only the first batch says that the subscription started again", async () => {
+	const fetches = [[progress(1), added(5, "1", "AAPL", "100"), progress(6)]];
+	const batches = await Array.fromAsync(toBatches(fetched(fetches), ID, true));
+	assert.deepEqual(
+		batches.map(({ restarted }) => restarted),
+		[true, false],
+	);
+});
+
 await test("a later batch has its own timestamp", async () => {
 	const batches = await batchesOf([
 		[progress(1), added(5, "1", "AAPL", "100"), progress(6)],
 	]);
 	assert.deepEqual(batches[1], {
 		timestamp: 5n,
+		restarted: false,
 		inserts: [[1, "AAPL", 100]],
 		updates: [],
 		deletes: [],
@@ -114,7 +125,7 @@ await test("a batch waits until its timestamp is complete", async () => {
 		complete = true;
 		yield await Promise.resolve({ fields, rows: [progress(2)] });
 	}
-	for await (const { inserts } of toBatches(fetches(), ID)) {
+	for await (const { inserts } of toBatches(fetches(), ID, false)) {
 		assert.ok(complete);
 		assert.equal(inserts.length, 2);
 	}

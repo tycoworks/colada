@@ -2,10 +2,10 @@
 import type pg from "pg";
 import { toBatches, type Fetched, type SubscribeRow } from "./changes.ts";
 import { openConnections, run, type DatabaseSettings } from "./connections.ts";
-import { createMetrics } from "./metrics.ts";
+import { createMetrics, type Metrics } from "./metrics.ts";
 import {
 	InvalidStatementError,
-	TimestampTooOldError,
+	type Batch,
 	type Database,
 	type Row,
 	type Statement,
@@ -36,10 +36,7 @@ export function materialize(settings: DatabaseSettings): Database {
 			),
 		subscribe: (subscription, signal) =>
 			connections.forSubscription(signal, (connection) =>
-				toBatches(
-					metrics.trackDelay(readChanges(connection, subscription)),
-					subscription.key,
-				),
+				subscribe(connection, subscription, metrics),
 			),
 		check: async (signal) => {
 			await checks.forQuery(signal, (connection) =>
@@ -63,6 +60,34 @@ async function readRows(
 	return rows;
 }
 
+// Carries on from the subscription's timestamp, if it has one, or starts again if Materialize can't go back that far
+async function* subscribe(
+	connection: pg.ClientBase,
+	subscription: Subscription,
+	metrics: Metrics,
+): AsyncGenerator<Batch> {
+	const { statement, key, snapshot, from } = subscription;
+	const follow = (start: Subscription, restarted: boolean) =>
+		toBatches(
+			metrics.trackDelay(readChanges(connection, start)),
+			key,
+			restarted,
+		);
+	try {
+		yield* follow(subscription, false);
+	} catch (error) {
+		if (from === undefined || !isTooOld(error)) {
+			throw error;
+		}
+		await run(connection, { text: "ROLLBACK" });
+		yield* follow({ statement, key, snapshot }, true);
+	}
+}
+
+function isTooOld(error: unknown): boolean {
+	return error instanceof InvalidStatementError && error.message === TOO_OLD;
+}
+
 // Runs a statement in SUBSCRIBE, which sends its rows if they're wanted, and then every change. It's read through a
 // cursor, so a slow caller's changes wait in Materialize.
 async function* readChanges(
@@ -71,7 +96,7 @@ async function* readChanges(
 ): AsyncGenerator<Fetched> {
 	await openCursor(connection, subscription);
 	while (true) {
-		const fetched = await fetchRows(connection, subscription);
+		const fetched = await fetchRows(connection);
 		// There are none once the subscription has ended, as it does when its rows can never change
 		if (fetched.rows.length === 0) {
 			return;
@@ -91,27 +116,19 @@ async function openCursor(
 	await run(connection, { text: "BEGIN" });
 	// AS OF fails when the history doesn't go back that far, where AS OF AT LEAST would skip what's missing
 	const start = from === undefined ? "" : `AS OF ${String(from)}`;
+	const withRows = snapshot && from === undefined;
 	await run(connection, {
 		// The new line is for SQL that ends in a comment
-		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT ${String(snapshot)}, PROGRESS) ${start}`,
+		text: `DECLARE ${CURSOR} CURSOR FOR SUBSCRIBE (${sql}\n) WITH (SNAPSHOT ${String(withRows)}, PROGRESS) ${start}`,
 		values: params,
 	});
 }
 
 // Waits until there's at least one row. Materialize looks for the timestamp to start from here, and not when the
 // cursor opens.
-async function fetchRows(
-	connection: pg.ClientBase,
-	{ from }: Subscription,
-): Promise<Fetched> {
-	try {
-		return await run<SubscribeRow>(connection, {
-			text: `FETCH ${String(FETCH_SIZE)} ${CURSOR}`,
-			types: AS_TEXT,
-		});
-	} catch (error) {
-		const tooOld =
-			error instanceof InvalidStatementError && error.message === TOO_OLD;
-		throw from !== undefined && tooOld ? new TimestampTooOldError(from) : error;
-	}
+async function fetchRows(connection: pg.ClientBase): Promise<Fetched> {
+	return run<SubscribeRow>(connection, {
+		text: `FETCH ${String(FETCH_SIZE)} ${CURSOR}`,
+		types: AS_TEXT,
+	});
 }

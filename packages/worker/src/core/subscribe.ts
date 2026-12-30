@@ -2,7 +2,6 @@
 // it describes.
 import { keyOf, type Changes, type RowOf, type View } from "@tycoworks/colada";
 import {
-	isTooOld,
 	log,
 	type Batch,
 	type Connector,
@@ -13,29 +12,9 @@ import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 
-// Every change to a view since a time. It starts from now if there's no time, or if the database no longer has the
-// changes since then. The first batch has a time, but no changes.
+// Every change to a view since a time, or from now on if there's no time. The first batch has a time, but no changes. It
+// says so if the subscription had to start again, since the database couldn't go back that far.
 export async function* subscribe<V extends View>(
-	connector: Connector,
-	view: V,
-	from: bigint | undefined,
-	signal: AbortSignal,
-): AsyncGenerator<Batch<RowOf<V>>> {
-	try {
-		yield* changesSince(connector, view, from, signal);
-	} catch (error) {
-		if (!isTooOld(error)) {
-			throw error;
-		}
-		log.warn(
-			{ err: error, view: getViewName(view) },
-			"Changes were missed, since the database no longer has them",
-		);
-		yield* changesSince(connector, view, undefined, signal);
-	}
-}
-
-async function* changesSince<V extends View>(
 	connector: Connector,
 	view: V,
 	from: bigint | undefined,
@@ -48,8 +27,14 @@ async function* changesSince<V extends View>(
 		from,
 	};
 	const batches = connector.subscribe(subscription, signal);
-	for await (const { timestamp, changes } of batches) {
-		yield { timestamp, changes: await toChanges(view, changes) };
+	for await (const { timestamp, restarted, changes } of batches) {
+		if (restarted) {
+			log.warn(
+				{ view: getViewName(view) },
+				"Changes were missed, since the database no longer has them",
+			);
+		}
+		yield { timestamp, restarted, changes: await toChanges(view, changes) };
 	}
 }
 
