@@ -6,6 +6,7 @@ import {
 	type Row,
 	type Trigger,
 } from "@tycoworks/colada-sdk";
+import { gte } from "drizzle-orm";
 import {
 	bigint,
 	integer,
@@ -198,6 +199,39 @@ await test(
 		const inSchema = / from "risk"\."positions"$/;
 		assert.match(queries.mock.calls[0].arguments[0].sql, inSchema);
 		assert.match(subscription.statement.sql, inSchema);
+	},
+);
+
+await test(
+	"a trigger with a where only follows the rows that match it, and gets only those after missing changes",
+	TIMEOUT,
+	async (t) => {
+		const runs: string[] = [];
+		const { connector, startWorker } = setUp({
+			recordLarge: trigger({
+				view: trades,
+				where: gte(trades.quantity, 100n),
+				onResync: (_ctx, rows) => {
+					runs.push(...rows.map(({ symbol }) => symbol));
+				},
+				handler: () => undefined,
+			}),
+		});
+		const queries = t.mock.method(connector, "query", () =>
+			Promise.resolve([APPLE]),
+		);
+		startWorker();
+		const subscription = await connector.subscribed();
+		await subscription.send(empty(2n));
+		await subscription.send({ ...empty(5n), restarted: true });
+		const statement = {
+			sql: 'select "id", "symbol", "quantity", "booked_at" from "trades" where "trades"."quantity" >= $1',
+			params: [100n],
+		};
+		assert.deepEqual(subscription.statement, statement);
+		assert.deepEqual(subscription.key, ["id"]);
+		assert.deepEqual(queries.mock.calls[0].arguments, [statement]);
+		assert.deepEqual(runs, ["AAPL"]);
 	},
 );
 

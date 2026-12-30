@@ -1,5 +1,6 @@
 // A small example app
 import { app, mutation, trigger } from "@tycoworks/colada";
+import { isNotNull } from "drizzle-orm";
 import { integer, pgView, text } from "drizzle-orm/pg-core";
 
 // The database already has this view
@@ -18,6 +19,7 @@ const readGreetings = mutation({
 
 const logGreetings = trigger({
 	view: greetings,
+	where: isNotNull(greetings.message),
 	handler: (ctx, { inserts, updates, deletes }) => {
 		console.log(
 			`${inserts.length} greetings came, ${updates.length} changed, and ${deletes.length} left`,

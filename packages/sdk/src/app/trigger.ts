@@ -1,4 +1,5 @@
 import type { Changes } from "@tycoworks/colada-common";
+import type { SQL } from "drizzle-orm";
 import type { Context } from "./context.ts";
 import type { Row, View } from "./view.ts";
 
@@ -9,6 +10,11 @@ import type { Row, View } from "./view.ts";
 export interface Trigger<V extends View = View> {
 	/** The view it follows */
 	view: V;
+	/**
+	 * Which of the view's rows it follows, written as in Drizzle's own where. It follows them all without one. A row that
+	 * starts to match comes as an insert, and one that stops matching comes as a delete.
+	 */
+	where?: SQL | undefined;
 	// It's a method because TypeScript then lets one record hold triggers on different views
 	/**
 	 * Runs on all the changes made at one time, and finishes before the next ones. It can run more than once on the same
@@ -16,7 +22,7 @@ export interface Trigger<V extends View = View> {
 	 */
 	handler(ctx: Context, changes: Changes<Row<V>>): unknown;
 	/**
-	 * Runs on all the view's rows as they are now, when the app fell too far behind and missed changes. The changes after
+	 * Runs on all the rows it follows as they are now, when the app fell too far behind and missed changes. The changes after
 	 * that go to handler, which can get some that these rows already have.
 	 */
 	onResync(ctx: Context, rows: Row<V>[]): unknown;

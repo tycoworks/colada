@@ -7,22 +7,24 @@ import {
 	type RowValues,
 } from "@tycoworks/colada-common";
 import type { Changes, Row, View } from "@tycoworks/colada-sdk";
-import { getColumns, getViewName } from "drizzle-orm";
+import { getColumns, getViewName, type SQL } from "drizzle-orm";
 import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 
-// Every change to a view since a time, or from now on if there's no time. The first batch has a time, but no changes. It
-// says so if the subscription had to start again, since the database couldn't go back that far.
+// Every change to a view since a time, or from now on if there's no time. With a where, that's only the rows that match
+// it. The first batch has a time, but no changes. It says so if the subscription had to start again, since the database
+// couldn't go back that far.
 export async function* subscribe<V extends View>(
 	connector: Connector,
 	view: V,
+	where: SQL | undefined,
 	from: bigint | undefined,
 	heartbeatMs: number,
 	signal: AbortSignal,
 ): AsyncGenerator<Batch<Row<V>>> {
 	const subscription = {
-		statement: new QueryBuilder().select().from(view).toSQL(),
+		statement: new QueryBuilder().select().from(view).where(where).toSQL(),
 		key: keyOf(view),
 		snapshot: false,
 		from,

@@ -34,7 +34,7 @@ export function startTriggers(
 ): () => void {
 	const stopping = new AbortController();
 	const { signal } = stopping;
-	for (const [name, { view }] of Object.entries(triggers)) {
+	for (const [name, { view, where }] of Object.entries(triggers)) {
 		void keepSubscribed(name, signal, metrics, async () => {
 			const lastTime = await engine.run(
 				name,
@@ -45,7 +45,7 @@ export function startTriggers(
 			const since = TIME.parse(lastTime);
 			const batches = metrics.trackDelay(
 				name,
-				subscribe(connector, view, since, heartbeatMs, signal),
+				subscribe(connector, view, where, since, heartbeatMs, signal),
 			);
 			for await (const batch of batches) {
 				await engine.run(name, JobName.RunBatch, batch, signal);
@@ -76,7 +76,8 @@ export function toJobs(
 		const trigger = triggers[ctx.queue];
 		// A new trigger has nothing to miss
 		if (restarted && lastTime !== undefined) {
-			await trigger.onResync({ db }, await db.select().from(trigger.view));
+			const rows = await db.select().from(trigger.view).where(trigger.where);
+			await trigger.onResync({ db }, rows);
 		} else if (!isEmpty(changes)) {
 			await trigger.handler({ db }, changes);
 		}
