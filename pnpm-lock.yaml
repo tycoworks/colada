@@ -310,6 +310,9 @@ importers:
       '@tycoworks/colada-protocol':
         specifier: workspace:*
         version: link:../protocol
+      drizzle-orm:
+        specifier: 1.0.0-rc.6
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
 
   packages/connector:
     dependencies:

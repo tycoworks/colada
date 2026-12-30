@@ -12,15 +12,16 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 
 It comes before the gateway's new API, since both need the same views and tables. positions-app's page doesn't change until then. The order:
 
-1. App code reads with Drizzle's own queries.
-2. A `table`, and mutations that take arguments, and insert and update rows in Postgres.
+1. An app describes its views and tables with Drizzle, reads them with Drizzle's own queries, and can have a trigger follow a query.
+2. Mutations that take arguments, and insert and update rows in Postgres.
 3. Reading what the app has just written.
 4. Queues and timers.
 5. positions-app's backend moves over.
 
-- [ ] App code reads with Drizzle's own queries, where it can only get every row of a view today. Two mistakes to fix with it. A join's rows have the wrong type, and a filter on a `bigint` fails.
-- [ ] A `table`, which is a view that an app can also write to.
-- [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. It goes wrong the other way too, since bytes in a filter reach the database as different bytes. The connector and the worker each decide how a value is written, and no test joins the two.
+- [x] App code reads with Drizzle's own queries, where it could only get every row of a view.
+- [ ] An app describes its views and tables with Drizzle's own `pgView` and `pgTable`, in place of colada's `view` and `schema`, which also give a join's rows the wrong type. `colada build` refuses a view or a table that has no key, if a trigger or a client follows it.
+- [ ] A trigger follows a Drizzle query, and not only a whole view. To settle first: what the key is when a query joins or groups, and what a trigger does when its query is edited, since rows that match for the first time would be skipped.
+- [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. The connector and the worker each decide how a value is written, and no test joins the two.
 - [ ] Before the next release, `@tycoworks/colada-sdk` and `@tycoworks/colada-worker` have to be on npm, and trust this repo's release workflow. npm can only trust a workflow for a package that's already there, so each needs a first version published by hand. By npm's docs, the trust runs out after two days if nothing is published with it. Without this, a release stops halfway, after it has pushed the images and the chart.
 - [ ] `colada build` stops when a package that the app or its worker imports isn't there. Today it only warns, and the worker fails when it starts.
 - [ ] A mistake that `colada build` finds is printed as its message alone. Today it comes with Node's whole stack trace.
@@ -139,6 +140,7 @@ What comes next once colada is right, and what it takes for someone new to build
 - [ ] Work started by a view. positions-app gets a `limit_breaches` view, which lists positions over their limit, and a trigger on it that records an alert to acknowledge. It tests that no breach is missed or recorded twice, through restarts.
 - [ ] Scheduled work. positions-app saves positions and prices at a cutoff, and positions gain day P&L. It tests work that runs exactly once, even if a pod dies at the cutoff. A schedule is another kind of trigger, declared the same way with a time in place of a view. To settle first is what happens to a run that's late, one that starts before the last has finished, and one at an hour that the clocks skip or repeat.
 - [ ] An app can run on Postgres alone. A subscription runs its query again every second, or as often as the config says, and sends what's different. To settle first: a query that runs again can't start from an earlier time, so a row that comes and goes while the connector is down is lost. Postgres's own log of changes can, but only for tables, and for a few readers. The time of a batch can never go back, even when Postgres moves to a server whose clock is behind, or a trigger would skip the batch as one it has finished. The connector's code for Materialize also makes the batches and starts a subscription again, which any database needs, so that part moves out first.
+- [ ] A client's subscription follows a Drizzle query too, as a trigger does.
 - [ ] Mutations in an app without Restate, which is the only way to call a worker today.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.

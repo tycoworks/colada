@@ -9,6 +9,7 @@ import {
 	Health,
 	HealthCheckResponse_ServingStatus as ServingStatus,
 } from "@tycoworks/colada-protocol/health";
+import { encodeJsonParams } from "drizzle-orm/postgres/client/dist/encode";
 import { log } from "./log.ts";
 
 export interface Connector {
@@ -26,7 +27,7 @@ export interface Connector {
 // A SELECT, which names its parameters $1, $2, and so on
 export interface Statement {
 	sql: string;
-	// Each one can be anything JSON holds
+	// Each one can be null, text, a boolean, any number, a date, bytes, or a list of these. Anything else goes as JSON.
 	params: unknown[];
 }
 
@@ -151,9 +152,11 @@ const sendTrace: Interceptor = (next) => (request) => {
 function toRequest({ sql, params }: Statement) {
 	return {
 		sql,
-		params: params.map((param) =>
-			fromJsonString(ValueSchema, JSON.stringify(param)),
-		),
+		params: encodeJsonParams(params).map((param) => {
+			// JSON has no NaN or infinity, so every number goes as text
+			const value = typeof param === "number" ? String(param) : param;
+			return fromJsonString(ValueSchema, JSON.stringify(value));
+		}),
 	};
 }
 

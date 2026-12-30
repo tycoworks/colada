@@ -132,6 +132,25 @@ await test(
 );
 
 await test(
+	"a service's numbers and bytes reach the database as text, and null stays null",
+	TIMEOUT,
+	async (t) => {
+		const calls: unknown[] = [];
+		const { url, stop } = await start({
+			...dummy,
+			query({ params }) {
+				calls.push(params);
+				return Promise.resolve([]);
+			},
+		});
+		t.after(stop);
+		const params = [1n, NaN, Infinity, new Uint8Array([1, 255]), null];
+		await connectTo(url).query({ sql: SQL, params });
+		assert.deepEqual(calls, [["1", "NaN", "Infinity", "\\x01ff", null]]);
+	},
+);
+
+await test(
 	"all of a service's subscription reaches the database, and all of each batch reaches the service",
 	TIMEOUT,
 	async (t) => {
