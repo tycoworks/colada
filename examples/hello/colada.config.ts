@@ -18,4 +18,5 @@ export default config({
 		retentionDays: 30,
 	}),
 	gateway: { port: 4000, ui: true },
+	triggers: { heartbeatMs: 60_000 },
 });

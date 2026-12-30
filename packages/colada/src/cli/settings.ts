@@ -28,6 +28,7 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 		.strictObject({ url: HTTP_URL, port: PORT, retentionDays: LIMIT })
 		.optional(),
 	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
+	triggers: z.strictObject({ heartbeatMs: LIMIT }).optional(),
 });
 
 // TypeScript checks an app where it's written, so nothing here does

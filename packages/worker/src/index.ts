@@ -30,6 +30,7 @@ export async function start(name: string, app: App): Promise<void> {
 			triggers,
 			connector,
 			engine,
+			settings.HEARTBEAT_MS,
 			createSubscriptionFailureCounter(),
 		);
 		return () => {

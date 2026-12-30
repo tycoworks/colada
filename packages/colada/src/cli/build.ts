@@ -60,22 +60,25 @@ function gateway(
 	};
 }
 
-function worker(
-	{ api, triggers }: App,
-	{ database, engine }: Config,
-): Service | undefined {
+function worker({ api, triggers }: App, config: Config): Service | undefined {
 	if (isEmpty(api.mutations) && isEmpty(triggers)) {
 		return undefined;
 	}
-	if (engine === undefined) {
+	if (config.engine === undefined) {
 		throw new Error(
 			"Mutations and triggers need an engine. Add 'engine' to the config.",
 		);
 	}
-	if (database === undefined && !isEmpty(triggers)) {
+	if (config.database === undefined && !isEmpty(triggers)) {
 		throw new Error("Triggers need a database. Add 'database' to the config.");
 	}
-	return { name: ServiceName.Worker, settings: engine };
+	if (config.triggers === undefined && !isEmpty(triggers)) {
+		throw new Error("Triggers need heartbeats. Add 'triggers' to the config.");
+	}
+	return {
+		name: ServiceName.Worker,
+		settings: { ...config.engine, ...config.triggers },
+	};
 }
 
 function isEmpty(record: object = {}): boolean {

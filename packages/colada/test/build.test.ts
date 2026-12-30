@@ -194,8 +194,8 @@ function connector(settings: typeof SETTINGS) {
 	return deployment("hello-connector", { containers: [container] });
 }
 
-// The worker's, which Restate's operator makes into a Deployment
-const WORKER_DEPLOYMENT = {
+// The worker's, which Restate's operator makes into a Deployment, with how often its triggers get heartbeats
+const worker = (heartbeatMs: string) => ({
 	kind: "RestateDeployment",
 	metadata: { name: "hello" },
 	spec: {
@@ -214,6 +214,7 @@ const WORKER_DEPLOYMENT = {
 							METRICS_PORT: "9464",
 							RESTATE_URL: "http://restate.restate:8080",
 							RETENTION_DAYS: "30",
+							HEARTBEAT_MS: heartbeatMs,
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
 							CONNECTOR_URL: "http://hello-connector:50051",
@@ -225,7 +226,7 @@ const WORKER_DEPLOYMENT = {
 			},
 		},
 	},
-};
+});
 
 await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
@@ -252,7 +253,7 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 		},
 		connector(SETTINGS),
 		GATEWAY_DEPLOYMENT,
-		WORKER_DEPLOYMENT,
+		worker("60000"),
 	]);
 	assert.equal(installed.length, 6);
 });
@@ -264,7 +265,7 @@ await test("the chart runs only what an app needs", () => {
 	});
 	assert.partialDeepStrictEqual(manifests(ONLY_TRIGGERS), [
 		connector(SETTINGS),
-		WORKER_DEPLOYMENT,
+		worker("60000"),
 	]);
 	// Those two, and the connector's Service
 	assert.equal(manifests(ONLY_TRIGGERS).length, 3);
@@ -273,10 +274,10 @@ await test("the chart runs only what an app needs", () => {
 		app: changedApp(NO_DATABASE, noViews, "{}"),
 		config: changedConfig(
 			NO_DATABASE,
-			"database: undefined, gateway: undefined",
+			"database: undefined, gateway: undefined, triggers: undefined",
 		),
 	});
-	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
+	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [worker("0")]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
 	build(NO_MUTATIONS, {
@@ -296,6 +297,7 @@ await test("the config has what the app needs", () => {
 		database: /Queries and subscriptions need a database/,
 		engine: /Mutations and triggers need an engine/,
 		gateway: /Queries and subscriptions need a gateway/,
+		triggers: /Triggers need heartbeats/,
 	};
 	for (const [part, message] of Object.entries(missing)) {
 		const config = changedConfig(WRONG, `${part}: undefined`);

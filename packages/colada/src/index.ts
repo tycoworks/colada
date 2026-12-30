@@ -12,3 +12,4 @@ export { config, type Config } from "./config/config.ts";
 export type { Database } from "./config/database.ts";
 export type { Engine } from "./config/engine.ts";
 export type { Gateway } from "./config/gateway.ts";
+export type { Triggers } from "./config/triggers.ts";

@@ -7,6 +7,8 @@ export const SETTINGS = SERVICE.extend({
 	...CONNECTOR_CLIENT.shape,
 	RESTATE_URL: z.url(),
 	RETENTION_DAYS: z.coerce.number().int().positive(),
+	// An app with no triggers gets 0, which nothing reads
+	HEARTBEAT_MS: z.coerce.number().int().nonnegative(),
 });
 
 // The engine's settings, under the names the app's config gives them

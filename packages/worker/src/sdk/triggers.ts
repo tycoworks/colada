@@ -28,6 +28,7 @@ export function startTriggers(
 	triggers: Record<string, Trigger>,
 	connector: Connector,
 	engine: Engine,
+	heartbeatMs: number,
 	countFailure: (trigger: string) => void,
 ): () => void {
 	const stopping = new AbortController();
@@ -41,7 +42,7 @@ export function startTriggers(
 				signal,
 			);
 			const since = TIME.parse(lastTime);
-			const batches = subscribe(connector, view, since, signal);
+			const batches = subscribe(connector, view, since, heartbeatMs, signal);
 			for await (const batch of batches) {
 				await engine.run(name, JobName.RunBatch, batch, signal);
 			}

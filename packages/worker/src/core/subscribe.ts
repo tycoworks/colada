@@ -12,16 +12,13 @@ import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 
-// How long a view can be quiet before a heartbeat gives its latest time, so there's always a recent one to carry on
-// from. For a trigger each one is a job, so they don't come more often.
-const HEARTBEAT_MS = 60_000;
-
 // Every change to a view since a time, or from now on if there's no time. The first batch has a time, but no changes. It
 // says so if the subscription had to start again, since the database couldn't go back that far.
 export async function* subscribe<V extends View>(
 	connector: Connector,
 	view: V,
 	from: bigint | undefined,
+	heartbeatMs: number,
 	signal: AbortSignal,
 ): AsyncGenerator<Batch<Row<V>>> {
 	const subscription = {
@@ -29,7 +26,7 @@ export async function* subscribe<V extends View>(
 		key: [keyOf(view)],
 		snapshot: false,
 		from,
-		heartbeatMs: HEARTBEAT_MS,
+		heartbeatMs,
 	};
 	const batches = connector.subscribe(subscription, signal);
 	for await (const { timestamp, restarted, changes } of batches) {

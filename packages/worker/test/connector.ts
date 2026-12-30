@@ -11,6 +11,8 @@ interface TestConnector extends Connector {
 interface Subscription {
 	// The time the worker asked to start from
 	from: bigint | undefined;
+	// How long it said the view can be quiet before a heartbeat
+	heartbeatMs: number | undefined;
 	// Sends a batch, and waits until the worker has finished with it. Throws if the subscription has already ended.
 	send(batch: Batch<RowValues>): Promise<void>;
 	// Ends it with an error
@@ -31,7 +33,7 @@ export function createConnector(rows: RowValues[]): TestConnector {
 	return {
 		isReady: () => Promise.resolve(true),
 		query: () => Promise.resolve(rows),
-		async *subscribe({ from }, signal) {
+		async *subscribe({ from, heartbeatMs }, signal) {
 			const batches = new ReadableStream<Sent>({
 				start(controller) {
 					signal?.addEventListener("abort", () => {
@@ -39,6 +41,7 @@ export function createConnector(rows: RowValues[]): TestConnector {
 					});
 					void writer.write({
 						from,
+						heartbeatMs,
 						send: (batch) =>
 							new Promise((finish) => {
 								controller.enqueue({ batch, finish });

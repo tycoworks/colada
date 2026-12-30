@@ -17,6 +17,7 @@ import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
 
 const TIMEOUT = { timeout: 5000 };
+const HEARTBEAT_MS = 1000;
 
 const trades = pgView("trades", {
 	id: integer().primaryKey(),
@@ -83,6 +84,17 @@ await test(
 		startWorker();
 		const after = await connector.subscribed();
 		assert.equal(after.from, 3n);
+	},
+);
+
+await test(
+	"a trigger asks for heartbeats as often as it's told to",
+	TIMEOUT,
+	async () => {
+		const { connector, startWorker } = setUp({ recordTrades: recordIn([]) });
+		startWorker();
+		const subscription = await connector.subscribed();
+		assert.equal(subscription.heartbeatMs, HEARTBEAT_MS);
 	},
 );
 
@@ -293,7 +305,8 @@ function setUp(triggers: Record<string, Trigger>, latest = triggers) {
 	return {
 		connector,
 		failures,
-		startWorker: () => startTriggers(triggers, connector, engine, countFailure),
+		startWorker: () =>
+			startTriggers(triggers, connector, engine, HEARTBEAT_MS, countFailure),
 	};
 }
 

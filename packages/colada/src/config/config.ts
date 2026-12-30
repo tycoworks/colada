@@ -2,6 +2,7 @@
 import type { Database } from "./database.ts";
 import type { Engine } from "./engine.ts";
 import type { Gateway } from "./gateway.ts";
+import type { Triggers } from "./triggers.ts";
 
 export interface Config {
 	// Holds the app's views
@@ -10,6 +11,8 @@ export interface Config {
 	engine?: Engine;
 	// Serves the app's clients
 	gateway?: Gateway;
+	// How the app's triggers follow their views
+	triggers?: Triggers;
 }
 
 export function config(definition: Config): Config {
