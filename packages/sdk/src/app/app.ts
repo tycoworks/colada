@@ -1,4 +1,4 @@
-import type { Mutation } from "./mutation.ts";
+import type { Fn } from "./fn.ts";
 import type { Trigger } from "./trigger.ts";
 import type { View } from "./view.ts";
 
@@ -12,8 +12,8 @@ export interface App {
 		queries?: Record<string, View>;
 		/** The views clients can subscribe to */
 		subscriptions?: Record<string, View>;
-		/** The mutations clients can call */
-		mutations?: Record<string, Mutation>;
+		/** The functions clients can call */
+		functions?: Record<string, Fn>;
 	};
 	/** What runs when a view changes, each under a name of its own. One that's renamed starts again from now. */
 	triggers?: Record<string, Trigger>;

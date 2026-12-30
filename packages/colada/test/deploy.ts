@@ -134,7 +134,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 		assert.deepEqual(await firstMessage(answer), { data });
 	});
 
-	await test("runs a mutation", async (t) => {
+	await test("runs a function", async (t) => {
 		const restate = await forward(t, "restate", "restate", 8080);
 		const response = await fetch(`${restate}/hello/readGreetings`, {
 			method: "POST",

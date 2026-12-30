@@ -23,7 +23,7 @@ const DROPPED = "build/dropped";
 const HELLO = "build/hello";
 const TEXT = "build/text";
 const NO_DATABASE = "build/no-database";
-const NO_MUTATIONS = "build/no-mutations";
+const NO_FUNCTIONS = "build/no-functions";
 const ONLY_TRIGGERS = "build/only-triggers";
 const PORTS = "build/ports";
 const VIEWS = "build/views";
@@ -303,7 +303,7 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 await test("the chart runs only what an app needs", () => {
 	const noViews = "queries: {}, subscriptions: {}";
 	build(ONLY_TRIGGERS, {
-		app: changedApp(ONLY_TRIGGERS, `${noViews}, mutations: {}`),
+		app: changedApp(ONLY_TRIGGERS, `${noViews}, functions: {}`),
 	});
 	assert.partialDeepStrictEqual(manifests(ONLY_TRIGGERS), [
 		connector(SETTINGS),
@@ -322,21 +322,21 @@ await test("the chart runs only what an app needs", () => {
 	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [worker("0")]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
-	build(NO_MUTATIONS, {
+	build(NO_FUNCTIONS, {
 		app: changedApp(
-			NO_MUTATIONS,
-			"queries: undefined, mutations: undefined",
+			NO_FUNCTIONS,
+			"queries: undefined, functions: undefined",
 			"undefined",
 		),
-		config: changedConfig(NO_MUTATIONS, "engine: undefined"),
+		config: changedConfig(NO_FUNCTIONS, "engine: undefined"),
 	});
 	// All but the worker's one
-	assert.equal(manifests(NO_MUTATIONS).length, 5);
+	assert.equal(manifests(NO_FUNCTIONS).length, 5);
 });
 
 await test("an app that stops needing a worker loses its old one's files", () => {
 	build(DROPPED);
-	const app = changedApp(DROPPED, "mutations: undefined", "undefined");
+	const app = changedApp(DROPPED, "functions: undefined", "undefined");
 	build(DROPPED, { app });
 	assert.deepEqual(readdirSync(join(DROPPED, BUILT)), ["values.yaml"]);
 });
@@ -344,7 +344,7 @@ await test("an app that stops needing a worker loses its old one's files", () =>
 await test("the config has what the app needs", () => {
 	const missing = {
 		database: /Queries and subscriptions need a database/,
-		engine: /Mutations and triggers need an engine/,
+		engine: /Functions and triggers need an engine/,
 		gateway: /Queries and subscriptions need a gateway/,
 		triggers: /Triggers need heartbeats/,
 	};
@@ -613,8 +613,8 @@ const MISTAKES: [string, string, RegExp][] = [
 		/'items' is one view in queries and another in subscriptions/,
 	],
 	[
-		"a mutation's name with a dash",
-		`mutations: { "book-trade": { handler: () => undefined } }`,
+		"a function's name with a dash",
+		`functions: { "book-trade": { handler: () => undefined } }`,
 		/The name 'book-trade' can't be used/,
 	],
 ];

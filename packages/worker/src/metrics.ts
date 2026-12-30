@@ -7,25 +7,25 @@ import {
 	type Batch,
 	type Connector,
 } from "@tycoworks/colada-common";
-import type { Mutation, Trigger } from "@tycoworks/colada-sdk";
+import type { Fn, Trigger } from "@tycoworks/colada-sdk";
 
 // Runs something, and counts it with these labels
 type CountRun = <T>(labels: Attributes, run: () => Promise<T>) => Promise<T>;
 
 export type SubscriptionMetrics = ReturnType<typeof createSubscriptionMetrics>;
 
-// The same mutations, with each run counted
-export function countMutations(
-	mutations: Record<string, Mutation>,
-): Record<string, Mutation> {
-	const countRun = createRunCounter("mutation");
+// The same functions, with each run counted
+export function countFunctions(
+	functions: Record<string, Fn>,
+): Record<string, Fn> {
+	const countRun = createRunCounter("function");
 	return Object.fromEntries(
-		Object.entries(mutations).map(([name, mutation]) => [
+		Object.entries(functions).map(([name, fn]) => [
 			name,
 			{
-				...mutation,
+				...fn,
 				handler: (ctx) =>
-					countRun({ mutation: name }, async () => await mutation.handler(ctx)),
+					countRun({ function: name }, async () => await fn.handler(ctx)),
 			},
 		]),
 	);

@@ -1,5 +1,5 @@
 // A small example app
-import { app, mutation, trigger } from "@tycoworks/colada";
+import { app, fn, trigger } from "@tycoworks/colada";
 import { eq } from "drizzle-orm";
 import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
 
@@ -14,7 +14,7 @@ const greetings = pgView("greetings", {
 	language: language(),
 }).existing();
 
-const readGreetings = mutation({
+const readGreetings = fn({
 	handler: async (ctx) => {
 		const rows = await ctx.db.select().from(greetings);
 		console.log(`Read ${rows.length} greetings`);
@@ -42,7 +42,7 @@ export default app({
 	api: {
 		queries: { greetings },
 		subscriptions: { greetings },
-		mutations: { readGreetings },
+		functions: { readGreetings },
 	},
 	triggers: { logGreetings },
 });

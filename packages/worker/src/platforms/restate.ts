@@ -1,4 +1,4 @@
-// Runs mutations and queues on Restate, which calls the worker each time there's something to run
+// Runs functions and queues on Restate, which calls the worker each time there's something to run
 import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
 import {
@@ -28,13 +28,13 @@ const SERDE: restate.Serde<unknown> = {
 export async function connectToRestate(
 	{ url, port, retentionDays, handlerTimeoutMs }: EngineSettings,
 	app: string,
-	mutations: Record<string, () => Promise<unknown>>,
+	functions: Record<string, () => Promise<unknown>>,
 	jobs: Record<string, Job>,
 ): Promise<Engine> {
 	const queues = `${app}-queues`;
 	const services = [
-		// Runs its calls side by side. A client calls each mutation at /<app>/<mutation>.
-		restate.service({ name: app, handlers: mutations }),
+		// Runs its calls side by side. A client calls each function at /<app>/<function>.
+		restate.service({ name: app, handlers: functions }),
 		// Runs one call at a time for each key, so each queue is a key. A finished job is forgotten straight away, since its
 		// input can be large.
 		restate.object({

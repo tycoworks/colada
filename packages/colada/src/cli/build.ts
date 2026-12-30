@@ -10,7 +10,7 @@ import { bundleWorker } from "./worker.ts";
 
 // The folder a build writes to. It's colada's own, so a build can clear what's there.
 export const DIR = ".colada";
-// What an app or a mutation can be called, since an engine can refuse other names once the worker is running. A dash is
+// What an app or a function can be called, since an engine can refuse other names once the worker is running. A dash is
 // kept for the names that the worker makes from an app's.
 const NAME = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 
@@ -36,9 +36,9 @@ export async function build(
 	await writeValues(DIR, services);
 }
 
-// Throws if the app or one of its mutations has a name that can't be used
-function checkNames({ name: app, api: { mutations = {} } }: App): void {
-	const names = [app, ...Object.keys(mutations)];
+// Throws if the app or one of its functions has a name that can't be used
+function checkNames({ name: app, api: { functions = {} } }: App): void {
+	const names = [app, ...Object.keys(functions)];
 	const misnamed = names.find((name) => !NAME.test(name));
 	if (misnamed !== undefined) {
 		throw new Error(
@@ -109,12 +109,12 @@ function gateway(
 }
 
 function worker({ api, triggers }: App, config: Config): Service | undefined {
-	if (isEmpty(api.mutations) && isEmpty(triggers)) {
+	if (isEmpty(api.functions) && isEmpty(triggers)) {
 		return undefined;
 	}
 	if (config.engine === undefined) {
 		throw new Error(
-			"Mutations and triggers need an engine. Add 'engine' to the config.",
+			"Functions and triggers need an engine. Add 'engine' to the config.",
 		);
 	}
 	if (config.database === undefined && !isEmpty(triggers)) {

@@ -1,7 +1,7 @@
 {
 	"name": "@tycoworks/colada-sdk",
 	"version": "0.1.0-alpha.2",
-	"description": "Describes a colada app: its views, mutations, and triggers, and what it runs on.",
+	"description": "Describes a colada app: its views, functions, and triggers, and what it runs on.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"

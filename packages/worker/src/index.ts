@@ -1,11 +1,11 @@
 // The worker, which runs an app's code. App code never imports it.
 import { connectTo, runService } from "@tycoworks/colada-common";
-import type { App, Db, Mutation } from "@tycoworks/colada-sdk";
+import type { App, Db, Fn } from "@tycoworks/colada-sdk";
 import { startTriggers, toJobs } from "./app/triggers.ts";
-import { mutation } from "./core/mutation.ts";
+import { fn } from "./core/fn.ts";
 import { createDb } from "./core/query.ts";
 import {
-	countMutations,
+	countFunctions,
 	countQueries,
 	countTriggers,
 	createSubscriptionMetrics,
@@ -13,17 +13,17 @@ import {
 import { connectToRestate } from "./platforms/restate.ts";
 import { SETTINGS, toEngine } from "./settings.ts";
 
-// Runs the app's mutations and triggers under its name
+// Runs the app's functions and triggers under its name
 export async function start(app: App): Promise<void> {
 	await runService(SETTINGS, async (settings) => {
 		const connector = connectTo(settings.CONNECTOR_URL);
 		const db = createDb(countQueries(connector));
-		const mutations = countMutations(app.api.mutations ?? {});
+		const functions = countFunctions(app.api.functions ?? {});
 		const triggers = countTriggers(app.triggers ?? {});
 		const engine = await connectToRestate(
 			toEngine(settings),
 			app.name,
-			toFunctions(mutations, db),
+			toHandlers(functions, db),
 			toJobs(triggers, db),
 		);
 		const stopTriggers = startTriggers(
@@ -40,15 +40,15 @@ export async function start(app: App): Promise<void> {
 	});
 }
 
-// The app's mutations, each as a function that the engine can call by its name
-function toFunctions(
-	mutations: Record<string, Mutation>,
+// The app's functions, each as the engine calls it, by its name
+function toHandlers(
+	functions: Record<string, Fn>,
 	db: Db,
 ): Record<string, () => Promise<unknown>> {
 	return Object.fromEntries(
-		Object.entries(mutations).map(([name, definition]) => [
+		Object.entries(functions).map(([name, definition]) => [
 			name,
-			() => mutation(definition, db),
+			() => fn(definition, db),
 		]),
 	);
 }
