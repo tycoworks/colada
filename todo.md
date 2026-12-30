@@ -35,12 +35,11 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] The build checks the column types of a trigger's view, as it does for a view that clients read, since a list reaches the handler as text today.
 - [ ] A metric of how far behind each trigger is, which is the time from a change to its trigger finishing with it. It keeps going up while a trigger is stuck, as the connector's delay does, so that's the first place it shows.
 - [ ] A subscription can start from an earlier time, so a client that reconnects misses nothing, as a worker that restarts does today. Materialize keeps a view's history for as long as it's told to, which is a private preview, and the connector starts from there. A client sends back the last time it was given. A client whose time is too old gets every row again, and is told so. To settle first:
-  - How the time moves on while nothing changes, so a quiet view's isn't too old to start from.
   - What happens to a batch whose values can't be read. The worker tries it again every second today, until the history runs out, and then runs the trigger's `onResync`, as it does for any changes it missed.
   - How big a batch can be. Its rows go through Restate, so one change to a great many rows could be more than Restate takes. Nobody has checked.
   - How a service notices that the connector has gone. One whose machine vanishes leaves a subscription waiting forever today.
   - What to do about a trigger that's stuck for a long time. The worker's call to Restate gives up after five minutes, which is Node's limit, so it subscribes and asks again, and each time leaves another call waiting in Restate. Once a trigger is stuck for longer than the history goes back, it misses changes, and its `onResync` runs when it's free again.
-  - Who turns the history on, and how.
+  - Who turns the history on, and how. It has to go back much further than the time between heartbeats, since that's how often a trigger on a quiet view saves its time.
   - What a trigger does on a view whose rows can never change. Materialize gives the last time there is, so a trigger that saves it hears nothing more, even once the view is replaced by one that does change.
 - [ ] Metrics for queues, by the names the app gives them. How many mutations wait in each, how long the oldest has waited, and how many wait for a person or a timer. Only Restate knows what's waiting, so the worker asks it for those, and leaves the rest of its metrics alone.
 - [ ] positions-app's whole trade runs on colada, in the test environment. It splits into handlers, gateway, views, and `enums.ts`, and gets simpler.
@@ -130,6 +129,7 @@ What it takes to run colada in production, and what happens when something goes 
 - [ ] A limit on the size of a subscription's first batch, which is held in memory whole.
 - [ ] A time limit on a query. One that never finishes holds its connection until its client leaves. The gRPC library has a limit for each call, but check that Materialize stops the work too.
 - [ ] More than one copy of each service, and upgrades while subscriptions are open.
+- [ ] Two new workers that start a new trigger at the same moment agree on when it starts from. Each one goes by its own "now" today, so a change between the two can be skipped.
 - [ ] An old version of the worker that's still finishing its calls works with everything that's new around it. Restate's operator keeps one running until it's done, which could take days once there are timers. To settle first:
   - It has the connector's old address, so changing the connector's port at install cuts it off.
   - A new connector has to understand its calls. buf, which writes the contract's code, can also check that a change to the contract doesn't break them.
