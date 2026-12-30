@@ -13,9 +13,12 @@ It's all built. Its README and tycostream's last release come at the end of phas
 Everything positions-app's backend does today runs on colada, from booking a trade to approving it. It's deployed in the test environment.
 
 - [ ] positions-app's reads run on a released colada, in one change that doesn't depend on this repo. It waits for the gateway's new API, so that its page changes once.
-- [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work.
+- [ ] Filters, sorts, and limits when app code queries a view, which gives every row today. The filters need types of our own, since Drizzle's refuse some that work. To settle first: whether an app writes its views with Drizzle's `pgView`, as it does today, or with a `view` of colada's own that keeps Drizzle inside. Hovering over a view shows about 30 lines of Drizzle's types today.
 - [ ] A core that the SDK and the gateway share: the views, and turning a filter, sort, or limit into SQL. It moves out of the gateway, which keeps its API. The gateway's checks on names move too, so the build makes them. To settle first: whether the two share one type for a view, and whether the gateway reads `schema.yaml` or the app's built `views.ts`.
 - [ ] An app that drops its mutations loses its old worker's files, which stay in the build folder today. `@tycoworks/colada-worker` gets published from then on.
+- [ ] `@tycoworks/colada` brings the worker with it. Today an app has to install `@tycoworks/colada-worker` itself, though its own code never imports it. The worker imports `@tycoworks/colada`, so the package has to be split first. It comes before the worker is published.
+- [ ] `colada build` stops when a package that the app or its worker imports isn't there. Today it only warns, and the worker fails when it starts.
+- [ ] An app can use a TypeScript `enum`, and import its own files without `.ts`. `colada build` runs the app's file in Node to read it, and Node refuses both, so it should bundle the app first and read the bundle. positions-app has an `enum`, so this comes before it moves over.
 - [ ] The connector writes to its database as well as reading from it, starting with Materialize. A transaction there can only insert, and only into one table, so changing two things together needs Postgres.
 - [ ] Postgres is a database the connector can use, beside Materialize, so an app can run on Postgres alone. A subscription runs its query again every second, or as often as the config says, and sends what's different. To settle first: a query that runs again can't start from an earlier time, so a row that comes and goes while the connector is down is lost. Postgres's own log of changes can, but only for tables, and for a few readers. A database that streams may need an interface of its own.
 - [ ] An app's config names a primary database, which it writes to, and a replica, which it reads from, or one database for both. App code uses them as one `db`.
@@ -27,6 +30,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
   - `GET /positions?status=eq.Booked&order=price.desc&limit=50` gives a view's rows, and `POST /rpc/requestTrade` calls a mutation. Errors have PostgREST's fields.
   - `GET /positions/changes` streams a view's rows and then its changes, as server-sent events, and takes the same filters. Each change has the fields Supabase gives one, `type`, `record`, and `old_record`. A message has every change made at one time, and the time is its id, so a browser that reconnects sends back the last one it got. Supabase's own stream doesn't send the rows first, and its docs have no way to carry on after a lost connection.
   - Rows are flat, so a join is a view, and positions-app needs one of positions with their limits. Nested lists and relationships go, and so do the failures in phase 4 that come from them.
+  - A mutation can return a `bigint`. Restate writes a mutation's result as JSON, which has no way to hold one, so a mutation that returns a view's rows fails if a column is a `bigint`.
   - To settle first: what serves it in place of Hive Gateway, which also decides which websites can read it, and has a plugin that checks logins. What the gateway's `ui` setting shows, which could come from the OpenAPI description that PostgREST gives at `/`. How a client sends a filter that's too long for an address. How a page opens more than six streams, which is all a browser allows a site without HTTP/2, and HTTP/2 needs TLS.
 - [ ] The build checks the column types of a trigger's view, as it does for a view that clients read, since a list reaches the handler as text today.
 - [ ] A metric of how far behind each trigger is, which is the time from a change to its trigger finishing with it. It keeps going up while a trigger is stuck, as the connector's delay does, so that's the first place it shows.
@@ -69,10 +73,13 @@ What it takes for someone new to build their own app on colada, from the SDK's s
 - [ ] Drizzle tables and views generated from the databases. For now the app writes them by hand. Drizzle's own tool reads parts of Postgres's catalog that Materialize doesn't list, so check first whether it works there.
 - [ ] Make clear what the SDK exposes and how it works.
 - [ ] Cut the levels of indirection, and hide Drizzle from app code.
+- [ ] `@tycoworks/colada` exports only what an app needs. `keyOf` is there for the worker alone.
+- [ ] The port that Restate calls the worker on is set in the chart, and not in the app's config, as the connector's is.
 - [ ] Defaults and shortcuts, as a layer on the explicit API.
 - [ ] An app can describe its own API, beside the default one. Each query and subscription is a view, as it is today, or a description of what clients get, such as which columns they can filter by, or whether an update comes with the row as it was before. Those are settings, so the gateway stays the same for every app. Anything that takes code runs in the worker, as a mutation does. Each setting waits until an app needs it.
 - [ ] `colada build` checks the types of an app and its config before it builds them, and stops if TypeScript finds a mistake. Node ignores types, so an app that writes `query` in place of `queries` builds today without its gateway, and without a word.
 - [ ] `colada build` works when a link leads to the folder it writes to, as with `/tmp` on a Mac. Today it stops, because it looks for the app from the wrong place.
+- [ ] A mistake that `colada build` finds is printed as its message alone. Today it comes with Node's whole stack trace.
 - [ ] A setting has the same name at install as in the app's config. The database's host is `database.host` in the config and `connector.database.host` at install today, so whoever installs an app has to know which service each setting belongs to.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] A typed client. For queries and mutations, standard tools make one from an API's OpenAPI description, so that part may only need docs.
