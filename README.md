@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Colada logo" width="200">
+  <img src="docs/assets/logo.svg" alt="Colada logo" width="96">
 </p>
 
 <h1 align="center">Colada</h1>

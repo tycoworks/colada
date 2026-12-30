@@ -43,7 +43,7 @@ Clients read and write an app's data over plain HTTP, and GraphQL goes. position
 1. The gateway's new API.
 2. The SDK's final form.
 3. Correctness, which is failures, triggers, and proof.
-4. The README, and tycostream's last release.
+4. The README.
 
 ### The gateway
 
@@ -129,7 +129,6 @@ How an app is written gets settled here. Later features add to it, and don't cha
 ### The release
 
 - [ ] The README takes someone from nothing to a running app, using the example with only reads. npm shows each package's own README, and none of them has one yet. It says that an app goes into the namespace Helm installs it in, that the secret with the database's password has to be in that namespace too, and that a database in another namespace needs that in its host, such as `materialize.environment`. It says that colada is still changing, and links to the form for reporting a problem. It says to keep `.colada` out of git. It says that each copy of an app, such as dev and prod, needs a Restate of its own, since Restate knows an app by its name. It says that an app's `tsconfig.json` has to turn on `skipLibCheck`, or TypeScript finds about 50 mistakes in Drizzle's own types. It lists the settings that the database needs, such as strict serializable reads in Materialize, which is the default. It lists what's set at install and not in the app's config, which is where traces go and how much each service logs, and says where Prometheus finds the metrics. It says to turn on tracing in Restate too, since without it each run of a mutation is in a trace of its own. It says that Restate has to let the app's namespace in, since the worker calls Restate to run the triggers.
-- [ ] tycostream gets its last release.
 
 ## Phase 4: New features and onboarding
 
