@@ -1,5 +1,10 @@
 // A stand-in for the connector, whose queries give the same rows, and whose subscriptions send what a test gives them
-import type { Batch, Connector, RowValues } from "@tycoworks/colada-common";
+import type {
+	Batch,
+	Connector,
+	RowValues,
+	Statement,
+} from "@tycoworks/colada-common";
 import assert from "node:assert/strict";
 import { ReadableStream, TransformStream } from "node:stream/web";
 
@@ -9,6 +14,10 @@ interface TestConnector extends Connector {
 }
 
 interface Subscription {
+	// The SELECT it follows
+	statement: Statement;
+	// The columns it said are the view's key
+	key: string[];
 	// The time the worker asked to start from
 	from: bigint | undefined;
 	// How long it said the view can be quiet before a heartbeat
@@ -33,13 +42,15 @@ export function createConnector(rows: RowValues[]): TestConnector {
 	return {
 		isReady: () => Promise.resolve(true),
 		query: () => Promise.resolve(rows),
-		async *subscribe({ from, heartbeatMs }, signal) {
+		async *subscribe({ statement, key, from, heartbeatMs }, signal) {
 			const batches = new ReadableStream<Sent>({
 				start(controller) {
 					signal?.addEventListener("abort", () => {
 						controller.error(signal.reason);
 					});
 					void writer.write({
+						statement,
+						key,
 						from,
 						heartbeatMs,
 						send: (batch) =>

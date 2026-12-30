@@ -128,6 +128,7 @@ function typeOf(column: PgColumn): string {
 }
 
 // The column of another view that each column marked with .references() points to
+// TODO(new gateway): Remove this. Its rows are flat, so it doesn't follow references.
 function foreignKeysOf(view: View) {
 	// Drizzle keeps them on the table that all of a view's columns share
 	const table = getColumnTable<PgTable>(columnsOf(view)[0]);

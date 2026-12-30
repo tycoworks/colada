@@ -1,7 +1,7 @@
 // A trigger: code that runs when a view changes
 import type { Changes } from "@tycoworks/colada-common";
 import type { Context } from "./context.ts";
-import { keyOf, type Row, type View } from "./view.ts";
+import type { Row, View } from "./view.ts";
 
 export interface Trigger<V extends View = View> {
 	view: V;
@@ -13,8 +13,6 @@ export interface Trigger<V extends View = View> {
 	onResync(ctx: Context, rows: Row<V>[]): unknown;
 }
 
-// Throws if the view has no key, which the worker needs to follow it
 export function trigger<V extends View>(definition: Trigger<V>): Trigger<V> {
-	keyOf(definition.view);
 	return definition;
 }

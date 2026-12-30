@@ -1,13 +1,13 @@
 // Follows the changes to a view. The view becomes SQL for the connector, and the values that come back become the rows
 // it describes.
-import { keyOf, type Changes, type Row, type View } from "@tycoworks/colada";
+import type { Changes, Row, View } from "@tycoworks/colada";
 import {
 	log,
 	type Batch,
 	type Connector,
 	type RowValues,
 } from "@tycoworks/colada-common";
-import { getViewName } from "drizzle-orm";
+import { getColumns, getViewName } from "drizzle-orm";
 import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
@@ -23,7 +23,7 @@ export async function* subscribe<V extends View>(
 ): AsyncGenerator<Batch<Row<V>>> {
 	const subscription = {
 		statement: new QueryBuilder().select().from(view).toSQL(),
-		key: [keyOf(view)],
+		key: keyOf(view),
 		snapshot: false,
 		from,
 		heartbeatMs,
@@ -38,6 +38,13 @@ export async function* subscribe<V extends View>(
 		}
 		yield { timestamp, restarted, changes: await toChanges(view, changes) };
 	}
+}
+
+// Every column marked with .primaryKey(), by its name in the database
+function keyOf(view: View): string[] {
+	return Object.values(getColumns(view))
+		.filter(({ primary }) => primary)
+		.map(({ name }) => name);
 }
 
 // The same changes, with each row the object that its view describes

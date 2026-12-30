@@ -1,13 +1,15 @@
 // Runs triggers as the worker does, with stand-ins for Restate and the connector
 import {
+	schema,
 	trigger,
+	view,
 	type Changes,
 	type Db,
 	type Row,
 	type Trigger,
 } from "@tycoworks/colada";
 import type { Batch, RowValues } from "@tycoworks/colada-common";
-import { bigint, integer, pgView, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, integer, text, timestamp } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -20,12 +22,12 @@ import { createEngine } from "./engine.ts";
 const TIMEOUT = { timeout: 5000 };
 const HEARTBEAT_MS = 1000;
 
-const trades = pgView("trades", {
+const trades = view("trades", {
 	id: integer().primaryKey(),
 	symbol: text().notNull(),
 	quantity: bigint({ mode: "bigint" }),
 	booked_at: timestamp({ withTimezone: true }),
-}).existing();
+});
 
 type TradeChanges = Changes<Row<typeof trades>>;
 
@@ -96,6 +98,53 @@ await test(
 		startWorker();
 		const subscription = await connector.subscribed();
 		assert.equal(subscription.heartbeatMs, HEARTBEAT_MS);
+	},
+);
+
+await test(
+	"a trigger on a view with a key of two columns subscribes with both",
+	TIMEOUT,
+	async () => {
+		const holdings = view("holdings", {
+			account: text("account_id").primaryKey(),
+			symbol: text().primaryKey(),
+			quantity: integer(),
+		});
+		const { connector, startWorker } = setUp({
+			recordHoldings: trigger({
+				view: holdings,
+				onResync,
+				handler: () => undefined,
+			}),
+		});
+		startWorker();
+		const subscription = await connector.subscribed();
+		assert.deepEqual(subscription.key, ["account_id", "symbol"]);
+	},
+);
+
+await test(
+	"a query and a trigger both read a view from its own schema",
+	TIMEOUT,
+	async (t) => {
+		const positions = schema("risk").view("positions", {
+			instrument_id: integer().primaryKey(),
+			symbol: text(),
+		});
+		const { connector, startWorker } = setUp({
+			recordPositions: trigger({
+				view: positions,
+				onResync,
+				handler: () => undefined,
+			}),
+		});
+		const queries = t.mock.method(connector, "query");
+		await query(connector, positions);
+		startWorker();
+		const subscription = await connector.subscribed();
+		const inSchema = / from "risk"\."positions"$/;
+		assert.match(queries.mock.calls[0].arguments[0].sql, inSchema);
+		assert.match(subscription.statement.sql, inSchema);
 	},
 );
 
