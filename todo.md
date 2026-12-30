@@ -156,6 +156,7 @@ What comes next once colada is right, and what it takes for someone new to build
 ### From nothing to a running app
 
 - [ ] Someone can run and test their app on their own machine, without installing it on a cluster.
+- [ ] One command that starts a new app, with a small app that builds, its config, and the right settings in its `package.json` and `tsconfig.json`.
 - [ ] One command that builds an app and installs it. It takes two today, `colada build` and `helm install`.
 - [ ] The messages that someone meets on a first install say what to do. The build prints nothing when it works. A file that isn't there gets Node's own error, and a wrong setting is called `default.database.port`. Helm asks for `restate.cluster`, but it has to be set as `worker.restate.cluster`.
 - [ ] Maybe keep generated files in one folder, such as positions-app's `backend/generated/`.
