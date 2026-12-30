@@ -5,6 +5,7 @@ import { mutation } from "./core/mutation.ts";
 import { query } from "./core/query.ts";
 import {
 	countMutations,
+	countQueries,
 	countTriggers,
 	createSubscriptionFailureCounter,
 } from "./metrics.ts";
@@ -16,7 +17,7 @@ import { SETTINGS, toEngine } from "./settings.ts";
 export async function start(name: string, app: App): Promise<void> {
 	await runService(SETTINGS, async (settings) => {
 		const connector = connectTo(settings.CONNECTOR_URL);
-		const db: Db = { query: (view) => query(connector, view) };
+		const db: Db = { query: countQueries((view) => query(connector, view)) };
 		const mutations = countMutations(app.api.mutations ?? {});
 		const triggers = countTriggers(app.triggers ?? {});
 		const engine = await connectToRestate(

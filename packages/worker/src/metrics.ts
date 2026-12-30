@@ -1,8 +1,9 @@
-// Counts each run of the app's code, and each subscription that fails, for Prometheus to read. A run that fails is run
-// again, and that's a run of its own.
+// Counts each run of the app's code, each query, and each subscription that fails, for Prometheus to read. A run of the
+// app's code that fails is run again, and that's a run of its own. A query that fails isn't run again by itself.
 import { metrics } from "@opentelemetry/api";
-import type { Mutation, Trigger } from "@tycoworks/colada";
+import type { Db, Mutation, Trigger } from "@tycoworks/colada";
 import { createTimer } from "@tycoworks/colada-common";
+import { getViewName } from "drizzle-orm";
 
 // Runs something, and counts it under a name
 type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
@@ -46,6 +47,12 @@ export function countTriggers(
 	);
 }
 
+// The same query, with each run counted
+export function countQueries(query: Db["query"]): Db["query"] {
+	const countRun = createRunCounter("query", "view");
+	return (view) => countRun(getViewName(view), () => query(view));
+}
+
 // Gives the function that counts each time the subscription to a trigger's view fails
 export function createSubscriptionFailureCounter(): (trigger: string) => void {
 	const meter = metrics.getMeter("worker");
@@ -73,7 +80,7 @@ function createResyncCounter(triggers: string[]): (trigger: string) => void {
 	};
 }
 
-function createRunCounter(type: string): CountRun {
+function createRunCounter(type: string, label = type): CountRun {
 	const meter = metrics.getMeter("worker");
 	const startRun = createTimer(
 		meter,
@@ -81,13 +88,13 @@ function createRunCounter(type: string): CountRun {
 		`How long each run of a ${type} that worked took, in milliseconds`,
 	);
 	const running = meter.createUpDownCounter(`colada.worker.${type}.running`, {
-		description: `Running ${type}s`,
+		description: `Runs of a ${type} that haven't finished`,
 	});
 	const failures = meter.createCounter(`colada.worker.${type}.failures`, {
 		description: `Runs of a ${type} that failed`,
 	});
 	return async (name, run) => {
-		const labels = { [type]: name };
+		const labels = { [label]: name };
 		const stop = startRun();
 		running.add(1, labels);
 		try {
