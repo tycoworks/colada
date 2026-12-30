@@ -11,7 +11,7 @@ An app reads the views that are already in your streaming database. To describe 
 
 <Code code={views} lang="ts" title="views.ts" />
 
-A view needs a key if clients read it or a trigger subscribes to it. Mark each column of the key with `.primaryKey()`. Clients can't read a view yet if its key has more than one column.
+A view needs a key if clients read it or a [trigger](/triggers/) subscribes to it, and the build stops without one. Mark each column of the key with `.primaryKey()`. Clients can't read a view yet if its key has more than one column.
 
 ## Let clients read a view
 
@@ -24,7 +24,7 @@ To let clients query `positions` and subscribe to it, name it under `queries` an
 	mark={["queries: { positions }", "subscriptions: { positions }"]}
 />
 
-Clients use GraphQL. To get every position:
+There's no plain HTTP API yet, so clients use GraphQL until there is. To get every position:
 
 ```graphql
 {
@@ -65,6 +65,24 @@ subscription {
 }
 ```
 
+The first message has every position, each as an `INSERT`. Each one after that has the changes made at the same time:
+
+```json
+{
+	"data": {
+		"positions": [
+			{
+				"operation": "UPDATE",
+				"key": "AAPL",
+				"data": { "symbol": "AAPL", "quantity": 150 }
+			}
+		]
+	}
+}
+```
+
+A `DELETE` has `null` for its `data`.
+
 A subscription can filter, sort, and limit in the same way. Its changes come as server-sent events, so clients have to ask for `text/event-stream`:
 
 ```shell
@@ -73,11 +91,9 @@ curl --no-buffer http://localhost:4000/graphql \
   --json '{ "query": "subscription { positions { operation key data { symbol quantity } } }" }'
 ```
 
-A plain HTTP API will replace GraphQL.
-
 ## Read a view in a handler
 
-To read a view in a trigger or a mutation, use Drizzle's queries on `ctx.db`:
+To read a view in a trigger or a [mutation](/mutations/), use Drizzle's queries on `ctx.db`:
 
 ```ts
 const breaches = await ctx.db.select().from(limitBreaches);

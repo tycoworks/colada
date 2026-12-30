@@ -16,7 +16,10 @@ export default defineConfig({
 			editLink: { baseUrl: `${REPO}/edit/main/docs/` },
 			social: [{ icon: "github", label: "GitHub", href: REPO }],
 			sidebar: [
-				{ label: "Get started", items: ["example-app"] },
+				{
+					label: "Get started",
+					items: [{ label: "Overview", slug: "index" }, "example-app"],
+				},
 				{ label: "SDK", items: ["apps", "views", "triggers", "mutations"] },
 				{
 					label: "Operations",

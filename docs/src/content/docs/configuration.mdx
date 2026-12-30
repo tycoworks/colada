@@ -29,8 +29,8 @@ Nothing has a default, so a group needs all of its settings.
 | `user`, `name`        | The user to connect as, and the name of the database.                                                                            |
 | `passwordSecret`      | The Kubernetes Secret with the user's password, under the key `password`. It has to be in the namespace the app is installed in. |
 | `maxQueries`          | The most queries running at once. Any more wait for a connection.                                                                |
-| `maxSubscriptions`    | The most subscriptions open at once.                                                                                             |
-| `connectionTimeoutMs` | How long a call waits for a connection.                                                                                          |
+| `maxSubscriptions`    | The most subscriptions open at once, with one for each trigger. Any more fail.                                                   |
+| `connectionTimeoutMs` | How long a call waits for a connection before it fails.                                                                          |
 
 The user only needs to read the app's views. In Materialize, that takes `SELECT` on each view, and `USAGE` on its schema and on the cluster. Colada uses the user's default cluster.
 
@@ -40,12 +40,14 @@ Materialize's transaction isolation level has to be strict serializable, which i
 
 ## Engine
 
-| Setting            | What it is                                                    |
-| ------------------ | ------------------------------------------------------------- |
-| `url`              | Where the app calls Restate.                                  |
-| `port`             | The port Restate calls the app on.                            |
-| `retentionDays`    | How many days Restate remembers a call for after it finishes. |
-| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.    |
+The engine is the durable execution platform that calls the app's triggers and mutations.
+
+| Setting            | What it is                                                        |
+| ------------------ | ----------------------------------------------------------------- |
+| `url`              | Where the app calls Restate.                                      |
+| `port`             | The port Restate calls the app on.                                |
+| `retentionDays`    | How many days Restate remembers a mutation for after it finishes. |
+| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.        |
 
 Restate doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
 
@@ -53,7 +55,7 @@ Restate doesn't stop the first run when it starts another, so make `handlerTimeo
 
 | Setting | What it is                                                         |
 | ------- | ------------------------------------------------------------------ |
-| `port`  | The port clients reach the app on.                                 |
+| `port`  | The port clients reach the [gateway](/deployment/) on.             |
 | `ui`    | Whether to serve GraphiQL, a page for trying queries in a browser. |
 
 ## Triggers

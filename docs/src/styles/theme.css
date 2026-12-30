@@ -26,9 +26,20 @@
 	padding-inline-start: 1.5rem;
 }
 
-/* Brings the features up the home page */
+/* The home page's title looks like any other page's, with a line under it */
 .hero {
-	padding-block: 3rem 1rem;
+	display: block;
+	padding-block: 0 1rem;
+}
+
+.hero .stack,
+.hero .copy {
+	align-items: flex-start;
+	text-align: start;
+}
+
+.hero h1 {
+	font-size: var(--sl-text-h1);
 }
 
 /* The name and the GitHub link at the top are white, or black in the light theme */

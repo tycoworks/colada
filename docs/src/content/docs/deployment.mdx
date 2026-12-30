@@ -25,7 +25,7 @@ To build an app:
 npx colada build app.ts
 ```
 
-It checks the app's types, and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git. The app's `tsconfig.json` has to turn on `skipLibCheck`, or the check stops on mistakes in Drizzle's own types.
+It checks the app's types, and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again. The app's `tsconfig.json` has to turn on `skipLibCheck`, or the check stops on mistakes in Drizzle's own types.
 
 The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so it's yours to build and push:
 
@@ -47,7 +47,7 @@ helm install positions oci://ghcr.io/tycoworks/colada --version <version> \
 
 `worker.restate.cluster` is the name of your `RestateCluster`.
 
-To install a new version of the app, run `helm upgrade` with the same options. The new worker gets the new work, and the old one finishes what it started.
+To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The new worker gets the new work, and the old one finishes what it started.
 
 ## Access
 

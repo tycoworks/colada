@@ -23,11 +23,11 @@ Each service serves its metrics on port 9464, at `/metrics`. Its pod has the `pr
 
 These show whether an app is keeping up:
 
-| Metric                                     | What it is                                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `colada_worker_trigger_delay_milliseconds` | How old a trigger's last changes are. It's 0 when the trigger is up to date.                   |
-| `colada_connector_delay_milliseconds`      | How old the data is in the subscription that's furthest behind. Its client can be what's slow. |
-| `colada_gateway_subscription_open`         | Clients' open subscriptions.                                                                   |
+| Metric                                     | What it is                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `colada_worker_trigger_delay_milliseconds` | How old a trigger's last changes are. It's 0 when the trigger is up to date.                    |
+| `colada_connector_delay_milliseconds`      | How old the data is in the subscription that's furthest behind. A slow client can be the cause. |
+| `colada_gateway_subscription_open`         | Clients' open subscriptions.                                                                    |
 
 These show whether something went wrong:
 
@@ -40,7 +40,7 @@ These show whether something went wrong:
 | `colada_gateway_failures_total`             | Queries and subscriptions that failed, with the reason.         |
 | `colada_connector_lost_connections_total`   | Connections to the database that were lost.                     |
 
-The failure counts aren't there until something fails, so an alert on one going up misses the first failure.
+The failure and interruption counts aren't there until the first one, so an alert on one going up misses it.
 
 ## Traces
 

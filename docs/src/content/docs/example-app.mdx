@@ -7,11 +7,11 @@ import { Code } from "@astrojs/starlight/components";
 import app from "../../../../examples/hello/app.ts?raw";
 import config from "../../../../examples/hello/colada.config.ts?raw";
 
-The example app has one view, `greetings`. Clients can query it and subscribe to it, a mutation reads it, and a trigger logs each change to it.
+The example app has one [view](/views/), `greetings`. Clients can query it and subscribe to it, a [mutation](/mutations/) reads it, and a [trigger](/triggers/) logs each change to it.
 
 To run it on your own machine, you need Docker, Node.js 26, [kind](https://kind.sigs.k8s.io), kubectl, and [Helm](https://helm.sh).
 
-## App
+## Write the app
 
 To start a new app:
 
@@ -22,6 +22,8 @@ npm init --yes
 npm pkg set type=module
 npm install @tycoworks/colada drizzle-orm@1.0.0-rc.6
 ```
+
+Colada only works with this version of Drizzle, which is a release candidate.
 
 Then add these three files:
 
@@ -40,7 +42,7 @@ Then add these three files:
 
 <Code code={config} lang="ts" title="colada.config.ts" />
 
-## Materialize and Restate
+## Start Materialize and Restate
 
 To start a cluster, with Materialize and one greeting in it:
 
@@ -53,6 +55,8 @@ kubectl exec deployment/materialize -- \
   --command="CREATE TABLE greetings (id int, message text)" \
   --command="INSERT INTO greetings VALUES (1, 'hello world')"
 ```
+
+`greetings` is a table here, and Colada reads it the same way as a view.
 
 To start Restate:
 
@@ -98,6 +102,24 @@ curl http://localhost:4000/graphql --json '{ "query": "{ greetings { id message 
 
 ```json
 { "data": { "greetings": [{ "id": 1, "message": "hello world" }] } }
+```
+
+## Call the mutation
+
+To reach Restate from your machine, leave this running:
+
+```shell
+kubectl port-forward --namespace restate service/restate 8080
+```
+
+Then, to call the mutation from another terminal:
+
+```shell
+curl --request POST http://localhost:8080/hello/readGreetings
+```
+
+```json
+[{ "id": 1, "message": "hello world" }]
 ```
 
 ## Run the trigger

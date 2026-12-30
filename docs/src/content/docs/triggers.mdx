@@ -11,15 +11,19 @@ A trigger runs your code when a view changes. To alert a trading desk when a pos
 
 <Code code={triggers} lang="ts" title="triggers.ts" />
 
+`limitBreaches` is one of the app's [views](/views/), and `alertDesk` is your own code for messaging the desk.
+
 To run the trigger, name it in the app:
 
 <Code code={app} lang="ts" title="app.ts" mark="triggers: { breachAlerts }" />
 
 A new trigger starts from now, so it doesn't run on the rows that are already there. If you rename one, it starts again from now.
 
+A trigger can miss changes if you point it at another view, change its view's columns, or remove it and add it back later. `onResync` doesn't run for those, and there's no way around it yet.
+
 ## Changes
 
-`handler` gets every change that was made at one time:
+`handler` gets every change that was made at the same time:
 
 - `inserts` has the new rows.
 - `updates` has the rows that changed, each with its `row` and its `oldRow`.
@@ -29,9 +33,11 @@ A new trigger starts from now, so it doesn't run on the rows that are already th
 
 A trigger gets each set of changes at least once, and in order. The next set waits until `handler` finishes.
 
-If `handler` throws, or its worker stops halfway, it runs again on the same changes, so make it idempotent. In the example, the worker could stop after it alerts the desk, but before Restate saves that `handler` finished. The desk then gets the same alert twice.
+If `handler` throws, or its [worker](/deployment/) stops halfway, it runs again on the same changes, so make it idempotent. In the example, the worker could stop after it alerts the desk, but before Restate saves that `handler` finished. The desk then gets the same alert twice.
 
-If `handler` keeps failing, Restate pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume). The trigger's later changes wait until then.
+If `handler` keeps failing, Restate pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume). The trigger's later changes wait until then. If you've deployed a fix, resume it with `--deployment latest`, or it runs on the version it started on.
+
+A set of changes can be too big for Restate, which took 16 MB in a trial and refused 32 MB. `handler` never gets one that's too big, and `onResync` runs once your database no longer has it.
 
 ## Restarts
 
