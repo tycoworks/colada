@@ -204,8 +204,8 @@ importers:
         specifier: ^2.7.0
         version: 2.7.0
       knip:
-        specifier: 6.58.0
-        version: 6.58.0
+        specifier: 6.59.0
+        version: 6.59.0
       prettier:
         specifier: 3.10.3
         version: 3.10.3
@@ -213,8 +213,8 @@ importers:
         specifier: 4.2.2
         version: 4.2.2(prettier@3.10.3)
       tsdown:
-        specifier: 0.23.12
-        version: 0.23.12(typescript@6.0.3)
+        specifier: 0.23.13
+        version: 0.23.13(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -357,8 +357,8 @@ importers:
         specifier: ^2.0.7
         version: 2.0.7(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/transport-common':
-        specifier: ^2.0.7
-        version: 2.0.7(graphql@17.1.0)(pino@10.4.0)
+        specifier: ^2.0.9
+        version: 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-tools/schema':
         specifier: ^11.0.11
         version: 11.0.11(graphql@17.1.0)
@@ -813,8 +813,8 @@ packages:
     peerDependencies:
       graphql: ^16.0.0 || ^17.0.0
 
-  '@graphql-mesh/transport-common@2.0.7':
-    resolution: {integrity: sha512-lmLX2d2fITE8eq3FzhHIKoBYRi+Di8PVvpt5Mvnj4jbvlwo8g4Kz55Zrl465j47oFKc0vnkx/jLQ7q++QptfCA==}
+  '@graphql-mesh/transport-common@2.0.9':
+    resolution: {integrity: sha512-i3PjNkKRBRCUsImU/2c1LRNrxNpjbhPSJuaUk06gEfGl5AwWPSPNvj21i+LeuaKaMIK25IE3iL4MNB7B2yYVsw==}
     engines: {node: '>=22.18.0'}
     peerDependencies:
       graphql: ^16.9.0 || ^17.0.0
@@ -2710,8 +2710,8 @@ packages:
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
 
-  knip@6.58.0:
-    resolution: {integrity: sha512-8nsR2coSp3AS4uFclRFVX5DOAS3Fi9SFhPUj3ztW2M+xKzfVP7xXqx9drWlcOFj9hLACQt6rhVtmcjCiiGIHpg==}
+  knip@6.59.0:
+    resolution: {integrity: sha512-go++yOJs8hIFiCAz/XqazSyreUFOhv/daDOVhSqv6eL3P0ZI6iSHqRq7NneMVmuflP3HnZoOlCGoR++1ZzE9qw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -3128,14 +3128,14 @@ packages:
     peerDependencies:
       typescript: '>=4.8.4'
 
-  tsdown@0.23.12:
-    resolution: {integrity: sha512-WTzOcIIaQJtrJEgclNUz9pIzBrUZOtb5qjX+0cK+WibMETdwd5GybihvTJkWpqRwtRYB1E6vBs8jCCowKCMCIQ==}
+  tsdown@0.23.13:
+    resolution: {integrity: sha512-7xwZtXbEtvHYRJw72asmg1y3Z4Yv+4g6j6ASt4lfudkyHYOBAXno7AgXxVZZtDV1VP2AesKEKpBsi3UE3rUgrg==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@arethetypeswrong/core': ^0.18.1
-      '@tsdown/css': 0.23.12
-      '@tsdown/exe': 0.23.12
+      '@tsdown/css': 0.23.13
+      '@tsdown/exe': 0.23.13
       '@vitejs/devtools': '*'
       publint: ^0.3.8
       tsx: '*'
@@ -3570,7 +3570,7 @@ snapshots:
       '@graphql-mesh/hmac-upstream-signature': 3.1.2(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/plugin-response-cache': 0.108.2(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/subgraph': 0.1.8(graphql@17.1.0)(pino@10.4.0)
-      '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/utils': 0.108.7(graphql@17.1.0)(pino@10.4.0)
       '@graphql-tools/batch-delegate': 11.0.8(graphql@17.1.0)
@@ -3623,7 +3623,7 @@ snapshots:
       '@graphql-hive/gateway-runtime': 3.3.0(graphql@17.1.0)(pino@10.4.0)
       '@graphql-hive/logger': 2.0.0(pino@10.4.0)
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
-      '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/utils': 0.108.7(graphql@17.1.0)(pino@10.4.0)
       '@graphql-tools/utils': 13.2.4(graphql@17.1.0)
@@ -3687,7 +3687,7 @@ snapshots:
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
       '@graphql-mesh/json-selection': 0.1.4(graphql@17.1.0)
       '@graphql-mesh/string-interpolation': 0.6.5(graphql@17.1.0)
-      '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/utils': 0.108.7(graphql@17.1.0)(pino@10.4.0)
       '@graphql-tools/batch-execute': 11.0.5(graphql@17.1.0)
@@ -3784,7 +3784,7 @@ snapshots:
       '@graphql-hive/pubsub': 3.0.1
       '@graphql-mesh/json-selection': 0.1.4(graphql@17.1.0)
       '@graphql-mesh/string-interpolation': 0.6.5(graphql@17.1.0)
-      '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/transport-connect': 0.14.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/utils': 0.108.7(graphql@17.1.0)(pino@10.4.0)
@@ -3803,7 +3803,7 @@ snapshots:
       - pino
       - winston
 
-  '@graphql-mesh/transport-common@2.0.7(graphql@17.1.0)(pino@10.4.0)':
+  '@graphql-mesh/transport-common@2.0.9(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@envelop/core': 6.0.2
       '@graphql-hive/logger': 2.0.0(pino@10.4.0)
@@ -3832,7 +3832,7 @@ snapshots:
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
       '@graphql-mesh/json-selection': 0.1.4(graphql@17.1.0)
       '@graphql-mesh/string-interpolation': 0.6.5(graphql@17.1.0)
-      '@graphql-mesh/transport-common': 2.0.7(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/types': 0.108.3(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/utils': 0.108.7(graphql@17.1.0)(pino@10.4.0)
       '@graphql-tools/utils': 13.2.4(graphql@17.1.0)
@@ -5778,7 +5778,7 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
-  knip@6.58.0:
+  knip@6.59.0:
     dependencies:
       formatly: 0.14.1
       get-tsconfig: 4.14.8
@@ -6227,7 +6227,7 @@ snapshots:
     dependencies:
       typescript: 6.0.3
 
-  tsdown@0.23.12(typescript@6.0.3):
+  tsdown@0.23.13(typescript@6.0.3):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7

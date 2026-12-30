@@ -17,7 +17,7 @@
 		"@graphql-hive/gateway-runtime": "^3.3.0",
 		"@graphql-hive/logger": "^2.0.0",
 		"@graphql-hive/plugin-opentelemetry": "^2.0.7",
-		"@graphql-mesh/transport-common": "^2.0.7",
+		"@graphql-mesh/transport-common": "^2.0.9",
 		"@graphql-tools/schema": "^11.0.11",
 		"@graphql-tools/utils": "^13.2.4",
 		"@opentelemetry/api": "^1.10.0",
