@@ -3,7 +3,7 @@
 import {
 	Operation,
 	PostgresType,
-	type Row,
+	type RowValues,
 	type Statement,
 	type View,
 } from "@tycoworks/colada-common";
@@ -196,7 +196,7 @@ export interface ListRow {
 }
 
 // The rows are what selectLists asks for with the same lists
-export function unpackRows(lists: Lists, rows: Row[]): ListRow[] {
+export function unpackRows(lists: Lists, rows: RowValues[]): ListRow[] {
 	// They find where each value is. One list alone has simpler names in its SQL, in the same order.
 	const aliases = lists.flatMap(columnsIn).map(({ alias }) => alias);
 	// A stacked row starts with its list's number

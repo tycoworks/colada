@@ -15,12 +15,12 @@ export interface Connector {
 	// Whether the connector answers, and can reach its database
 	isReady(signal: AbortSignal): Promise<boolean>;
 	// Aborting a call's signal ends it
-	query(statement: Statement, signal?: AbortSignal): Promise<Row[]>;
+	query(statement: Statement, signal?: AbortSignal): Promise<RowValues[]>;
 	// The same rows, then every change to them. A subscription can leave out the rows.
 	subscribe(
 		subscription: Subscription,
 		signal?: AbortSignal,
-	): AsyncIterable<Batch<Row>>;
+	): AsyncIterable<Batch<RowValues>>;
 }
 
 // A SELECT, which names its parameters $1, $2, and so on
@@ -43,7 +43,7 @@ interface Subscription {
 }
 
 // A row's values, in the order the statement selects them
-export type Row = unknown[];
+export type RowValues = unknown[];
 
 // The changes the database made at one time. A subscription's first batch is its rows as inserts, and is empty when it
 // has none, leaves them out, or carries on from a time.
@@ -90,7 +90,7 @@ export function connectTo(url: string): Connector {
 			const responses = await Array.fromAsync(
 				client.query(toRequest(statement), { signal }),
 			);
-			return responses.flatMap(({ rows }) => rows.map(toRow));
+			return responses.flatMap(({ rows }) => rows.map(toRowValues));
 		},
 		async *subscribe({ statement, key, snapshot, from }, signal) {
 			const request = { ...toRequest(statement), key, snapshot, from };
@@ -98,7 +98,7 @@ export function connectTo(url: string): Connector {
 			try {
 				for await (const response of responses) {
 					const { timestamp, restarted } = response;
-					const changes = mapChanges(response, toRow);
+					const changes = mapChanges(response, toRowValues);
 					yield { timestamp, restarted, changes };
 				}
 			} catch (error) {
@@ -145,7 +145,7 @@ function toRequest({ sql, params }: Statement) {
 	};
 }
 
-function toRow(json: string): Row {
+function toRowValues(json: string): RowValues {
 	const values: unknown = JSON.parse(json);
 	if (!Array.isArray(values)) {
 		throw new Error("The connector sent a row that isn't a list");

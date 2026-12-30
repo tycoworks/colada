@@ -1,6 +1,6 @@
 // Runs each trigger when its view changes. Each batch of changes is a job in the trigger's own queue, so they run one at
 // a time, in order.
-import type { Changes, Db, RowOf, Trigger, View } from "@tycoworks/colada";
+import type { Changes, Db, Row, Trigger, View } from "@tycoworks/colada";
 import { log, type Connector } from "@tycoworks/colada-common";
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
@@ -14,7 +14,7 @@ const TIME = z.bigint().optional();
 const BATCH = z.object({
 	timestamp: z.bigint(),
 	restarted: z.boolean(),
-	changes: z.custom<Changes<RowOf<View>>>(),
+	changes: z.custom<Changes<Row<View>>>(),
 });
 
 // The time of a trigger's last finished batch is saved under this name

@@ -5,7 +5,7 @@ export {
 	type Batch,
 	type Changes,
 	type Connector,
-	type Row,
+	type RowValues,
 	type Statement,
 } from "./connector.ts";
 export { serveHttp } from "./http.ts";

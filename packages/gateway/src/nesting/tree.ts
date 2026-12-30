@@ -1,5 +1,5 @@
 // Turns the rows that a statement gives into nested ones, with each list's rows inside the rows they belong to
-import type { Changes, Row } from "@tycoworks/colada-common";
+import type { Changes, RowValues } from "@tycoworks/colada-common";
 import { aliasOf, ROWS } from "./joins.ts";
 import {
 	parentsOf,
@@ -36,18 +36,21 @@ interface Change {
 }
 
 // A query's rows, by their columns' names
-export function toObjects(lists: Lists, rows: Row[]): RowObject[] {
+export function toObjects(lists: Lists, rows: RowValues[]): RowObject[] {
 	return nest(unpackRows(lists, rows), (_row, object) => object);
 }
 
 // A subscription's changes, with an update for each row that changed or has a change in its lists
 export function toUpdates(
 	lists: Lists,
-	{ inserts, updates, deletes }: Changes<Row>,
+	{ inserts, updates, deletes }: Changes<RowValues>,
 ): RowObject[] {
 	const updated = updates.map(({ row }) => row);
-	const toChanges = (rows: Row[], operation: RowOperation, hasData: boolean) =>
-		unpackRows(lists, rows).map((row) => ({ ...row, operation, hasData }));
+	const toChanges = (
+		rows: RowValues[],
+		operation: RowOperation,
+		hasData: boolean,
+	) => unpackRows(lists, rows).map((row) => ({ ...row, operation, hasData }));
 	const changes = [
 		...toChanges(inserts, RowOperation.Insert, true),
 		...toChanges(updated, RowOperation.Update, true),

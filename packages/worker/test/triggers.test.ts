@@ -3,10 +3,10 @@ import {
 	trigger,
 	type Changes,
 	type Db,
-	type RowOf,
+	type Row,
 	type Trigger,
 } from "@tycoworks/colada";
-import type { Batch, Row } from "@tycoworks/colada-common";
+import type { Batch, RowValues } from "@tycoworks/colada-common";
 import { bigint, integer, pgView, text, timestamp } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -25,7 +25,7 @@ const trades = pgView("trades", {
 	booked_at: timestamp({ withTimezone: true }),
 }).existing();
 
-type TradeChanges = Changes<RowOf<typeof trades>>;
+type TradeChanges = Changes<Row<typeof trades>>;
 
 // Trades as the connector sends them, with their values in the order of the view's columns
 const APPLE = [1, "AAPL", "100", "2026-12-30T14:30:00+00:00"];
@@ -313,7 +313,7 @@ function symbolsOf({ inserts }: TradeChanges): string {
 }
 
 // A batch with one new trade
-function booked(time: bigint, row: Row): Batch<Row> {
+function booked(time: bigint, row: RowValues): Batch<RowValues> {
 	const changes = { inserts: [row], updates: [], deletes: [] };
 	return { timestamp: time, restarted: false, changes };
 }

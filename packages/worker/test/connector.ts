@@ -1,5 +1,5 @@
 // A stand-in for the connector, whose queries give the same rows, and whose subscriptions send what a test gives them
-import type { Batch, Connector, Row } from "@tycoworks/colada-common";
+import type { Batch, Connector, RowValues } from "@tycoworks/colada-common";
 import assert from "node:assert/strict";
 import { ReadableStream, TransformStream } from "node:stream/web";
 
@@ -12,18 +12,18 @@ interface Subscription {
 	// The time the worker asked to start from
 	from: bigint | undefined;
 	// Sends a batch, and waits until the worker has finished with it. Throws if the subscription has already ended.
-	send(batch: Batch<Row>): Promise<void>;
+	send(batch: Batch<RowValues>): Promise<void>;
 	// Ends it with an error
 	fail(error: Error): void;
 }
 
 // A batch on its way to the worker
 interface Sent {
-	batch: Batch<Row>;
+	batch: Batch<RowValues>;
 	finish(): void;
 }
 
-export function createConnector(rows: Row[]): TestConnector {
+export function createConnector(rows: RowValues[]): TestConnector {
 	// Holds each subscription until the test takes it
 	const opened = new TransformStream<Subscription, Subscription>();
 	const writer = opened.writable.getWriter();
