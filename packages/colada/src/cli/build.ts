@@ -1,5 +1,6 @@
 // colada build: writes what Kubernetes needs to run an app
-import type { App, Config } from "@tycoworks/colada-sdk";
+import type { App, Config, View } from "@tycoworks/colada-sdk";
+import { getColumns, getViewName } from "drizzle-orm";
 import { mkdir, rm } from "node:fs/promises";
 import { imageOf, type Service, ServiceName, writeValues } from "./chart.ts";
 import { writeSchema } from "./schema.ts";
@@ -20,6 +21,7 @@ export async function build(
 	checkTypes(appFile, configFile);
 	const app = await readApp(appFile);
 	checkNames(app);
+	checkKeys(app);
 	const config = await readConfig(configFile);
 	const services = [
 		connector(config),
@@ -41,6 +43,32 @@ function checkNames({ name: app, api: { mutations = {} } }: App): void {
 	if (misnamed !== undefined) {
 		throw new Error(
 			`The name '${misnamed}' can't be used. Start it with a letter, and use only letters, digits, and underscores.`,
+		);
+	}
+}
+
+// Throws if a view that clients read, or that a trigger follows, has no key to tell its rows apart. The types can't check
+// it, since Drizzle's type for a view doesn't say which columns are its key.
+function checkKeys({
+	api: { queries = {}, subscriptions = {} },
+	triggers = {},
+}: App): void {
+	for (const [name, view] of Object.entries(queries)) {
+		checkKey(view, `query '${name}'`);
+	}
+	for (const [name, view] of Object.entries(subscriptions)) {
+		checkKey(view, `subscription '${name}'`);
+	}
+	for (const [name, { view }] of Object.entries(triggers)) {
+		checkKey(view, `trigger '${name}'`);
+	}
+}
+
+function checkKey(view: View, reader: string): void {
+	const columns = Object.values(getColumns(view));
+	if (!columns.some(({ primary }) => primary)) {
+		throw new Error(
+			`The ${reader} needs '${getViewName(view)}' to have a key. Mark each column of the key with .primaryKey().`,
 		);
 	}
 }

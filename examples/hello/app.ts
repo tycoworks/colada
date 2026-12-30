@@ -1,12 +1,12 @@
 // A small example app
-import { app, mutation, trigger, view } from "@tycoworks/colada";
-import { integer, text } from "drizzle-orm/pg-core";
+import { app, mutation, trigger } from "@tycoworks/colada";
+import { integer, pgView, text } from "drizzle-orm/pg-core";
 
 // The database already has this view
-const greetings = view("greetings", {
+const greetings = pgView("greetings", {
 	id: integer().primaryKey(),
 	message: text(),
-});
+}).existing();
 
 const readGreetings = mutation({
 	handler: async (ctx) => {

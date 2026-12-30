@@ -1,43 +1,14 @@
-// Describes views as an app does, and checks their keys, their schemas, and the types of their rows
-import { getViewConfig, integer, pgView, text } from "drizzle-orm/pg-core";
-import assert from "node:assert/strict";
+// Describes a view as an app does. Only the compiler checks it.
+import { sql } from "drizzle-orm";
+import { integer, pgView } from "drizzle-orm/pg-core";
 import { test } from "node:test";
 import { trigger } from "../src/app/trigger.ts";
-import { schema, view, type Row } from "../src/app/view.ts";
 
-const trades = view("trades", {
-	id: integer("trade_id").primaryKey(),
-	symbol: text(),
-});
-
-await test("a view can be in a schema", () => {
-	const positions = schema("risk").view("positions", {
-		id: integer("instrument_id").primaryKey(),
-		symbol: text(),
-	});
-	assert.equal(getViewConfig(positions).schema, "risk");
-	assert.equal(getViewConfig(trades).schema, undefined);
-});
-
-// Only the compiler checks the rest
-
-await test("a view needs a key", () => {
-	const columns = { id: integer(), symbol: text() };
-	// @ts-expect-error no column is marked with .primaryKey()
-	view("trades", columns);
-	// @ts-expect-error no column is marked with .primaryKey()
-	schema("risk").view("trades", columns);
-});
-
-await test("a trigger only takes a view that view() has checked for a key", () => {
-	const plain = pgView("trades", { id: integer().primaryKey() }).existing();
+await test("a trigger only takes a view that's already in the database", () => {
+	const trades = pgView("trades", { id: integer().primaryKey() });
 	const run = () => undefined;
-	// @ts-expect-error Drizzle's own type for a view can't say it has a key
-	trigger({ view: plain, handler: run, onResync: run });
-});
-
-await test("a view's key is never null in its rows", () => {
-	const row: Row<typeof trades> = { id: 1, symbol: null };
-	// @ts-expect-error the key is never null
-	row.id = null;
+	trigger({ view: trades.existing(), handler: run, onResync: run });
+	const written = trades.as(sql`select id from orders`);
+	// @ts-expect-error the app gives its SQL, so it may not be there
+	trigger({ view: written, handler: run, onResync: run });
 });

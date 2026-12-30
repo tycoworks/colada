@@ -1,16 +1,15 @@
 // Reads as app code does, with a stand-in for the connector
-import { view } from "@tycoworks/colada-sdk";
 import { eq, sql } from "drizzle-orm";
-import { bigint, text } from "drizzle-orm/pg-core";
+import { bigint, pgView, text } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDb } from "../src/core/query.ts";
 import { createConnector } from "./connector.ts";
 
-const trades = view("trades", {
+const trades = pgView("trades", {
 	id: bigint({ mode: "bigint" }).primaryKey(),
 	symbol: text(),
-});
+}).existing();
 
 await test("a query gives the rows that its view describes", async () => {
 	const db = createDb(createConnector([["1", "AAPL"]]));

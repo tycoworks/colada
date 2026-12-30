@@ -12,15 +12,16 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 
 It comes before the gateway's new API, since both need the same views and tables. positions-app's page doesn't change until then. The order:
 
-1. An app describes its views and tables with Drizzle, reads them with Drizzle's own queries, and can have a trigger follow a query.
-2. Mutations that take arguments, and insert and update rows in Postgres.
+1. An app describes its views with Drizzle, reads them with Drizzle's own queries, and can have a trigger follow a query.
+2. Tables, and mutations that take arguments, and insert and update rows in Postgres.
 3. Reading what the app has just written.
 4. Queues and timers.
 5. positions-app's backend moves over.
 
 - [x] App code reads with Drizzle's own queries, where it could only get every row of a view.
-- [ ] An app describes its views and tables with Drizzle's own `pgView` and `pgTable`, in place of colada's `view` and `schema`, which also give a join's rows the wrong type. `colada build` refuses a view or a table that has no key, if a trigger or a client follows it.
+- [x] An app describes its views with Drizzle's own `pgView`, in place of colada's `view` and `schema`, which also gave a join's rows the wrong type. `colada build` refuses a view that has no key, if a trigger or a client follows it.
 - [ ] A trigger follows a Drizzle query, and not only a whole view. To settle first: what the key is when a query joins or groups, and what a trigger does when its query is edited, since rows that match for the first time would be skipped.
+- [ ] An app describes the tables it writes to with Drizzle's own `pgTable`, and a trigger or a client can follow one as they follow a view. A table's key can be on one column or in the table's `primaryKey()`. An app can use the Drizzle schema it already has, with its foreign keys and `serial` columns. One type covers a view or a table, probably called `Source`.
 - [ ] Every value reaches app code in the form that its type says. Today NaN and infinity in a number arrive as text, and so does a `bytea`, an infinite `timestamp` arrives as a date that isn't valid, and a `timestamp` read as text has a `T` where Postgres has a space. The connector and the worker each decide how a value is written, and no test joins the two.
 - [ ] Before the next release, `@tycoworks/colada-sdk` and `@tycoworks/colada-worker` have to be on npm, and trust this repo's release workflow. npm can only trust a workflow for a package that's already there, so each needs a first version published by hand. By npm's docs, the trust runs out after two days if nothing is published with it. Without this, a release stops halfway, after it has pushed the images and the chart.
 - [ ] `colada build` stops when a package that the app or its worker imports isn't there. Today it only warns, and the worker fails when it starts.
@@ -166,7 +167,7 @@ What it takes to run colada in production, with many clients, more than one copy
 ### Views that colada creates
 
 - [ ] Views that an app defines itself, made at deploy and private unless clients are given them. The app says which schema colada creates them in, and the database login needs permission to create views there. The README can't say after this that colada creates nothing. To settle first:
-  - How an app writes one. Drizzle has `.as(sql)` for a view with its own SQL, where a view that's already there has `.existing()`, and colada's `view` means one that's already there.
+  - How an app writes one. Drizzle has `.as(sql)` for a view with its own SQL, where a view that's already there has `.existing()`. Only the second compiles today.
   - How a view says its key when it groups rows.
   - Its SQL can read anything the login can, including views that colada isn't told about. Nobody can then drop or replace one of those while the app's view reads it, which could surprise the team that owns it.
   - How a view changes while the old version of the app is still reading it.

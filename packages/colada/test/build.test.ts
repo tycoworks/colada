@@ -111,8 +111,7 @@ function changed(
 	const file = join(dir, name);
 	writeFileSync(
 		file,
-		`import { schema, view } from "@tycoworks/colada";
-import * as pg from "drizzle-orm/pg-core";
+		`import * as pg from "drizzle-orm/pg-core";
 import original from "../../${original}";
 export default { ...original, ${changes} };
 `,
@@ -451,20 +450,18 @@ triggers: { heartbeatMs: 0 }`,
 	);
 });
 
-await test("a trigger on a view with no key doesn't compile, so nothing is built", () => {
-	const app = changedApp(
-		WRONG_TYPES,
-		"",
-		`{ logTrades: {
-			view: view("trades", { id: pg.integer() }),
-			handler: () => undefined,
-			onResync: () => undefined,
-		} }`,
+await test("a view without .existing() doesn't compile, so nothing is built", () => {
+	const app = join(WRONG_TYPES, "app.ts");
+	mkdirSync(WRONG_TYPES, { recursive: true });
+	writeFileSync(
+		app,
+		`import { app } from "@tycoworks/colada";
+import * as pg from "drizzle-orm/pg-core";
+const trades = pg.pgView("trades", { id: pg.integer().primaryKey() });
+export default app({ name: "wrong", api: { queries: { trades } } });
+`,
 	);
-	stopsOnTypes({ app }, [
-		/app\.ts\(5,/,
-		/A view needs at least one column marked with \.primaryKey\(\)/,
-	]);
+	stopsOnTypes({ app }, [/app\.ts\(4,/, /ManualViewBuilder/]);
 });
 
 await test("a type mistake in the config stops the build", () => {
@@ -485,7 +482,7 @@ export default config({ gateway: { port: "4000", ui: true } });
 await test("each column has its name in the database, and its type's name in Postgres's catalog", () => {
 	const app = changedApp(
 		VIEWS,
-		`queries: { every_type: view("types", {
+		`queries: { every_type: pg.pgView("types", {
 			id: pg.uuid("type_id").primaryKey(),
 			instrumentId: pg.integer("instrument_id"),
 			smallint: pg.smallint(),
@@ -499,7 +496,7 @@ await test("each column has its name in the database, and its type's name in Pos
 			timestamp: pg.timestamp({ precision: 3 }),
 			timestamptz: pg.timestamp({ precision: 3, withTimezone: true }),
 			jsonb: pg.jsonb(),
-		}) }, subscriptions: {}`,
+		}).existing() }, subscriptions: {}`,
 	);
 	build(VIEWS, { app });
 	const schema = stringify({
@@ -574,35 +571,45 @@ const ID = "id: pg.integer().primaryKey()";
 // What's wrong with an app's API, the changes that make it so, and what the build says
 const MISTAKES: [string, string, RegExp][] = [
 	[
-		"a view with two keys",
-		`queries: { trades: view("trades", { ${ID}, side: pg.text().primaryKey() }) }`,
+		"a query of a view with no key",
+		`queries: { items: pg.pgView("trades", { id: pg.integer() }).existing() }`,
+		/The query 'items' needs 'trades' to have a key\. Mark each column of the key with \.primaryKey\(\)/,
+	],
+	[
+		"a subscription to a view with no key",
+		`subscriptions: { items: pg.pgView("trades", { id: pg.integer() }).existing() }`,
+		/The subscription 'items' needs 'trades' to have a key/,
+	],
+	[
+		"a view with a key of two columns",
+		`queries: { trades: pg.pgView("trades", { ${ID}, side: pg.text().primaryKey() }).existing() }`,
 		/View 'trades' needs one column marked with \.primaryKey\(\)/,
 	],
 	[
 		"two views with one name, in different schemas",
 		`queries: {
-			trades: view("trades", { ${ID} }),
-			risks: schema("risk").view("trades", { ${ID} }),
+			trades: pg.pgView("trades", { ${ID} }).existing(),
+			risks: pg.pgSchema("risk").view("trades", { ${ID} }).existing(),
 		}`,
 		/Two views are called 'trades'/,
 	],
 	[
 		"a type the gateway doesn't know",
-		`queries: { trades: view("trades", { ${ID}, tags: pg.text().array() }) }`,
+		`queries: { trades: pg.pgView("trades", { ${ID}, tags: pg.text().array() }).existing() }`,
 		/Column 'tags' of source 'trades' has unknown type 'text\[\]'/,
 	],
 	[
 		"a reference to a column that isn't a key or unique",
-		`queries: { replies: view("replies", {
+		`queries: { replies: pg.pgView("replies", {
 			${ID},
-			greeting: pg.text().references(() => view("greetings", { ${ID}, message: pg.text() }).message),
-		}) }`,
+			greeting: pg.text().references(() => pg.pgView("greetings", { ${ID}, message: pg.text() }).existing().message),
+		}).existing() }`,
 		/Column 'greeting' of view 'replies' references 'message' of 'greetings', which needs \.primaryKey\(\) or \.unique\(\)/,
 	],
 	[
 		"one name for two views",
-		`queries: { items: view("positions", { ${ID} }) },
-		subscriptions: { items: view("trades", { ${ID} }) }`,
+		`queries: { items: pg.pgView("positions", { ${ID} }).existing() },
+		subscriptions: { items: pg.pgView("trades", { ${ID} }).existing() }`,
 		/'items' is one view in queries and another in subscriptions/,
 	],
 	[
@@ -620,6 +627,18 @@ for (const [mistake, changes, message] of MISTAKES) {
 		}, message);
 	});
 }
+
+await test("a trigger on a view with no key stops the build", () => {
+	const triggers = `{ logTrades: {
+		view: pg.pgView("trades", { id: pg.integer() }).existing(),
+		handler: () => undefined,
+		onResync: () => undefined,
+	} }`;
+	const app = changedApp(WRONG, "", triggers);
+	assert.throws(() => {
+		build(WRONG, { app });
+	}, /The trigger 'logTrades' needs 'trades' to have a key/);
+});
 
 await test("an app's name with a dash stops the build", () => {
 	const app = changed(WRONG, "app.ts", APP, `name: "my-app"`);

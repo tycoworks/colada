@@ -1,14 +1,19 @@
 // Runs triggers as the worker does, with stand-ins for Restate and the connector
 import type { Batch, RowValues } from "@tycoworks/colada-common";
 import {
-	schema,
 	trigger,
-	view,
 	type Changes,
 	type Row,
 	type Trigger,
 } from "@tycoworks/colada-sdk";
-import { bigint, integer, text, timestamp } from "drizzle-orm/pg-core";
+import {
+	bigint,
+	integer,
+	pgSchema,
+	pgView,
+	text,
+	timestamp,
+} from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -21,12 +26,12 @@ import { createEngine } from "./engine.ts";
 const TIMEOUT = { timeout: 5000 };
 const HEARTBEAT_MS = 1000;
 
-const trades = view("trades", {
+const trades = pgView("trades", {
 	id: integer().primaryKey(),
 	symbol: text().notNull(),
 	quantity: bigint({ mode: "bigint" }),
 	booked_at: timestamp({ withTimezone: true }),
-});
+}).existing();
 
 type TradeChanges = Changes<Row<typeof trades>>;
 
@@ -151,11 +156,11 @@ await test(
 	"a trigger on a view with a key of two columns subscribes with both",
 	TIMEOUT,
 	async () => {
-		const holdings = view("holdings", {
+		const holdings = pgView("holdings", {
 			account: text("account_id").primaryKey(),
 			symbol: text().primaryKey(),
 			quantity: integer(),
-		});
+		}).existing();
 		const { connector, startWorker } = setUp({
 			recordHoldings: trigger({
 				view: holdings,
@@ -173,10 +178,12 @@ await test(
 	"a query and a trigger both read a view from its own schema",
 	TIMEOUT,
 	async (t) => {
-		const positions = schema("risk").view("positions", {
-			instrument_id: integer().primaryKey(),
-			symbol: text(),
-		});
+		const positions = pgSchema("risk")
+			.view("positions", {
+				instrument_id: integer().primaryKey(),
+				symbol: text(),
+			})
+			.existing();
 		const { connector, startWorker } = setUp({
 			recordPositions: trigger({
 				view: positions,

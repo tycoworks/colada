@@ -101,7 +101,7 @@ function sources(views: Views) {
 }
 
 // The key of a view that clients read. Throws if it isn't one column, which is all schema.yaml holds.
-// TODO(new gateway): Remove this. It takes a key of several columns, and view() already checks that there's one.
+// TODO(new gateway): Remove this. It takes a key of several columns, and the build already checks that there's one.
 function keyOf(view: View): string {
 	const keys = columnsOf(view).filter(({ primary }) => primary);
 	if (keys.length !== 1) {
