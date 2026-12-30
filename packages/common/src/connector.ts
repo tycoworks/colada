@@ -72,9 +72,14 @@ interface Update<T> {
 	oldRow: T;
 }
 
+// How long a connection is silent before a ping checks that the connector is still there. Without one, a caller waits
+// forever for a connector whose machine is gone.
+const PING_INTERVAL_MS = 10_000;
+
 export function connectTo(url: string): Connector {
 	const transport = createGrpcTransport({
 		baseUrl: url,
+		pingIntervalMs: PING_INTERVAL_MS,
 		interceptors: [sendTrace],
 	});
 	const client = createClient(ConnectorService, transport);

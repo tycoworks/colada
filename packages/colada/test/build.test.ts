@@ -249,6 +249,7 @@ const worker = (heartbeatMs: string) => ({
 							METRICS_PORT: "9464",
 							ENGINE_URL: "http://restate.restate:8080",
 							RETENTION_DAYS: "30",
+							HANDLER_TIMEOUT_MS: "600000",
 							HEARTBEAT_MS: heartbeatMs,
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
@@ -418,7 +419,9 @@ await test("a setting that looks like a number stays text", () => {
 await test("a setting that's wrong stops the build, and a password is one", () => {
 	const config = changedConfig(
 		WRONG,
-		`database: { ...original.database, port: "6875", password: "secret" }, triggers: { heartbeatMs: 0 }`,
+		`database: { ...original.database, port: "6875", password: "secret" },
+engine: { ...original.engine, handlerTimeoutMs: 0 },
+triggers: { heartbeatMs: 0 }`,
 	);
 	assert.throws(
 		() => {
@@ -427,6 +430,7 @@ await test("a setting that's wrong stops the build, and a password is one", () =
 		(error: Error) => {
 			assert.match(error.message, /at default\.database\.port/);
 			assert.match(error.message, /Unrecognized key: "password"/);
+			assert.match(error.message, /at default\.engine\.handlerTimeoutMs/);
 			assert.match(error.message, /at default\.triggers\.heartbeatMs/);
 			return true;
 		},

@@ -24,7 +24,12 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 		})
 		.optional(),
 	engine: z
-		.strictObject({ url: HTTP_URL, port: PORT, retentionDays: LIMIT })
+		.strictObject({
+			url: HTTP_URL,
+			port: PORT,
+			retentionDays: LIMIT,
+			handlerTimeoutMs: LIMIT,
+		})
 		.optional(),
 	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
 	triggers: z.strictObject({ heartbeatMs: LIMIT }).optional(),

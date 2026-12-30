@@ -8,6 +8,8 @@ url: ""
 port: 0
 # How many days the engine remembers a call for after it finishes
 retentionDays: 0
+# How many milliseconds a handler can run before the engine takes it for stuck and starts it again
+handlerTimeoutMs: 0
 # How many milliseconds a trigger's view can be quiet before a heartbeat. An app with no triggers leaves it at 0.
 heartbeatMs: 0
 restate:

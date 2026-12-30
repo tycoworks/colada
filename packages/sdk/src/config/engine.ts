@@ -6,4 +6,7 @@ export interface Engine {
 	port: number;
 	// How many days it remembers a call for after it finishes
 	retentionDays: number;
+	// How long a handler can run, in milliseconds, before the engine takes it for stuck and starts it again. That doesn't
+	// stop the first run, so this has to be longer than any handler takes.
+	handlerTimeoutMs: number;
 }

@@ -37,6 +37,8 @@ spec:
         - name: RETENTION_DAYS
           value: {{ .Values.retentionDays | quote }}
         # Helm reads a number as a float, and would write a large one as 1e+06
+        - name: HANDLER_TIMEOUT_MS
+          value: {{ .Values.handlerTimeoutMs | int64 | quote }}
         - name: HEARTBEAT_MS
           value: {{ .Values.heartbeatMs | int64 | quote }}
         - name: OTEL_SERVICE_NAME

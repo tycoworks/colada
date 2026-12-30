@@ -8,6 +8,10 @@ import { describe, test, type TestContext } from "node:test";
 
 const GREETING = { id: 1, message: "hello world" };
 
+// Finds the worker's pods
+const WORKER =
+	"--selector=app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker";
+
 // Forwards any free port of this machine to a service until the test ends, and gives its address, once kubectl has
 // said what it is, such as "Forwarding from 127.0.0.1:50123 -> 4000"
 async function forward(
@@ -81,6 +85,33 @@ function runKubectl(...args: string[]): string {
 	return execFileSync("kubectl", args, { encoding: "utf8" });
 }
 
+// The name of the worker's pod, once there is one
+function waitForWorker(): string {
+	return runKubectl(
+		"wait",
+		"pod",
+		"--namespace=default",
+		WORKER,
+		"--for=create",
+		"--timeout=10s",
+		"--output=jsonpath={.metadata.name}",
+	);
+}
+
+// Checks that a worker's pod has finished a run of the trigger, and gives all its metrics
+function checkTriggerRan(pod: string): string {
+	const metrics = runKubectl(
+		"get",
+		"--raw",
+		`/api/v1/namespaces/default/pods/${pod}:9464/proxy/metrics`,
+	);
+	assert.match(
+		metrics,
+		/^colada_worker_trigger_duration_milliseconds_count\{trigger="logGreetings".*\} [1-9]/m,
+	);
+	return metrics;
+}
+
 await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a query", async (t) => {
 		const answer = await ask(
@@ -112,36 +143,21 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	});
 
 	await test("runs a trigger", async (t) => {
-		const restate = await forward(t, "restate", "restate", 9070);
-		const query =
-			"SELECT count(*) > 1 AS ran FROM sys_invocation WHERE target_service_key = 'logGreetings' AND target_handler_name = 'runBatch' AND completion_result = 'success'";
-		// The first call only saves the time that the trigger starts from. The worker may not have subscribed to the
-		// greetings yet, so this changes them until there's another.
+		const pod = waitForWorker();
+		// The worker may not have subscribed to the greetings yet, so this changes them until it has
 		await t.waitFor(
-			async () => {
+			() => {
 				runSql(
 					"INSERT INTO greetings VALUES (2, 'hi')",
 					"DELETE FROM greetings WHERE id = 2",
 				);
-				const response = await fetch(`${restate}/query`, {
-					method: "POST",
-					headers: {
-						accept: "application/json",
-						"content-type": "application/json",
-					},
-					body: JSON.stringify({ query }),
-				});
-				assert.partialDeepStrictEqual(await response.json(), {
-					rows: [{ ran: true }],
-				});
+				checkTriggerRan(pod);
 			},
 			{ interval: 500, timeout: 10_000 },
 		);
 	});
 
 	await test("carries on with a trigger after its worker was down", async (t) => {
-		const worker =
-			"--selector=app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker";
 		t.after(() => {
 			runSql("DELETE FROM greetings WHERE id = 2");
 		});
@@ -158,7 +174,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 				"wait",
 				"pod",
 				"--namespace=default",
-				worker,
+				WORKER,
 				"--for=delete",
 				"--timeout=10s",
 			);
@@ -172,15 +188,7 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 			);
 		}
 		// Waiting for a pod to be ready fails if there isn't one yet
-		const pod = runKubectl(
-			"wait",
-			"pod",
-			"--namespace=default",
-			worker,
-			"--for=create",
-			"--timeout=10s",
-			"--output=jsonpath={.metadata.name}",
-		);
+		const pod = waitForWorker();
 		runKubectl(
 			"wait",
 			`pod/${pod}`,
@@ -191,17 +199,8 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 		// The new pod counts from 0, so any run is one of its own
 		await t.waitFor(
 			() => {
-				const metrics = runKubectl(
-					"get",
-					"--raw",
-					`/api/v1/namespaces/default/pods/${pod}:9464/proxy/metrics`,
-				);
 				assert.match(
-					metrics,
-					/^colada_worker_trigger_duration_milliseconds_count\{trigger="logGreetings".*\} [1-9]/m,
-				);
-				assert.match(
-					metrics,
+					checkTriggerRan(pod),
 					/^colada_worker_trigger_delay_milliseconds\{trigger="logGreetings".*\} 0$/m,
 				);
 			},

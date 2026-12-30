@@ -1,10 +1,17 @@
 // Runs mutations and queues on Restate, which calls the worker each time there's something to run
 import { trace } from "@opentelemetry/api";
 import * as restate from "@restatedev/restate-sdk";
-import { connect, Opts } from "@restatedev/restate-sdk-clients";
+import {
+	connect,
+	defaultShouldRetry,
+	Opts,
+	type RetryFailure,
+	type RetryPolicy,
+} from "@restatedev/restate-sdk-clients";
 import { openTelemetryHook } from "@restatedev/restate-sdk-opentelemetry";
 import { log } from "@tycoworks/colada-common";
 import type { Engine as EngineSettings } from "@tycoworks/colada-sdk";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http2";
 import { format } from "node:util";
@@ -19,7 +26,7 @@ const SERDE: restate.Serde<unknown> = {
 };
 
 export async function connectToRestate(
-	{ url, port, retentionDays }: EngineSettings,
+	{ url, port, retentionDays, handlerTimeoutMs }: EngineSettings,
 	app: string,
 	mutations: Record<string, () => Promise<unknown>>,
 	jobs: Record<string, Job>,
@@ -33,11 +40,16 @@ export async function connectToRestate(
 		restate.object({
 			name: queues,
 			handlers: toHandlers(jobs),
-			options: { journalRetention: 0, serde: SERDE },
+			options: { journalRetention: 0, idempotencyRetention: 0, serde: SERDE },
 		}),
 	];
-	const server = await startServer(port, services, retentionDays);
-	const client = connect({ url, serde: SERDE });
+	const server = await startServer(
+		port,
+		services,
+		retentionDays,
+		handlerTimeoutMs,
+	);
+	const client = connect({ url, serde: SERDE, retry: retryForever });
 	return {
 		run(queue, job, input, signal) {
 			return client.call<unknown, unknown>({
@@ -45,13 +57,35 @@ export async function connectToRestate(
 				key: queue,
 				handler: job,
 				parameter: input,
-				opts: Opts.from({ signal }),
+				// Restate's client only asks again if there's a key, and it then gets the same run
+				opts: Opts.from({ signal, idempotencyKey: randomUUID() }),
 			});
 		},
 		stop() {
 			server.close();
 		},
 	};
+}
+
+// Asks for a job's result again after any failure that can pass, such as Restate restarting, or Node giving up on a slow
+// job. There's no limit, since a job can take any time. One that has just finished runs again, which every job has to
+// allow for anyway.
+const retryForever: RetryPolicy = {
+	maxAttempts: false,
+	maxDuration: false,
+	shouldRetry: (failure) => {
+		const canPass = defaultShouldRetry(failure);
+		if (canPass) {
+			log.warn(reasonOf(failure), "A call to Restate failed, so trying again");
+		}
+		return canPass;
+	},
+};
+
+function reasonOf(failure: RetryFailure) {
+	return failure.kind === "network"
+		? { err: failure.error }
+		: { status: failure.status, body: failure.body };
 }
 
 // Each job as Restate calls it, with what the job can use made from Restate's own context
@@ -80,8 +114,12 @@ async function startServer(
 	port: number,
 	services: restate.EndpointOptions["services"],
 	retentionDays: number,
+	handlerTimeoutMs: number,
 ) {
-	const defaultServiceOptions = toServiceOptions(retentionDays);
+	const defaultServiceOptions = toServiceOptions(
+		retentionDays,
+		handlerTimeoutMs,
+	);
 	const server = createServer(
 		restate.createEndpointHandler({ services, defaultServiceOptions, logger }),
 	);
@@ -91,7 +129,7 @@ async function startServer(
 }
 
 // Each run is traced, and Restate remembers it for the days given
-function toServiceOptions(retentionDays: number) {
+function toServiceOptions(retentionDays: number, handlerTimeoutMs: number) {
 	const tracer = trace.getTracer("worker");
 	const retention = { days: retentionDays };
 	return {
@@ -99,6 +137,8 @@ function toServiceOptions(retentionDays: number) {
 		journalRetention: retention,
 		// Restate keeps no journal for longer than this when a call has an idempotency key
 		idempotencyRetention: retention,
+		// Restate only starts to count this once it has heard nothing from a run for a while, so a run gets a little longer
+		abortTimeout: handlerTimeoutMs,
 	};
 }
 
