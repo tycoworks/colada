@@ -34,6 +34,7 @@ Everything positions-app's backend does today runs on colada, from booking a tra
 - [ ] A subscription can start from an earlier time, so a client that reconnects misses nothing, as a worker that restarts does today. Materialize keeps a view's history for as long as it's told to, which is a private preview, and the connector starts from there. A client sends back the last time it was given. A client whose time is too old gets a clear error, and starts again with every row. To settle first:
   - How the time moves on while nothing changes, so a quiet view's isn't too old to start from.
   - What happens to a batch whose values can't be read. The worker tries it again every second today, until the history runs out, and then skips it, with a warning in the log.
+  - How big a batch can be. Its rows go through Restate, so one change to a great many rows could be more than Restate takes. Nobody has checked.
   - How a service notices that the connector has gone. One whose machine vanishes leaves a subscription waiting forever today.
   - What to do about a trigger that's stuck for a long time. The worker's call to Restate gives up after five minutes, which is Node's limit, so it subscribes and asks again, and each time leaves another call waiting in Restate. Once a trigger is stuck for longer than the history goes back, it misses changes.
   - Who turns the history on, and how.

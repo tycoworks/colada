@@ -1,17 +1,44 @@
 // Counts each run of the app's code, and each subscription that fails, for Prometheus to read. A run that fails is run
 // again, and that's a run of its own.
 import { metrics } from "@opentelemetry/api";
+import type { Mutation, Trigger } from "@tycoworks/colada";
 import { createTimer } from "@tycoworks/colada-common";
 
 // Runs something, and counts it under a name
-export type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
+type CountRun = <T>(name: string, run: () => Promise<T>) => Promise<T>;
 
-export function createMutationCounter(): CountRun {
-	return createRunCounter("mutation");
+// The same mutations, with each run counted
+export function countMutations(
+	mutations: Record<string, Mutation>,
+): Record<string, Mutation> {
+	const countRun = createRunCounter("mutation");
+	return Object.fromEntries(
+		Object.entries(mutations).map(([name, mutation]) => [
+			name,
+			{
+				...mutation,
+				handler: (ctx) =>
+					countRun(name, async () => await mutation.handler(ctx)),
+			},
+		]),
+	);
 }
 
-export function createTriggerCounter(): CountRun {
-	return createRunCounter("trigger");
+// The same triggers, with each run counted
+export function countTriggers(
+	triggers: Record<string, Trigger>,
+): Record<string, Trigger> {
+	const countRun = createRunCounter("trigger");
+	return Object.fromEntries(
+		Object.entries(triggers).map(([name, trigger]) => [
+			name,
+			{
+				...trigger,
+				handler: (ctx, changes) =>
+					countRun(name, async () => await trigger.handler(ctx, changes)),
+			},
+		]),
+	);
 }
 
 // Gives the function that counts each time the subscription to a trigger's view fails
