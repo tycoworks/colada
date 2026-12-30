@@ -13,6 +13,7 @@ const JobName = { LastTime: "lastTime", RunBatch: "runBatch" } as const;
 const TIME = z.bigint().optional();
 const BATCH = z.object({
 	timestamp: z.bigint(),
+	restarted: z.boolean(),
 	changes: z.custom<Changes<RowOf<View>>>(),
 });
 
@@ -61,12 +62,18 @@ export function toJobs(
 		if (!Object.hasOwn(triggers, ctx.queue)) {
 			return;
 		}
-		const { timestamp, changes } = BATCH.parse(input);
-		if (await isFinished(ctx, timestamp)) {
+		const { timestamp, restarted, changes } = BATCH.parse(input);
+		const lastTime = TIME.parse(await ctx.get(LAST_TIME));
+		// A worker that stops before it hears that a batch is finished sends it again
+		if (lastTime !== undefined && timestamp <= lastTime) {
 			return;
 		}
-		if (!isEmpty(changes)) {
-			await triggers[ctx.queue].handler({ db }, changes);
+		const trigger = triggers[ctx.queue];
+		// A new trigger has nothing to miss
+		if (restarted && lastTime !== undefined) {
+			await trigger.onResync({ db }, await db.query(trigger.view));
+		} else if (!isEmpty(changes)) {
+			await trigger.handler({ db }, changes);
 		}
 		ctx.set(LAST_TIME, timestamp);
 	}
@@ -75,12 +82,6 @@ export function toJobs(
 		[JobName.LastTime]: (ctx) => ctx.get(LAST_TIME),
 		[JobName.RunBatch]: runBatch,
 	};
-}
-
-// A worker that stops before it hears that a batch is finished sends it again
-async function isFinished(ctx: JobContext, time: bigint): Promise<boolean> {
-	const lastTime = TIME.parse(await ctx.get(LAST_TIME));
-	return lastTime !== undefined && time <= lastTime;
 }
 
 function isEmpty({ inserts, updates, deletes }: Changes<unknown>): boolean {

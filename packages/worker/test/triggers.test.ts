@@ -11,6 +11,7 @@ import { bigint, integer, pgView, text, timestamp } from "drizzle-orm/pg-core";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { query } from "../src/core/query.ts";
 import { startTriggers, toJobs } from "../src/sdk/triggers.ts";
 import { createConnector } from "./connector.ts";
 import { createEngine } from "./engine.ts";
@@ -31,8 +32,8 @@ const APPLE = [1, "AAPL", "100", "2026-12-30T14:30:00+00:00"];
 const MICROSOFT = [2, "MSFT", "50", "2026-12-30T14:31:00+00:00"];
 const NVIDIA = [3, "NVDA", "200", "2026-12-30T14:32:00+00:00"];
 
-// No trigger here reads a view
-const db: Db = { query: () => Promise.resolve([]) };
+// For a trigger that never misses anything
+const onResync = () => undefined;
 
 await test(
 	"batches run one at a time, in order, even when the app's code is slow",
@@ -41,6 +42,7 @@ await test(
 		const steps: string[] = [];
 		const recordTrades = trigger({
 			view: trades,
+			onResync,
 			handler: async (_ctx, changes) => {
 				const symbols = symbolsOf(changes);
 				steps.push(`${symbols} started`);
@@ -125,6 +127,44 @@ await test(
 );
 
 await test(
+	"a trigger that missed changes gets the rows as they are now, then the changes after that",
+	TIMEOUT,
+	async () => {
+		const runs: unknown[] = [];
+		const recordTrades = trigger({
+			view: trades,
+			onResync: (_ctx, rows) => {
+				runs.push(rows);
+			},
+			handler: (_ctx, changes) => {
+				runs.push(symbolsOf(changes));
+			},
+		});
+		const { connector, startWorker } = setUp({ recordTrades });
+		const stop = startWorker();
+		const before = await connector.subscribed();
+		await before.send(booked(2n, APPLE));
+		stop();
+		startWorker();
+		const after = await connector.subscribed();
+		await after.send({
+			timestamp: 5n,
+			restarted: true,
+			changes: { inserts: [], updates: [], deletes: [] },
+		});
+		await after.send(booked(6n, NVIDIA));
+		assert.deepEqual(runs, [
+			"AAPL",
+			[
+				trade(1, "AAPL", 100n, "2026-12-30T14:30:00Z"),
+				trade(2, "MSFT", 50n, "2026-12-30T14:31:00Z"),
+			],
+			"NVDA",
+		]);
+	},
+);
+
+await test(
 	"a subscription that fails is counted, and starts again from the last finished batch",
 	TIMEOUT,
 	async (t) => {
@@ -165,6 +205,7 @@ await test(
 		const received: TradeChanges[] = [];
 		const recordTrades = trigger({
 			view: trades,
+			onResync,
 			handler: (_ctx, changes) => {
 				received.push(changes);
 			},
@@ -208,6 +249,7 @@ await test(
 		const runs: string[] = [];
 		const checkLimits = trigger({
 			view: trades,
+			onResync,
 			handler: () => Promise.withResolvers().promise,
 		});
 		const { connector, startWorker } = setUp({
@@ -241,7 +283,8 @@ await test("nothing more runs once the triggers stop", TIMEOUT, async () => {
 // Everything a worker needs to run some triggers, all of which is still there when another one starts. Starting one
 // returns the function that stops it. The jobs run on the app's latest triggers, which a deploy can change.
 function setUp(triggers: Record<string, Trigger>, latest = triggers) {
-	const connector = createConnector();
+	const connector = createConnector([APPLE, MICROSOFT]);
+	const db: Db = { query: (view) => query(connector, view) };
 	const engine = createEngine(toJobs(latest, db));
 	const failures: string[] = [];
 	const countFailure = (name: string) => {
@@ -258,6 +301,7 @@ function setUp(triggers: Record<string, Trigger>, latest = triggers) {
 function recordIn(runs: string[]) {
 	return trigger({
 		view: trades,
+		onResync,
 		handler: (_ctx, changes) => {
 			runs.push(symbolsOf(changes));
 		},

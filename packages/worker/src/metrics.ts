@@ -24,11 +24,12 @@ export function countMutations(
 	);
 }
 
-// The same triggers, with each run counted
+// The same triggers, with each run counted, and each time one missed changes
 export function countTriggers(
 	triggers: Record<string, Trigger>,
 ): Record<string, Trigger> {
 	const countRun = createRunCounter("trigger");
+	const countResync = createResyncCounter(Object.keys(triggers));
 	return Object.fromEntries(
 		Object.entries(triggers).map(([name, trigger]) => [
 			name,
@@ -36,6 +37,10 @@ export function countTriggers(
 				...trigger,
 				handler: (ctx, changes) =>
 					countRun(name, async () => await trigger.handler(ctx, changes)),
+				onResync: async (ctx, rows) => {
+					await countRun(name, async () => await trigger.onResync(ctx, rows));
+					countResync(name);
+				},
 			},
 		]),
 	);
@@ -50,6 +55,21 @@ export function createSubscriptionFailureCounter(): (trigger: string) => void {
 	);
 	return (trigger) => {
 		failures.add(1, { trigger });
+	};
+}
+
+// Gives the function that counts each time a trigger missed changes
+function createResyncCounter(triggers: string[]): (trigger: string) => void {
+	const meter = metrics.getMeter("worker");
+	const resyncs = meter.createCounter("colada.worker.trigger.resyncs", {
+		description: "Times a trigger missed changes, and ran on the rows instead",
+	});
+	for (const trigger of triggers) {
+		// Prometheus doesn't see an increase in a count that wasn't there before
+		resyncs.add(0, { trigger });
+	}
+	return (trigger) => {
+		resyncs.add(1, { trigger });
 	};
 }
 

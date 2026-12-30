@@ -1,4 +1,4 @@
-// A mutation: a function a client calls, which the worker runs on Restate
+// A mutation: code that runs when a client calls it
 import type { Context } from "./context.ts";
 
 export interface Mutation {

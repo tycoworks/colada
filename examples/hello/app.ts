@@ -23,6 +23,11 @@ const logGreetings = trigger({
 			`${inserts.length} greetings came, ${updates.length} changed, and ${deletes.length} left`,
 		);
 	},
+	onResync: (ctx, rows) => {
+		console.log(
+			`Missed some changes, and there are ${rows.length} greetings now`,
+		);
+	},
 });
 
 export default app({

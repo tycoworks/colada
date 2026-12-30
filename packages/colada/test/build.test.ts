@@ -527,7 +527,7 @@ for (const [mistake, changes, message] of MISTAKES) {
 
 await test("a trigger on a view with no key stops the build", () => {
 	const view = 'pg.pgView("trades", { id: pg.integer() }).existing()';
-	const triggers = `{ onTrade: trigger({ view: ${view}, handler() {} }) }`;
+	const triggers = `{ onTrade: trigger({ view: ${view}, handler() {}, onResync() {} }) }`;
 	const app = changedApp(WRONG, "", triggers);
 	assert.throws(() => {
 		build(WRONG, { app });

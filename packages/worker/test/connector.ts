@@ -1,4 +1,4 @@
-// A stand-in for the connector, whose subscriptions send what a test gives them
+// A stand-in for the connector, whose queries give the same rows, and whose subscriptions send what a test gives them
 import type { Batch, Connector, Row } from "@tycoworks/colada-common";
 import assert from "node:assert/strict";
 import { ReadableStream, TransformStream } from "node:stream/web";
@@ -23,14 +23,14 @@ interface Sent {
 	finish(): void;
 }
 
-export function createConnector(): TestConnector {
+export function createConnector(rows: Row[]): TestConnector {
 	// Holds each subscription until the test takes it
 	const opened = new TransformStream<Subscription, Subscription>();
 	const writer = opened.writable.getWriter();
 	const reader = opened.readable.getReader();
 	return {
 		isReady: () => Promise.resolve(true),
-		query: () => Promise.resolve([]),
+		query: () => Promise.resolve(rows),
 		async *subscribe({ from }, signal) {
 			const batches = new ReadableStream<Sent>({
 				start(controller) {
