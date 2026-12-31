@@ -14,12 +14,14 @@ A view needs a key if clients read it or a [trigger](/triggers/) subscribes to i
 
 The build doesn't look at your database. If the database doesn't have a view or one of its columns, clients get an error, and a trigger tries again every second, with the reason in the worker's log. If two rows have the same key, a subscription fails, and so does a trigger once both rows change at the same time.
 
-To let clients query `positions` and subscribe to it, name it in the app's [API](/api/).
+If you give a column the wrong type, the build still passes, and your code can get text where TypeScript says there's a number. A sum of `integer` values is a `bigint`, for example, so describe it with `bigint({ mode: "number" })`.
+
+To let clients query `areas` and subscribe to it, name it in the app's [API](/api/). Clients use each column's name in the database, not its name in your code. If you write `updatedAt: timestamp("updated_at")`, clients ask for `updated_at`.
 
 ## Read a view in a handler
 
 To read a view in a trigger or a [function](/functions/), use Drizzle's queries on `ctx.db`:
 
 ```ts
-const breaches = await ctx.db.select().from(limitBreaches);
+const busy = await ctx.db.select().from(busyAreas);
 ```

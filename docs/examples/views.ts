@@ -1,12 +1,13 @@
 import { integer, pgView, text } from "drizzle-orm/pg-core";
 
-export const positions = pgView("positions", {
-	symbol: text().primaryKey(),
-	quantity: integer().notNull(),
+export const areas = pgView("areas", {
+	name: text().primaryKey(),
+	riders: integer().notNull(),
+	drivers: integer().notNull(),
 }).existing();
 
-export const limitBreaches = pgView("limit_breaches", {
-	symbol: text().primaryKey(),
-	quantity: integer().notNull(),
-	limit: integer().notNull(),
+export const busyAreas = pgView("busy_areas", {
+	name: text().primaryKey(),
+	riders: integer().notNull(),
+	drivers: integer().notNull(),
 }).existing();

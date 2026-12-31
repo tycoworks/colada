@@ -13,8 +13,8 @@ Each one runs as a single copy for now.
 
 ## Requirements
 
-- Restate, installed with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes). It has to accept calls from the app's namespace.
-- A Restate for each copy of the app, such as dev and prod, since Restate knows an app by its name.
+- A durable execution platform in the same cluster. It has to accept calls from the app's namespace. Install `restate` with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes).
+- A separate platform for each copy of the app, such as dev and prod, since the platform knows an app by its name.
 - The Secret with the database's password, which the [configuration](/configuration/#database) names.
 
 ## Build
@@ -25,32 +25,36 @@ To build an app:
 npx colada build app.ts
 ```
 
-It checks the app's types, and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again. The app's `tsconfig.json` has to turn on `skipLibCheck`, or the check stops on mistakes in Drizzle's own types.
+It checks the app's types with the project's [`tsconfig.json`](/apps/#set-up-a-project), and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again.
+
+The build also runs `app.ts` and `colada.config.ts`. Open connections and start timers inside a handler, or the build can't finish.
 
 The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so you build and push that one:
 
 ```shell
-docker build .colada --tag registry.example.com/positions:1
-docker push registry.example.com/positions:1
+docker build .colada --tag registry.example.com/rides:1
+docker push registry.example.com/rides:1
 ```
+
+The image has only your code and the packages it imports, so a handler can't read your project's other files.
 
 ## Install
 
 To install the app, with the chart that has the same version as your `@tycoworks/colada`:
 
 ```shell
-helm install positions oci://ghcr.io/tycoworks/colada --version <version> \
+helm install rides oci://ghcr.io/tycoworks/colada --version <version> \
   --values .colada/values.yaml \
-  --set worker.image=registry.example.com/positions:1 \
+  --set worker.image=registry.example.com/rides:1 \
   --set worker.restate.cluster=restate
 ```
 
-`worker.restate.cluster` is the name of your `RestateCluster`.
+`npm ls @tycoworks/colada` shows the version, and `worker.restate.cluster` is the name of your `RestateCluster`.
 
-To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. Restate sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/#new-and-changed-triggers).
+To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The durable execution platform sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/#new-and-changed-triggers).
 
 ## Access
 
-Clients reach the gateway inside the cluster, at `positions-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
+Clients reach the gateway inside the cluster, at `rides-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
 
-Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach Restate can run the app's functions and triggers, so keep both on a network you trust.
+Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach the durable execution platform can run the app's functions and triggers, so keep both on a network you trust.

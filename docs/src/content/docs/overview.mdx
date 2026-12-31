@@ -1,49 +1,56 @@
 ---
 title: Overview
-description: What Colada is, how an app fits together, and what one looks like.
+description: What a Colada app is, what you can build with one, and what one looks like.
 ---
 
 import { Code, Steps } from "@astrojs/starlight/components";
-import example from "../../../examples/overview.ts?raw";
+import example from "../../../examples/stage-3.ts?raw";
 import AppPicture from "../../components/AppPicture.astro";
 import Introduction from "../../components/Introduction.astro";
 
 <Introduction />
 
-## How an app fits together
-
-An app sits between your clients and two platforms that you already have:
+## What is a Colada app?
 
 <AppPicture />
 
 - A **[view](/views/)** is a query that your streaming database keeps up to date. An app lists the views it uses.
 - A **[query](/api/#query-a-view)** gets a client the rows of a view, and a **[subscription](/api/#subscribe-to-a-view)** gets it each change to them too.
 - A **[trigger](/triggers/)** runs your code when a view changes.
-- A **[function](/functions/)** runs your code when a client calls it.
+- A **[function](/functions/)** runs your code when a UI, a service, or an agent calls it.
 
 Your durable execution platform runs the triggers and functions, so if your code crashes halfway, it runs again.
 
-## What an app looks like
+## What can you build?
 
-Say a trading desk wants to see its positions live, and get an alert when one goes over its limit. This is the whole app, apart from `alertDesk`, which is your own code for messaging the desk:
+- **Live maps and dashboards.** A UI subscribes to a view, and shows each change as it happens.
+- **Alerts.** A trigger messages somebody when a row appears in a view, such as a payment that failed or a parcel that's late.
+- **Agents.** A trigger starts an agent when something needs its attention, and the agent queries your views for the latest data.
+- **Syncing other systems.** A trigger sends each change to a system that has to match, such as a search index.
+
+## What does an app look like?
+
+Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want to show drivers a live map of where riders are waiting, and alert them as soon as an area gets busy.
+
+This is the whole backend, apart from `alertDrivers`, which is your own code for messaging the drivers near an area:
 
 <Code code={example} lang="ts" title="app.ts" />
 
-The desk holds 900 shares of AAPL, with a limit of 1,000. When it buys 200 more:
+Soho has three riders waiting and three free drivers. When a fourth person asks for a ride:
 
 <Steps>
 
-1. Your database changes AAPL to 1,100 in `positions`, and adds it to `limit_breaches`.
-2. The subscription sends the new position to the desk's UI.
-3. The trigger runs your code, which sends the desk an alert.
+1. Your database changes Soho to four riders in `areas`, and adds it to `busy_areas`.
+2. The subscription sends the change to the drivers' map.
+3. The trigger runs your code, which alerts the drivers near Soho.
 
 </Steps>
 
-Later, a trader wants to see the alert again. They press a button in the UI, which calls the function.
+If an area is still busy later, your staff can press a button in their UI. It calls `alertAll`, which alerts the drivers near every busy area.
 
-To build an app and run it, start with the [example app](/example-app/).
+To see this app built in stages, read the [example app](/example-app/).
 
-## What works today
+## What is supported today?
 
 - [x] Databases
   - [x] [Materialize](/configuration/#database)
@@ -54,8 +61,10 @@ To build an app and run it, start with the [example app](/example-app/).
   - [ ] Temporal
   - [ ] DBOS
 - [x] Gateway
-  - [x] GraphQL
+  - [x] GraphQL queries and subscriptions
+  - [ ] GraphQL mutations
   - [ ] HTTP
+  - [ ] Auth, such as Auth0
 - [x] SDK
   - [x] [Views](/views/)
   - [x] [Triggers](/triggers/)

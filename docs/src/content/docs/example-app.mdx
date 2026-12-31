@@ -1,294 +1,99 @@
 ---
 title: Example app
-description: Build the backend for a page of greetings, and run it on Kubernetes.
+description: Build the backend for a ride share app, in three stages.
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import stage1 from "../../../examples/example-app/stage-1.ts?raw";
-import stage2 from "../../../examples/example-app/stage-2.ts?raw";
-import stage3 from "../../../../examples/hello/app.ts?raw";
-import config from "../../../../examples/hello/colada.config.ts?raw";
+import stage1 from "../../../examples/stage-1.ts?raw";
+import stage2 from "../../../examples/stage-2.ts?raw";
+import stage3 from "../../../examples/stage-3.ts?raw";
 
-Say you want to build the backend for a page of greetings. The page shows the greetings live, and the backend logs each change to the English ones.
+Say you want to build the backend for a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers, so the app has to:
+
+- show drivers a live map of where riders are waiting
+- let staff press a button that alerts the drivers near every busy area
+- alert the drivers itself, as soon as an area gets busy
 
 ## What you already have
 
-Your Kubernetes cluster runs [Materialize](https://materialize.com) and [Restate](https://restate.dev). Materialize has a table called `greetings`, with one greeting in it:
+Your streaming database already counts the riders waiting and the free drivers in each area, in a view called `areas`:
 
-| id  | message     | language |
-| --- | ----------- | -------- |
-| 1   | hello world | en       |
+| name       | riders | drivers |
+| ---------- | ------ | ------- |
+| Camden     | 5      | 2       |
+| Soho       | 3      | 3       |
+| Shoreditch | 1      | 4       |
 
-You also have Node.js 26, Docker, kubectl, and [Helm](https://helm.sh) on your own machine.
+A second view, called `busy_areas`, has only the areas with more riders than drivers:
 
-If you don't have the cluster, you can start one on the same machine:
+| name   | riders | drivers |
+| ------ | ------ | ------- |
+| Camden | 5      | 2       |
 
-<details>
-<summary>Start Materialize and Restate, with one greeting</summary>
+## Show drivers a live map
 
-To start a cluster with [kind](https://kind.sigs.k8s.io), and Materialize in it:
-
-```shell
-kind create cluster
-kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/materialize.yaml
-kubectl rollout status deployment/materialize
-```
-
-To create the table, with one greeting in it:
-
-```shell
-kubectl exec deployment/materialize -- \
-  psql --host=localhost --port=6875 --username=materialize \
-  --command="CREATE TABLE greetings (id int, message text, language text)" \
-  --command="INSERT INTO greetings VALUES (1, 'hello world', 'en')"
-```
-
-To start Restate:
-
-```shell
-helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
-kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/restate.yaml
-kubectl wait restatecluster/restate --for=condition=Ready --timeout=3m
-```
-
-</details>
-
-The commands below are for that cluster. To use another one, change the addresses in `colada.config.ts`, and push the app's images to your registry instead of loading them into kind.
-
-## Show the greetings live
-
-The page needs every greeting when it opens, and then every change.
-
-### Write the app
-
-To start a new app:
-
-```shell
-mkdir hello
-cd hello
-npm init --yes
-npm pkg set type=module
-npm install @tycoworks/colada drizzle-orm@1.0.0-rc.6
-```
-
-Colada only works with this version of Drizzle, which is a release candidate.
-
-To let clients query the greetings and subscribe to them:
+The map needs every area when it opens, and then each change. To let clients query the areas and subscribe to them:
 
 <Code code={stage1} lang="ts" title="app.ts" />
 
-Colada reads a table the same way as a [view](/views/), and never creates or changes either one.
+`areas` describes the [view](/views/) that your database already has. To get each change to it, the map [subscribes](/api/#subscribe-to-a-view):
 
-To say how to connect to Materialize and Restate:
-
-<Code code={config} lang="ts" title="colada.config.ts" />
-
-The app doesn't need `engine` until it has a function, or `triggers` until it has a trigger. [Configuration](/configuration/) explains every setting.
-
-To give TypeScript the settings that the build needs:
-
-```json title="tsconfig.json"
-{
-	"compilerOptions": {
-		"module": "nodenext",
-		"noEmit": true,
-		"allowImportingTsExtensions": true,
-		"verbatimModuleSyntax": true,
-		"erasableSyntaxOnly": true,
-		"skipLibCheck": true
+```graphql
+subscription {
+	areas {
+		operation
+		key
+		data {
+			riders
+			drivers
+		}
 	}
 }
 ```
 
-Node runs your TypeScript without compiling it, so it can't run all of the language. `verbatimModuleSyntax` and `erasableSyntaxOnly` make the build name the line that Node can't run, such as an `enum`. `skipLibCheck` ignores mistakes in Drizzle's own types.
-
-### Deploy the app
-
-To build the app and install it, with the chart that has the same version as your `@tycoworks/colada`:
-
-```shell
-npx colada build app.ts
-helm install hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
-  --values .colada/values.yaml
-```
-
-`npm ls @tycoworks/colada` shows the version.
-
-This installs two of Colada's [services](/deployment/). The gateway answers clients, and the connector reads Materialize. They're the same for every app, so there's no image to build yet.
-
-### Query the greetings
-
-Clients [query the gateway with GraphQL](/api/#query-a-view). To reach it from your machine, leave this running:
-
-```shell
-kubectl port-forward service/hello-gateway 4000
-```
-
-Then, to query the greetings from another terminal:
-
-```shell
-curl http://localhost:4000/graphql --json '{ "query": "{ greetings { id message } }" }'
-```
-
-```json
-{ "data": { "greetings": [{ "id": 1, "message": "hello world" }] } }
-```
-
-### Subscribe to the greetings
-
-To subscribe to the greetings, leave this running:
-
-```shell
-curl --no-buffer http://localhost:4000/graphql \
-  --header "Accept: text/event-stream" \
-  --json '{ "query": "subscription { greetings { operation key data { id message } } }" }'
-```
-
-The first message has every greeting. To add one, run this from another terminal:
-
-```shell
-kubectl exec deployment/materialize -- \
-  psql --host=localhost --port=6875 --username=materialize \
-  --command="INSERT INTO greetings VALUES (2, 'bonjour', 'fr')"
-```
-
-The subscription then gets the new greeting:
+The first message has every area. When another person in Soho asks for a ride, the map gets this:
 
 ```json
 {
 	"data": {
-		"greetings": [
+		"areas": [
 			{
-				"operation": "INSERT",
-				"key": 2,
-				"data": { "id": 2, "message": "bonjour" }
+				"operation": "UPDATE",
+				"key": "Soho",
+				"data": { "riders": 4, "drivers": 3 }
 			}
 		]
 	}
 }
 ```
 
-## Run your code when a client asks
+## Alert drivers when staff ask
 
-A query only reads rows. When the page needs your own code to run, it calls a [function](/functions/).
-
-### Write the function
-
-To add a function that reads the greetings:
-
-<Code code={stage2} lang="ts" title="app.ts" ins={{ range: "1, 15-22, 28" }} />
-
-`readGreetings` reads the greetings with [`ctx.db`](/views/#read-a-view-in-a-handler), logs how many there are, and returns them to the client.
-
-### Deploy the function
-
-A third service, the worker, runs your own code, so this version of the app needs an image. To build the image, and load it into the cluster:
-
-```shell
-npx colada build app.ts
-docker build .colada --tag hello:1
-kind load docker-image hello:1
-```
-
-To install this version:
-
-```shell
-helm upgrade hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
-  --values .colada/values.yaml \
-  --set worker.image=hello:1 \
-  --set worker.restate.cluster=restate
-kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
-```
-
-`worker.restate.cluster` is the name of the `RestateCluster`. The last command waits until Restate can call the worker.
-
-### Call the function
-
-Clients [call functions through Restate](/api/#call-a-function). To reach it from your machine, leave this running:
-
-```shell
-kubectl port-forward --namespace restate service/restate 8080
-```
-
-Then, to call the function from another terminal:
-
-```shell
-curl --request POST http://localhost:8080/hello/readGreetings
-```
-
-```json
-[
-	{ "id": 1, "message": "hello world", "language": "en" },
-	{ "id": 2, "message": "bonjour", "language": "fr" }
-]
-```
-
-To see what the function logged:
-
-```shell
-kubectl logs --tail=-1 \
-  --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker \
-  | grep Read
-```
-
-```
-Read 2 greetings
-```
-
-## Run your code when a greeting changes
-
-The backend has to log each change to the English greetings, without a client asking. A [trigger](/triggers/) runs your code when a view changes.
-
-### Write the trigger
-
-To add a trigger on the greetings:
+A query only reads rows. The button has to run your own code, so it calls a [function](/functions/). To add one that alerts the drivers near every busy area:
 
 <Code
-	code={stage3}
+	code={stage2}
 	lang="ts"
 	title="app.ts"
-	ins={{ range: "2-3, 25-39, 47" }}
+	ins={{ range: "1, 3, 12-27, 33" }}
 />
 
-`where` limits the trigger to the English greetings. `handler` runs when they change, and `onResync` runs if the trigger has [missed changes](/triggers/#restarts).
+`alertAll` reads the busy areas with [`ctx.db`](/views/#read-a-view-in-a-handler), and returns how many there are. `alertDrivers` is your own code for messaging the drivers near an area.
 
-### Deploy the trigger
+Camden and Soho are both busy now. When somebody presses the button, the page [calls the function](/api/#call-a-function), and gets back `2`.
 
-To build this version under a new tag, and install it:
+## Alert drivers when an area gets busy
 
-```shell
-npx colada build app.ts
-docker build .colada --tag hello:2
-kind load docker-image hello:2
-helm upgrade hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
-  --values .colada/values.yaml \
-  --set worker.image=hello:2 \
-  --set worker.restate.cluster=restate
-kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
-```
+Nobody should have to watch the map for busy areas. A [trigger](/triggers/) runs your code when a view changes. To add one on the busy areas:
 
-### Add an English greeting
+<Code code={stage3} lang="ts" title="app.ts" ins={{ range: "1, 28-39, 47" }} />
 
-A new trigger starts from now, so it doesn't run on the greetings that Materialize already has. To add one in English:
+When Shoreditch gets more riders than drivers, your database adds it to `busy_areas`. The trigger then runs `handler`, which alerts the drivers nearby. `onResync` runs if the trigger has [missed changes](/triggers/#restarts), and gets every area that's busy now.
 
-```shell
-kubectl exec deployment/materialize -- \
-  psql --host=localhost --port=6875 --username=materialize \
-  --command="INSERT INTO greetings VALUES (3, 'hi', 'en')"
-```
+A new trigger starts from now, so it sends no alerts for the areas that are already busy. The button does that.
 
-To see what the trigger logged:
+## Build your own
 
-```shell
-kubectl logs --tail=-1 \
-  --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker \
-  | grep came
-```
-
-```
-1 greetings came, 0 changed, and 0 left
-```
-
-The next time you deploy the app, `onResync` runs, and logs that the trigger missed some changes. By default, Materialize only keeps the latest rows, so the trigger can't carry on from where it stopped. To avoid that, have Materialize [keep a history of the greetings](/configuration/#database).
-
-To delete the cluster on your own machine, run `kind delete cluster`.
+1. [Set up a project](/apps/#set-up-a-project), and write its `app.ts`.
+2. [Configure](/configuration/) how it connects to your streaming database and your durable execution platform.
+3. [Deploy](/deployment/) it to Kubernetes.

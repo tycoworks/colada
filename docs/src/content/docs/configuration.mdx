@@ -32,7 +32,7 @@ Nothing has a default, so a group needs all of its settings.
 | `maxSubscriptions`    | The most subscriptions open at once, with one for each trigger. Any more fail.                                 |
 | `connectionTimeoutMs` | How long a call waits for a connection before it fails.                                                        |
 
-Colada expects Materialize to be set up like this:
+For `materialize`, Colada expects the database to be set up like this:
 
 - The user can read the app's views, with `SELECT` on each one, and `USAGE` on its schema and on the user's default cluster.
 - Transaction isolation is strict serializable, which is the default.
@@ -44,14 +44,14 @@ The connection to the database isn't encrypted yet, so keep the app and the data
 
 The engine is the durable execution platform that calls the app's triggers and functions.
 
-| Setting            | What it is                                                              |
-| ------------------ | ----------------------------------------------------------------------- |
-| `url`              | Where the app calls Restate.                                            |
-| `port`             | The port Restate calls the app on.                                      |
-| `retentionDays`    | How many days Restate remembers a call to a function after it finishes. |
-| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.              |
+| Setting            | What it is                                                                   |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `url`              | Where the app calls the platform.                                            |
+| `port`             | The port the platform calls the app on.                                      |
+| `retentionDays`    | How many days the platform remembers a call to a function after it finishes. |
+| `handlerTimeoutMs` | How long a handler can run before the platform starts it again.              |
 
-Restate doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
+The platform doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
 
 ## Gateway
 

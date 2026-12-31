@@ -15,3 +15,32 @@ The app's [configuration](/configuration/) is a separate file. It names the stre
 [`api`](/api/) exposes each query, subscription, and function to clients under its own name. An app lists its triggers outside `api`, since clients can't call them.
 
 The names of the app and its functions have to start with a letter, and have only letters, digits, and underscores, or the build stops.
+
+## Set up a project
+
+An app is a Node.js 26 project. To start one:
+
+```shell
+npm init --yes
+npm pkg set type=module
+npm install @tycoworks/colada drizzle-orm@1.0.0-rc.6
+```
+
+Colada only works with this version of Drizzle, which is a release candidate.
+
+To give TypeScript the settings that the [build](/deployment/#build) needs:
+
+```json title="tsconfig.json"
+{
+	"compilerOptions": {
+		"module": "nodenext",
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true,
+		"skipLibCheck": true
+	}
+}
+```
+
+Node runs your TypeScript without compiling it, so it can't run all of the language. `verbatimModuleSyntax` and `erasableSyntaxOnly` make the build name the line that Node can't run, such as an `enum`. Without `skipLibCheck`, the build stops on mistakes in Drizzle's own types.

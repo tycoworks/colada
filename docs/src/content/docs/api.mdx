@@ -13,38 +13,38 @@ An app's API exposes its views and functions to clients. It lists the [views](/v
 	lang="ts"
 	title="app.ts"
 	mark={[
-		"queries: { positions }",
-		"subscriptions: { positions }",
-		"functions: { resendAlerts }",
+		"queries: { areas }",
+		"subscriptions: { areas }",
+		"functions: { alertAll }",
 	]}
 />
 
-Clients connect to the gateway, a [service](/deployment/) that Colada runs beside your code. There's no plain HTTP API yet, so it serves queries and subscriptions as GraphQL, with a schema it writes from your views. It doesn't serve functions yet, so clients call those through Restate.
+Clients connect to the gateway, a [service](/deployment/) that Colada runs beside your code. There's no plain HTTP API yet, so it serves queries and subscriptions as GraphQL, with a schema it writes from your views. It doesn't serve functions yet, so clients call those through the durable execution platform.
 
 ## Query a view
 
-A query gets a view's rows as they are now. To get every position:
+A query gets a view's rows as they are now. To get every area:
 
 ```graphql
 {
-	positions {
-		symbol
-		quantity
+	areas {
+		name
+		riders
 	}
 }
 ```
 
-To get the ten largest positions over 100:
+To get the ten areas with the most riders waiting, out of those with no free drivers:
 
 ```graphql
 {
-	positions(
-		where: { quantity: { _gt: 100 } }
-		order_by: [{ quantity: desc }]
+	areas(
+		where: { drivers: { _eq: 0 } }
+		order_by: [{ riders: desc }]
 		limit: 10
 	) {
-		symbol
-		quantity
+		name
+		riders
 	}
 }
 ```
@@ -52,37 +52,39 @@ To get the ten largest positions over 100:
 Clients send queries to `/graphql`:
 
 ```shell
-curl http://positions-gateway:4000/graphql \
-  --json '{ "query": "{ positions { symbol quantity } }" }'
+curl http://rides-gateway:4000/graphql \
+  --json '{ "query": "{ areas { name riders } }" }'
 ```
+
+The gateway rounds a `bigint` or `numeric` to about 15 digits. To keep every digit of a long id, make the column text in the view.
 
 ## Subscribe to a view
 
-A subscription gets a view's rows, and then each change to them. To subscribe to every position:
+A subscription gets a view's rows, and then each change to them. To subscribe to every area:
 
 ```graphql
 subscription {
-	positions {
+	areas {
 		operation
 		key
 		data {
-			symbol
-			quantity
+			name
+			riders
 		}
 	}
 }
 ```
 
-The first message has every position, each as an `INSERT`. Each one after that has the changes that the database made at the same time:
+The first message has every area, each as an `INSERT`. Each one after that has the changes that the database made at the same time:
 
 ```json
 {
 	"data": {
-		"positions": [
+		"areas": [
 			{
 				"operation": "UPDATE",
-				"key": "AAPL",
-				"data": { "symbol": "AAPL", "quantity": 150 }
+				"key": "Soho",
+				"data": { "name": "Soho", "riders": 4 }
 			}
 		]
 	}
@@ -91,18 +93,24 @@ The first message has every position, each as an `INSERT`. Each one after that h
 
 A `DELETE` has `null` for its `data`.
 
-A subscription can filter, sort, and limit in the same way. The gateway sends the changes as server-sent events, so clients have to ask for `text/event-stream`:
+A subscription can filter and limit in the same way. A row that stops matching the filter, or drops out of the limit, comes as a `DELETE`. `order_by` only decides which rows `limit` keeps, so sort the rows in the client.
+
+The gateway sends the changes as server-sent events, so clients have to ask for `text/event-stream`:
 
 ```shell
-curl --no-buffer http://positions-gateway:4000/graphql \
+curl --no-buffer http://rides-gateway:4000/graphql \
   --header "Accept: text/event-stream" \
-  --json '{ "query": "subscription { positions { operation key data { symbol quantity } } }" }'
+  --json '{ "query": "subscription { areas { operation key data { name riders } } }" }'
 ```
+
+A subscription ends if the gateway, the connector, or the database restarts. Subscribe again, and replace the client's rows with those in the first message.
+
+Each subscription keeps a connection open. Over HTTP/1, a browser opens only six to one address, and any more requests wait with no error. The gateway doesn't serve HTTP/2 yet, so put an ingress that does in front of it.
 
 ## Call a function
 
-Restate exposes each function under the app's name and then its own, and returns its result as JSON:
+The durable execution platform exposes each function under the app's name and then its own, and returns its result as JSON:
 
 ```shell
-curl --request POST http://restate.restate:8080/positions/resendAlerts
+curl --request POST http://restate.restate:8080/rides/alertAll
 ```

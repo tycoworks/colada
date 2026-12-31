@@ -1,17 +1,13 @@
 import { trigger } from "@tycoworks/colada";
-import { alertDesk } from "./alerts.ts";
-import { limitBreaches } from "./views.ts";
+import { alertDrivers } from "./drivers.ts";
+import { busyAreas } from "./views.ts";
 
-export const breachAlerts = trigger({
-	view: limitBreaches,
+export const alertWhenBusy = trigger({
+	view: busyAreas,
 	handler: async (ctx, { inserts }) => {
-		for (const breach of inserts) {
-			await alertDesk(breach);
-		}
+		await Promise.all(inserts.map(alertDrivers));
 	},
-	onResync: async (ctx, breaches) => {
-		for (const breach of breaches) {
-			await alertDesk(breach);
-		}
+	onResync: async (ctx, busy) => {
+		await Promise.all(busy.map(alertDrivers));
 	},
 });

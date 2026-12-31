@@ -7,25 +7,25 @@ import { Code } from "@astrojs/starlight/components";
 import app from "../../../examples/app.ts?raw";
 import triggers from "../../../examples/triggers.ts?raw";
 
-A trigger runs your code when a view changes. To alert a trading desk when a position goes over its limit:
+A trigger runs your code when a view changes. To alert drivers when an area has more riders than drivers:
 
 <Code code={triggers} lang="ts" title="triggers.ts" />
 
-`limitBreaches` is one of the app's [views](/views/), and `alertDesk` is your own code for messaging the desk. `handler` runs when the view changes, and `onResync` runs if the trigger has [missed changes](#restarts).
+`busyAreas` is one of the app's [views](/views/), and `alertDrivers` is your own code for messaging the drivers near an area. `handler` runs when the view changes, and `onResync` runs if the trigger has [missed changes](#restarts).
 
 To run the trigger, name it in the app:
 
-<Code code={app} lang="ts" title="app.ts" mark="triggers: { breachAlerts }" />
+<Code code={app} lang="ts" title="app.ts" mark="triggers: { alertWhenBusy }" />
 
 To subscribe to only some of the view's rows, give the trigger a `where`, written with [Drizzle's filters](https://orm.drizzle.team/docs/operators):
 
 ```ts
-where: gt(limitBreaches.quantity, 10_000),
+where: gt(busyAreas.riders, 10),
 ```
 
 ## New and changed triggers
 
-A new trigger starts from now, so it skips the rows the view already has. To handle those rows too, call a [function](/functions/) that reads the view, such as `resendAlerts`. If you rename a trigger, it starts again from now.
+A new trigger starts from now, so it skips the rows the view already has. To handle those rows too, call a [function](/functions/) that reads the view, such as `alertAll`. If you rename a trigger, it starts again from now.
 
 A trigger can miss changes if you change its `where`, point it at another view, change its view's columns, remove it and add it back later, or replace the view in your database. `onResync` doesn't run for those yet. Once the old version of the app has stopped, call the same function.
 
@@ -41,14 +41,16 @@ A trigger can miss changes if you change its `where`, point it at another view, 
 
 A trigger gets each set of changes at least once, and in order. The next set waits until `handler` finishes.
 
-If `handler` throws, or its [worker](/deployment/) stops halfway, it runs again on the same changes, so make it idempotent. In the example, the worker could stop after it alerts the desk, but before Restate saves that `handler` finished. The desk then gets the same alert twice.
+If `handler` throws, or its [worker](/deployment/) stops halfway, it runs again on the same changes, so make it idempotent. In the example, the worker could stop after it alerts the drivers, but before the durable execution platform saves that `handler` finished. The drivers then get the same alert twice.
 
-If `handler` keeps failing, Restate pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume). The trigger's later changes wait until then. If you've deployed a fix, resume it with `--deployment latest`, or it runs on the version of the app it started on.
+If `handler` keeps failing, the platform pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume). The trigger's later changes wait until then. If you've deployed a fix, resume it with `--deployment latest`, or it runs on the version of the app it started on.
 
-A set of changes can be too big for Restate, which took 16 MB in a trial and refused 32 MB. `handler` never gets one that's too big, and `onResync` runs once its changes are gone from your database's history.
+A set of changes can be too big for the platform. In a trial, `restate` took 16 MB and refused 32 MB. `handler` never gets one that's too big, and `onResync` runs once its changes are gone from your database's history.
 
 ## Restarts
 
 When its worker restarts, a trigger carries on from the last changes it finished. Your [database](/configuration/#database) has to keep a history of the view for that.
 
-If the database no longer has the changes the trigger missed, `onResync` gets all of the rows it subscribes to, as they are now. Without a history, that happens after nearly every restart and deploy, and in the example the desk gets every open breach again. `handler` could have had some of them already, so make `onResync` idempotent too.
+If the database no longer has the changes the trigger missed, `onResync` gets all of the rows it subscribes to, as they are now. Without a history, that happens after nearly every restart and deploy, and in the example the drivers get another alert for every busy area. `handler` could have had some of them already, so make `onResync` idempotent too.
+
+`onResync` doesn't get the rows that the database deleted in the meantime. If your trigger handles `deletes`, compare the rows with your own record of them.

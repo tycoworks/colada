@@ -4,6 +4,6 @@ import { defineRouteMiddleware } from "@astrojs/starlight/route-data";
 export const onRequest = defineRouteMiddleware(({ locals }) => {
 	locals.starlightRoute.entry.data.banner = {
 		content:
-			"Colada is in alpha, so it's not yet recommended for production use.",
+			"Colada is in early development, so it's not yet recommended for production use.",
 	};
 });

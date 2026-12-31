@@ -1,5 +1,5 @@
 ---
-// The README's features, as cards. Each has an icon, a line that says more, and a link to its page.
+// The README's features, as cards. Each has an icon, and a link to its page.
 import { Icon } from "@astrojs/starlight/components";
 import { getEntry } from "astro:content";
 import type { ComponentProps, SvgComponent } from "astro/types";
@@ -8,55 +8,32 @@ import Kubernetes from "../assets/kubernetes.svg";
 
 interface Card {
 	icon: ComponentProps<typeof Icon>["name"] | SvgComponent;
-	text: string;
 	link: string;
 }
 
 const CARDS: Record<string, Card | undefined> = {
-	"Durable triggers on incrementally updated views": {
-		icon: Bolt,
-		text: "Run your code when a view changes. If it crashes, it runs again on the same changes.",
-		link: "/triggers/",
-	},
-	"Durable functions that clients can call": {
-		icon: "seti:json",
-		text: "Run your code when a client asks. If it crashes, it runs again from the top.",
-		link: "/functions/",
-	},
-	"GraphQL queries and subscriptions": {
-		icon: "seti:graphql",
-		text: "Let clients read your views, and get each change as it happens.",
-		link: "/api/",
-	},
-	"TypeScript SDK with type-safe Drizzle queries": {
-		icon: "seti:typescript",
-		text: "Write the whole backend in TypeScript, and find a wrong column before you deploy.",
-		link: "/apps/",
-	},
-	"Prometheus metrics and OpenTelemetry traces": {
-		icon: "analytics",
-		text: "See whether each trigger is keeping up, and what went wrong.",
-		link: "/monitoring/",
-	},
-	"Kubernetes deployment with a single Helm chart": {
-		icon: Kubernetes,
-		text: "Install your app next to the platforms you already have.",
-		link: "/deployment/",
-	},
+	"Durable functions": { icon: "seti:json", link: "/functions/" },
+	"GraphQL API": { icon: "seti:graphql", link: "/api/" },
+	Triggers: { icon: Bolt, link: "/triggers/" },
+	"TypeScript and Drizzle": { icon: "seti:typescript", link: "/apps/" },
+	Observability: { icon: "analytics", link: "/monitoring/" },
+	"Kubernetes deployment": { icon: Kubernetes, link: "/deployment/" },
 };
 
 const readme = await getEntry("readme", "features");
-const titles = Array.from(
-	readme?.body?.matchAll(/^- (.+)$/gm) ?? [],
-	([, title]) => title,
+const features = Array.from(
+	readme?.body?.matchAll(/^- \*\*(.+)\.\*\* (.+)$/gm) ?? [],
+	([, title, text]) => {
+		const card = CARDS[title];
+		if (card === undefined) {
+			throw new Error(`The README's feature "${title}" has no card`);
+		}
+		return { title, text, ...card };
+	},
 );
-const features = titles.map((title) => {
-	const card = CARDS[title];
-	if (card === undefined) {
-		throw new Error(`The README's feature "${title}" has no card`);
-	}
-	return { title, ...card };
-});
+if (features.length !== Object.keys(CARDS).length) {
+	throw new Error("The README is missing a feature that has a card");
+}
 ---
 
 <ul class="features not-content">

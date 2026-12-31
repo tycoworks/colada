@@ -1,14 +1,14 @@
 import { app } from "@tycoworks/colada";
-import { resendAlerts } from "./functions.ts";
-import { breachAlerts } from "./triggers.ts";
-import { positions } from "./views.ts";
+import { alertAll } from "./functions.ts";
+import { alertWhenBusy } from "./triggers.ts";
+import { areas } from "./views.ts";
 
 export default app({
-	name: "positions",
+	name: "rides",
 	api: {
-		queries: { positions },
-		subscriptions: { positions },
-		functions: { resendAlerts },
+		queries: { areas },
+		subscriptions: { areas },
+		functions: { alertAll },
 	},
-	triggers: { breachAlerts },
+	triggers: { alertWhenBusy },
 });
