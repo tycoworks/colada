@@ -21,7 +21,7 @@ import { useReadinessCheck } from "graphql-yoga";
 import assert from "node:assert/strict";
 import { checkVariables } from "./validation.ts";
 
-// The app's views, as one of the APIs the gateway puts together, and as the way it calls that one
+// Names the views' API, and the transport that calls it
 const VIEWS = "views";
 
 // Where Kubernetes asks whether the gateway is ready, and whether it's alive

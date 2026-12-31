@@ -104,7 +104,7 @@ function readType(name: string, column: string, view: string): PostgresType {
 	const type = types.find((type) => type === name);
 	if (type === undefined) {
 		throw new Error(
-			`Column '${column}' of source '${view}' has unknown type '${name}'. It can be one of the file's enums, or ${types.join(", ")}`,
+			`Column '${column}' of view '${view}' has type '${name}', which Colada can't read. It can be an enum, or ${types.join(", ")}`,
 		);
 	}
 	return type;

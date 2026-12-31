@@ -70,9 +70,9 @@ export interface Changes<T> {
 
 /** A row that changed */
 export interface Update<T> {
-	/** As it is now */
+	/** The row after the change */
 	row: T;
-	/** As it was */
+	/** The row before the change */
 	oldRow: T;
 }
 

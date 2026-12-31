@@ -1,4 +1,4 @@
-// What an app gives colada's Helm chart, which is the same for every app
+// Writes the values that an app gives colada's Helm chart. Every app uses the same chart.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";

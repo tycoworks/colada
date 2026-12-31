@@ -178,7 +178,7 @@ const mistakes: [string, object, string][] = [
 		// The name in Postgres's catalog is int4
 		"a type that isn't served",
 		{ sources: { p: { primary_key: "id", columns: { id: "integer" } } }, api },
-		"Column 'id' of source 'p' has unknown type 'integer'. It can be one of the file's enums, or int2, int4,",
+		"Column 'id' of view 'p' has type 'integer', which Colada can't read. It can be an enum, or int2, int4,",
 	],
 	[
 		"a foreign key on an unknown column, even in a view api doesn't name",

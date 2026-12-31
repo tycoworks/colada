@@ -9,8 +9,8 @@ import { serveMetrics } from "./metrics.ts";
 import { readSettings, type ServiceSettings } from "./settings.ts";
 import { startTracing } from "./tracing.ts";
 
-// Serves with the settings that a type describes, until Kubernetes stops it, with its metrics on a port of their own.
-// What serves it returns the function that stops it.
+// Runs a service until Kubernetes stops it, with its metrics on a port of their own. The type describes its settings.
+// serve starts the service, and returns the function that stops it.
 export async function runService<T extends ServiceSettings>(
 	type: z.ZodType<T>,
 	serve: (settings: T) => Promise<() => void>,

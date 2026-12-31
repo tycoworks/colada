@@ -19,7 +19,7 @@ const Schema = z.strictObject({
 	// The tables and views the app can read
 	sources: mapping(
 		z.strictObject({
-			// Without one, the view is wherever the connector's login looks first
+			// Without one, the database looks for the view on the user's search path
 			schema: Name.optional(),
 			primary_key: Name,
 			// Each column's type, which is a Postgres type or one of the enums

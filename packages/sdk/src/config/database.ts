@@ -15,8 +15,8 @@ export interface Database {
 	passwordSecret: string;
 	/** The most queries running at once. More than that wait for a connection. */
 	maxQueries: number;
-	/** The most subscriptions open at once */
+	/** The most subscriptions open at once. Any more fail. */
 	maxSubscriptions: number;
-	/** How long a call waits for a connection, in milliseconds */
+	/** How long a query or subscription waits for a connection before it fails, in milliseconds */
 	connectionTimeoutMs: number;
 }

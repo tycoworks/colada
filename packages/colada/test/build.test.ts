@@ -572,7 +572,7 @@ const MISTAKES: [string, string, RegExp][] = [
 	[
 		"a type the gateway doesn't know",
 		`queries: { trades: pg.pgView("trades", { ${ID}, tags: pg.text().array() }).existing() }`,
-		/Column 'tags' of source 'trades' has unknown type 'text\[\]'/,
+		/Column 'tags' of view 'trades' has type 'text\[\]'/,
 	],
 	[
 		"a reference to a column that isn't a key or unique",

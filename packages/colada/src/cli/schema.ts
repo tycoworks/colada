@@ -1,4 +1,4 @@
-// Writes schema.yaml, which tells the gateway what views the app reads
+// Writes schema.yaml, which tells the gateway which views clients can read
 import {
 	Operation,
 	parseSchema,

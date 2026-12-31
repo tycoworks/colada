@@ -1,5 +1,5 @@
-// Counts each run of the app's code, and each query, for Prometheus to read. A run of the app's code that fails is run
-// again, and that's a run of its own. A query that fails isn't run again by itself.
+// The worker's metrics, for Prometheus to read. When the app's code fails, the next try counts as another run. A query
+// that fails isn't run again by itself.
 import { metrics, type Attributes } from "@opentelemetry/api";
 import { createTimer, type Connector } from "@tycoworks/colada-common";
 import type { Fn } from "@tycoworks/colada-sdk";

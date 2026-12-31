@@ -3,10 +3,7 @@ packages:
   - examples/*
   - docs
 
-# drizzle-kit's esbuild ships its binary as a package of its own, so its install script, which only
-# checks that binary, needn't run
 allowBuilds:
-  esbuild: false
   # Its binary comes in a package of its own for each platform, so its install script, which only checks
   # that binary, needn't run
   "@bufbuild/buf": false

@@ -67,7 +67,7 @@ function runTsc(project: string): void {
 	const { status, signal, error } = spawnSync(
 		process.execPath,
 		[TSC, "--project", project],
-		// Mistakes go where errors do
+		// tsc prints mistakes to standard output, so this sends them to standard error
 		{ stdio: ["ignore", process.stderr, process.stderr] },
 	);
 	if (status === null) {

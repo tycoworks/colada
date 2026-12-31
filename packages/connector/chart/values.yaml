@@ -2,7 +2,7 @@
 image: ""
 # The least serious entries it logs, which can be debug, info, warn, or error
 logLevel: info
-# The database it reads, as the app names it
+# The database's settings, from the app's config
 database: {}
 global:
   # The port the connector listens on

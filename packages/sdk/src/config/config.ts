@@ -2,7 +2,7 @@ import type { Database } from "./database.ts";
 import type { Engine } from "./engine.ts";
 import type { Gateway } from "./gateway.ts";
 
-/** What an app runs on */
+/** An app's settings */
 export interface Config {
 	/** Holds the app's views */
 	database?: Database;
@@ -12,7 +12,7 @@ export interface Config {
 	gateway?: Gateway;
 }
 
-/** Describes what an app runs on */
+/** Describes an app's settings */
 export function config(definition: Config): Config {
 	return definition;
 }

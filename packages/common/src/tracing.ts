@@ -35,7 +35,7 @@ function logUnsent(error: unknown) {
 	log.warn({ err: error }, "Some traces weren't sent");
 }
 
-// The same items, with the work that makes each one done in a context. OpenTelemetry only does this for a function.
+// Reads each item inside a trace's context. OpenTelemetry can do this for a function, but not for an iterable.
 export function within<T>(
 	work: Context,
 	items: AsyncIterable<T>,

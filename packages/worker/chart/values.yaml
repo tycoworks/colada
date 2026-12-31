@@ -2,9 +2,9 @@
 image: ""
 # The least serious entries it logs, which can be debug, info, warn, or error
 logLevel: info
-# The port the engine calls the worker on, as the app names it
+# The port the engine calls the worker on, from the app's config
 port: 0
-# How many days the engine remembers a call for after it finishes
+# How many days the engine remembers a call to a function after the call finishes
 retentionDays: 0
 # How many milliseconds a handler can run before the engine takes it for stuck and starts it again
 handlerTimeoutMs: 0

@@ -5,7 +5,7 @@ import type { View } from "./view.ts";
 export interface App {
 	/** The name of the app */
 	name: string;
-	/** What clients can reach, each under the name they use for it */
+	/** Exposes views and functions to clients, each under its own name */
 	api: {
 		/** The views clients can query */
 		queries?: Record<string, View>;
