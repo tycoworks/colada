@@ -47,7 +47,7 @@ helm install positions oci://ghcr.io/tycoworks/colada --version <version> \
 
 `worker.restate.cluster` is the name of your `RestateCluster`.
 
-To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. Restate sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/).
+To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. Restate sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/#new-and-changed-triggers).
 
 ## Access
 

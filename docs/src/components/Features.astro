@@ -1,0 +1,129 @@
+---
+// The README's features, as cards. Each has an icon, a line that says more, and a link to its page.
+import { Icon } from "@astrojs/starlight/components";
+import { getEntry } from "astro:content";
+import type { ComponentProps, SvgComponent } from "astro/types";
+import Bolt from "../assets/bolt.svg";
+import Kubernetes from "../assets/kubernetes.svg";
+
+interface Card {
+	icon: ComponentProps<typeof Icon>["name"] | SvgComponent;
+	text: string;
+	link: string;
+}
+
+const CARDS: Record<string, Card | undefined> = {
+	"Durable triggers on incrementally updated views": {
+		icon: Bolt,
+		text: "Run your code when a view changes. If it crashes, it runs again on the same changes.",
+		link: "/triggers/",
+	},
+	"Durable functions that clients can call": {
+		icon: "seti:json",
+		text: "Run your code when a client asks. If it crashes, it runs again from the top.",
+		link: "/functions/",
+	},
+	"GraphQL queries and subscriptions": {
+		icon: "seti:graphql",
+		text: "Let clients read your views, and get each change as it happens.",
+		link: "/api/",
+	},
+	"TypeScript SDK with type-safe Drizzle queries": {
+		icon: "seti:typescript",
+		text: "Write the whole backend in TypeScript, and find a wrong column before you deploy.",
+		link: "/apps/",
+	},
+	"Prometheus metrics and OpenTelemetry traces": {
+		icon: "analytics",
+		text: "See whether each trigger is keeping up, and what went wrong.",
+		link: "/monitoring/",
+	},
+	"Kubernetes deployment with a single Helm chart": {
+		icon: Kubernetes,
+		text: "Install your app next to the platforms you already have.",
+		link: "/deployment/",
+	},
+};
+
+const readme = await getEntry("readme", "features");
+const titles = Array.from(
+	readme?.body?.matchAll(/^- (.+)$/gm) ?? [],
+	([, title]) => title,
+);
+const features = titles.map((title) => {
+	const card = CARDS[title];
+	if (card === undefined) {
+		throw new Error(`The README's feature "${title}" has no card`);
+	}
+	return { title, ...card };
+});
+---
+
+<ul class="features not-content">
+	{
+		features.map(({ title, icon: Picture, text, link }) => (
+			<li>
+				{typeof Picture === "string" ? (
+					<Icon name={Picture} size="1.5rem" />
+				) : (
+					<Picture width="1.5rem" height="1.5rem" />
+				)}
+				<a href={link}>{title}</a>
+				<p>{text}</p>
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.features {
+		display: grid;
+		gap: 1rem;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+		list-style: none;
+		padding: 0;
+	}
+
+	li {
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		padding: 1.5rem;
+		position: relative;
+	}
+
+	li:hover {
+		border-color: var(--sl-color-accent);
+	}
+
+	li :global(svg) {
+		background: var(--sl-color-accent-low);
+		border-radius: 0.5rem;
+		box-sizing: content-box;
+		color: var(--sl-color-accent-high);
+		margin-bottom: 1rem;
+		padding: 0.5rem;
+	}
+
+	a {
+		color: var(--sl-color-white);
+		display: block;
+		font-size: var(--sl-text-lg);
+		font-weight: 600;
+		line-height: var(--sl-line-height-headings);
+		text-decoration: none;
+		text-wrap: balance;
+	}
+
+	/* The whole card is the link */
+	a::before {
+		content: "";
+		inset: 0;
+		position: absolute;
+	}
+
+	p {
+		color: var(--sl-color-gray-2);
+		margin-top: 0.5rem;
+	}
+</style>

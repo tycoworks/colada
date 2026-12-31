@@ -22,6 +22,6 @@ async function loadReadme(context: LoaderContext) {
 	}
 	for (const [id, part] of Object.entries(parts)) {
 		const rendered = await context.renderMarkdown(part);
-		context.store.set({ id, data: {}, rendered });
+		context.store.set({ id, data: {}, body: part, rendered });
 	}
 }

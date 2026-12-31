@@ -23,9 +23,11 @@ To subscribe to only some of the view's rows, give the trigger a `where`, writte
 where: gt(limitBreaches.quantity, 10_000),
 ```
 
-A new trigger starts from now, so it doesn't run on the rows the view already has. If you rename one, it starts again from now.
+## New and changed triggers
 
-A trigger can miss changes if you change its `where`, point it at another view, change its view's columns, remove it and add it back later, or replace the view in your database. `onResync` doesn't run for those yet. Once the old version of the app has stopped, call a [function](/functions/) that handles every row in the view, such as `resendAlerts`.
+A new trigger starts from now, so it skips the rows the view already has. To handle those rows too, call a [function](/functions/) that reads the view, such as `resendAlerts`. If you rename a trigger, it starts again from now.
+
+A trigger can miss changes if you change its `where`, point it at another view, change its view's columns, remove it and add it back later, or replace the view in your database. `onResync` doesn't run for those yet. Once the old version of the app has stopped, call the same function.
 
 ## Changes
 

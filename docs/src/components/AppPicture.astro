@@ -1,0 +1,123 @@
+---
+// How an app sits between its clients and the two platforms it uses
+---
+
+<figure
+	class="not-content"
+	role="img"
+	aria-label="A Colada app has queries and subscriptions, triggers, and functions. Your streaming database sends rows and changes to the queries and subscriptions, which send them to clients, and sends changes to the triggers. Clients call the functions. Your durable execution platform runs the triggers and the functions."
+>
+	<div class="box all">
+		<strong>Clients</strong>
+		<span>UIs, services, and agents</span>
+	</div>
+
+	<span class="up third">rows and changes</span>
+	<span class="down third last">calls</span>
+
+	<div class="app all">
+		<strong class="all">Your Colada app</strong>
+		<div class="box third">
+			<strong>Queries and subscriptions</strong>
+			<span>GraphQL gateway</span>
+		</div>
+		<div class="box third">
+			<strong>Triggers</strong>
+			<span>Your code</span>
+		</div>
+		<div class="box third">
+			<strong>Functions</strong>
+			<span>Your code</span>
+		</div>
+	</div>
+
+	<span class="up third">rows and changes</span>
+	<span class="up">changes</span>
+	<span class="up">runs</span>
+	<span class="up third">runs</span>
+
+	<div class="box half">
+		<strong>Your streaming database</strong>
+		<span>Keeps your views up to date</span>
+	</div>
+	<div class="box half">
+		<strong>Your durable execution platform</strong>
+		<span>Runs your code again if it crashes</span>
+	</div>
+</figure>
+
+<style>
+	/* The six columns let the triggers sit above both platforms */
+	figure,
+	.app {
+		column-gap: 0.75rem;
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	figure {
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-xs);
+		margin: 1.5rem 0;
+		text-align: center;
+	}
+
+	.all {
+		grid-column: 1 / -1;
+	}
+
+	.half {
+		grid-column: span 3;
+	}
+
+	.third {
+		grid-column: span 2;
+	}
+
+	.last {
+		grid-column: 5 / -1;
+	}
+
+	strong {
+		color: var(--sl-color-white);
+		display: block;
+		font-size: var(--sl-text-sm);
+		line-height: var(--sl-line-height-headings);
+	}
+
+	.box {
+		background: var(--sl-color-black);
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.5rem;
+		padding: 0.75rem 0.5rem;
+	}
+
+	.app {
+		background: var(--sl-color-accent-low);
+		border: 1px solid var(--sl-color-accent);
+		border-radius: 0.75rem;
+		padding: 0.75rem;
+		row-gap: 0.75rem;
+	}
+
+	.up,
+	.down {
+		padding-block: 0.5rem;
+	}
+
+	.up::before,
+	.down::after {
+		color: var(--sl-color-accent-high);
+		display: block;
+		font-size: var(--sl-text-xl);
+		line-height: 1;
+	}
+
+	.up::before {
+		content: "↑";
+	}
+
+	.down::after {
+		content: "↓";
+	}
+</style>

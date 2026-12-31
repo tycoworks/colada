@@ -12,6 +12,7 @@ export default defineConfig({
 			title: "Colada",
 			logo: { src: "./assets/logo.svg" },
 			favicon: "/logo.svg",
+			routeMiddleware: "./src/routeData.ts",
 			customCss: ["./src/styles/theme.css"],
 			editLink: { baseUrl: `${REPO}/edit/main/docs/` },
 			social: [{ icon: "github", label: "GitHub", href: REPO }],

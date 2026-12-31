@@ -1,11 +1,7 @@
 ---
 import { getEntry, render } from "astro:content";
 
-interface Props {
-	part: "introduction" | "features";
-}
-
-const readme = await getEntry("readme", Astro.props.part);
+const readme = await getEntry("readme", "introduction");
 if (readme === undefined) {
 	throw new Error("The README wasn't loaded");
 }

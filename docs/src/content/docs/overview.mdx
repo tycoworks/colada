@@ -1,21 +1,47 @@
 ---
 title: Overview
-description: What Colada is, how an app works, and what works today.
+description: What Colada is, how an app fits together, and what one looks like.
 ---
 
-import Readme from "../../components/Readme.astro";
+import { Code, Steps } from "@astrojs/starlight/components";
+import example from "../../../examples/overview.ts?raw";
+import AppPicture from "../../components/AppPicture.astro";
+import Introduction from "../../components/Introduction.astro";
 
-<Readme part="introduction" />
+<Introduction />
 
-## How an app works
+## How an app fits together
 
-Your streaming database keeps [views](/views/) of your data up to date, and an [app](/apps/) lists the ones it uses:
+An app sits between your clients and two platforms that you already have:
 
-- **Clients** query the views and subscribe to them, through the app's [API](/api/).
-- **[Triggers](/triggers/)** run your code when a view changes.
-- **[Functions](/functions/)** run your code when a client calls them.
+<AppPicture />
 
-Colada runs triggers and functions on your durable execution platform, so if one stops halfway, the platform runs it again. You write the app in TypeScript, and [install it on Kubernetes](/deployment/) with Helm.
+- A **[view](/views/)** is a query that your streaming database keeps up to date. An app lists the views it uses.
+- A **[query](/api/#query-a-view)** gets a client the rows of a view, and a **[subscription](/api/#subscribe-to-a-view)** gets it each change to them too.
+- A **[trigger](/triggers/)** runs your code when a view changes.
+- A **[function](/functions/)** runs your code when a client calls it.
+
+Your durable execution platform runs the triggers and functions, so if your code crashes halfway, it runs again.
+
+## What an app looks like
+
+Say a trading desk wants to see its positions live, and get an alert when one goes over its limit. This is the whole app, apart from `alertDesk`, which is your own code for messaging the desk:
+
+<Code code={example} lang="ts" title="app.ts" />
+
+The desk holds 900 shares of AAPL, with a limit of 1,000. When it buys 200 more:
+
+<Steps>
+
+1. Your database changes AAPL to 1,100 in `positions`, and adds it to `limit_breaches`.
+2. The subscription sends the new position to the desk's UI.
+3. The trigger runs your code, which sends the desk an alert.
+
+</Steps>
+
+Later, a trader wants to see the alert again. They press a button in the UI, which calls the function.
+
+To build an app and run it, start with the [example app](/example-app/).
 
 ## What works today
 
