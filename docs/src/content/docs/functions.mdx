@@ -1,0 +1,30 @@
+---
+title: Functions
+description: Run code when a client calls it.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import app from "../../../examples/app.ts?raw";
+import functions from "../../../examples/functions.ts?raw";
+
+A function is code in your app that clients can call. To send the trading desk every open breach again:
+
+<Code code={functions} lang="ts" title="functions.ts" />
+
+`ctx.db` [reads the app's views](/views/#read-a-view-in-a-handler), and `alertDesk` is your own code for messaging the desk.
+
+A function can't take arguments or write to a table yet. Both are [on the to-do list](https://github.com/tycoworks/colada/blob/main/todo.md).
+
+To let clients call the function, name it in the app:
+
+<Code code={app} lang="ts" title="app.ts" mark="functions: { resendAlerts }" />
+
+Clients [call it through Restate](/api/#call-a-function), which returns its result as JSON.
+
+## Failures
+
+If a function throws, or its [worker](/deployment/) stops halfway, it runs again from the top, so make it idempotent. In the example, the desk could get the same alert twice.
+
+If it keeps failing, Restate pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume), and the client waits until then. If you've deployed a fix, resume it with `--deployment latest`, or it runs on the version of the app it started on.
+
+A function can't turn a call down yet, since throwing an error makes it run again. Until it can, return the reason instead.

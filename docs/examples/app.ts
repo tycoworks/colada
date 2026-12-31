@@ -1,5 +1,5 @@
 import { app } from "@tycoworks/colada";
-import { resendAlerts } from "./mutations.ts";
+import { resendAlerts } from "./functions.ts";
 import { breachAlerts } from "./triggers.ts";
 import { positions } from "./views.ts";
 
@@ -8,7 +8,7 @@ export default app({
 	api: {
 		queries: { positions },
 		subscriptions: { positions },
-		mutations: { resendAlerts },
+		functions: { resendAlerts },
 	},
 	triggers: { breachAlerts },
 });

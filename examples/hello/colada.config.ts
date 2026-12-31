@@ -1,4 +1,4 @@
-// What the app runs on
+// How the app connects to Materialize and Restate
 import { config, materialize, restate } from "@tycoworks/colada";
 
 export default config({

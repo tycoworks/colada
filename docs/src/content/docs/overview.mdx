@@ -1,0 +1,37 @@
+---
+title: Overview
+description: What Colada is, how an app works, and what works today.
+---
+
+import Readme from "../../components/Readme.astro";
+
+<Readme part="introduction" />
+
+## How an app works
+
+Your streaming database keeps [views](/views/) of your data up to date, and an [app](/apps/) lists the ones it uses:
+
+- **Clients** query the views and subscribe to them, through the app's [API](/api/).
+- **[Triggers](/triggers/)** run your code when a view changes.
+- **[Functions](/functions/)** run your code when a client calls them.
+
+Colada runs triggers and functions on your durable execution platform, so if one stops halfway, the platform runs it again. You write the app in TypeScript, and [install it on Kubernetes](/deployment/) with Helm.
+
+## What works today
+
+- [x] Databases
+  - [x] [Materialize](/configuration/#database)
+  - [ ] RisingWave
+  - [ ] Postgres
+- [x] Durable execution platforms
+  - [x] [Restate](/configuration/#engine)
+  - [ ] Temporal
+  - [ ] DBOS
+- [x] Gateway
+  - [x] GraphQL
+  - [ ] HTTP
+- [x] SDK
+  - [x] [Views](/views/)
+  - [x] [Triggers](/triggers/)
+  - [x] [Functions](/functions/)
+  - [ ] Queues and timers

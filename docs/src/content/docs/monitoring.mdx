@@ -36,11 +36,11 @@ These show whether something went wrong:
 | `colada_worker_trigger_failures_total`      | Runs of a trigger that failed.                                  |
 | `colada_worker_trigger_interruptions_total` | Times a trigger lost its view or Restate, and subscribed again. |
 | `colada_worker_trigger_resyncs_total`       | Times a trigger missed changes, and ran `onResync`.             |
-| `colada_worker_mutation_failures_total`     | Runs of a mutation that failed.                                 |
+| `colada_worker_function_failures_total`     | Runs of a function that failed.                                 |
 | `colada_gateway_failures_total`             | Queries and subscriptions that failed, with the reason.         |
-| `colada_connector_lost_connections_total`   | Connections to the database that were lost.                     |
+| `colada_connector_lost_connections_total`   | Times the connector lost a connection to the database.          |
 
-The failure and interruption counts aren't there until the first one, so an alert on one going up misses it.
+A failure or interruption count only appears after the first one, so an alert on a count going up misses that one.
 
 ## Traces
 
@@ -50,4 +50,4 @@ To send traces to an OpenTelemetry collector, add this to `helm install`:
 --set global.tracesUrl=http://collector:4318
 ```
 
-Turn on tracing in Restate too, or each run of a mutation gets a trace of its own.
+Turn on tracing in Restate too, or each run of a function gets a trace of its own.

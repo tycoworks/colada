@@ -1,21 +1,21 @@
 ---
 title: Configuration
-description: Say which streaming database and durable execution platform an app runs on.
+description: Say which streaming database and durable execution platform an app uses, and how to connect to them.
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import config from "../../../examples/colada.config.ts?raw";
 
-`colada.config.ts` says what an app runs on:
+`colada.config.ts` names the streaming database and the durable execution platform that an app uses, and says how to connect to them:
 
 <Code code={config} lang="ts" title="colada.config.ts" />
 
-An app only needs the groups for what it does:
+An app only needs the groups for the features it uses:
 
 | Group      | Needed for                                              |
 | ---------- | ------------------------------------------------------- |
 | `database` | Queries, subscriptions, triggers, and reads in handlers |
-| `engine`   | Triggers and mutations                                  |
+| `engine`   | Triggers and functions                                  |
 | `gateway`  | Queries and subscriptions                               |
 | `triggers` | Triggers                                                |
 
@@ -23,31 +23,33 @@ Nothing has a default, so a group needs all of its settings.
 
 ## Database
 
-| Setting               | What it is                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `host`, `port`        | Where the database is. If it's in another namespace, add that to the host, such as `materialize.environment`.                    |
-| `user`, `name`        | The user to connect as, and the name of the database.                                                                            |
-| `passwordSecret`      | The Kubernetes Secret with the user's password, under the key `password`. It has to be in the namespace the app is installed in. |
-| `maxQueries`          | The most queries running at once. Any more wait for a connection.                                                                |
-| `maxSubscriptions`    | The most subscriptions open at once, with one for each trigger. Any more fail.                                                   |
-| `connectionTimeoutMs` | How long a call waits for a connection before it fails.                                                                          |
+| Setting               | What it is                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `host`, `port`        | Where the database is. If it's in another namespace, add that to the host, such as `materialize.environment`.  |
+| `user`, `name`        | The user to connect as, and the name of the database.                                                          |
+| `passwordSecret`      | The Kubernetes Secret with the user's password, under the key `password`. It has to be in the app's namespace. |
+| `maxQueries`          | The most queries running at once. Any more wait for a connection.                                              |
+| `maxSubscriptions`    | The most subscriptions open at once, with one for each trigger. Any more fail.                                 |
+| `connectionTimeoutMs` | How long a call waits for a connection before it fails.                                                        |
 
-The user only needs to read the app's views. In Materialize, that takes `SELECT` on each view, and `USAGE` on its schema and on the cluster. Colada uses the user's default cluster.
+Colada expects Materialize to be set up like this:
+
+- The user can read the app's views, with `SELECT` on each one, and `USAGE` on its schema and on the user's default cluster.
+- Transaction isolation is strict serializable, which is the default.
+- History is on for each view that a trigger subscribes to, so the trigger can [carry on after a restart](/triggers/#restarts). It's a [private preview](https://materialize.com/docs/serve-results/durable-subscriptions/).
 
 The connection to the database isn't encrypted yet, so keep the app and the database on a network you trust.
 
-Materialize's transaction isolation level has to be strict serializable, which is its default. With a weaker level, a trigger that missed changes could get rows that are out of date, and never hear what changed in between.
-
 ## Engine
 
-The engine is the durable execution platform that calls the app's triggers and mutations.
+The engine is the durable execution platform that calls the app's triggers and functions.
 
-| Setting            | What it is                                                        |
-| ------------------ | ----------------------------------------------------------------- |
-| `url`              | Where the app calls Restate.                                      |
-| `port`             | The port Restate calls the app on.                                |
-| `retentionDays`    | How many days Restate remembers a mutation for after it finishes. |
-| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.        |
+| Setting            | What it is                                                              |
+| ------------------ | ----------------------------------------------------------------------- |
+| `url`              | Where the app calls Restate.                                            |
+| `port`             | The port Restate calls the app on.                                      |
+| `retentionDays`    | How many days Restate remembers a call to a function after it finishes. |
+| `handlerTimeoutMs` | How long a handler can run before Restate starts it again.              |
 
 Restate doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
 
@@ -60,8 +62,8 @@ Restate doesn't stop the first run when it starts another, so make `handlerTimeo
 
 ## Triggers
 
-| Setting       | What it is                                                                            |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `heartbeatMs` | How long a view can be quiet before its trigger saves the time it will carry on from. |
+| Setting       | What it is                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| `heartbeatMs` | How long a view can go without changes before its trigger saves the time it will carry on from. |
 
 Make `heartbeatMs` much shorter than the history your database keeps, or a [restart](/triggers/#restarts) can look like missed changes.

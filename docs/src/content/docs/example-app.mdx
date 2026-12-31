@@ -1,17 +1,65 @@
 ---
 title: Example app
-description: Build a small app, and run it on a Kubernetes cluster on your own machine.
+description: Build the backend for a page of greetings, and run it on Kubernetes.
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import app from "../../../../examples/hello/app.ts?raw";
+import stage1 from "../../../examples/example-app/stage-1.ts?raw";
+import stage2 from "../../../examples/example-app/stage-2.ts?raw";
+import stage3 from "../../../../examples/hello/app.ts?raw";
 import config from "../../../../examples/hello/colada.config.ts?raw";
 
-The example app has one [view](/views/), `greetings`. Clients can query it and subscribe to it, a [mutation](/mutations/) reads it, and a [trigger](/triggers/) logs each change to it.
+Say you want to build the backend for a page of greetings. The page shows the greetings live, and the backend logs each change to the English ones.
 
-To run it on your own machine, you need Docker, Node.js 26, [kind](https://kind.sigs.k8s.io), kubectl, and [Helm](https://helm.sh).
+## What you already have
 
-## Write the app
+Your Kubernetes cluster runs [Materialize](https://materialize.com) and [Restate](https://restate.dev). Materialize has a table called `greetings`, with one greeting in it:
+
+| id  | message     | language |
+| --- | ----------- | -------- |
+| 1   | hello world | en       |
+
+You also have Node.js 26, Docker, kubectl, and [Helm](https://helm.sh) on your own machine.
+
+If you don't have the cluster, you can start one on the same machine:
+
+<details>
+<summary>Start Materialize and Restate, with one greeting</summary>
+
+To start a cluster with [kind](https://kind.sigs.k8s.io), and Materialize in it:
+
+```shell
+kind create cluster
+kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/materialize.yaml
+kubectl rollout status deployment/materialize
+```
+
+To create the table, with one greeting in it:
+
+```shell
+kubectl exec deployment/materialize -- \
+  psql --host=localhost --port=6875 --username=materialize \
+  --command="CREATE TABLE greetings (id int, message text, language text)" \
+  --command="INSERT INTO greetings VALUES (1, 'hello world', 'en')"
+```
+
+To start Restate:
+
+```shell
+helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
+kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/restate.yaml
+kubectl wait restatecluster/restate --for=condition=Ready --timeout=3m
+```
+
+</details>
+
+The commands below are for that cluster. To use another one, change the addresses in `colada.config.ts`, and push the app's images to your registry instead of loading them into kind.
+
+## Show the greetings live
+
+The page needs every greeting when it opens, and then every change.
+
+### Write the app
 
 To start a new app:
 
@@ -25,7 +73,19 @@ npm install @tycoworks/colada drizzle-orm@1.0.0-rc.6
 
 Colada only works with this version of Drizzle, which is a release candidate.
 
-Then add these three files:
+To let clients query the greetings and subscribe to them:
+
+<Code code={stage1} lang="ts" title="app.ts" />
+
+Colada reads a table the same way as a [view](/views/), and never creates or changes either one.
+
+To say how to connect to Materialize and Restate:
+
+<Code code={config} lang="ts" title="colada.config.ts" />
+
+The app doesn't need `engine` until it has a function, or `triggers` until it has a trigger. [Configuration](/configuration/) explains every setting.
+
+To give TypeScript the settings that the build needs:
 
 ```json title="tsconfig.json"
 {
@@ -33,62 +93,32 @@ Then add these three files:
 		"module": "nodenext",
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true,
 		"skipLibCheck": true
 	}
 }
 ```
 
-<Code code={app} lang="ts" title="app.ts" />
+Node runs your TypeScript without compiling it, so it can't run all of the language. `verbatimModuleSyntax` and `erasableSyntaxOnly` make the build name the line that Node can't run, such as an `enum`. `skipLibCheck` ignores mistakes in Drizzle's own types.
 
-<Code code={config} lang="ts" title="colada.config.ts" />
+### Deploy the app
 
-## Start Materialize and Restate
-
-To start a cluster, with Materialize and one greeting in it:
-
-```shell
-kind create cluster
-kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/materialize.yaml
-kubectl rollout status deployment/materialize
-kubectl exec deployment/materialize -- \
-  psql --host=localhost --port=6875 --username=materialize \
-  --command="CREATE TABLE greetings (id int, message text)" \
-  --command="INSERT INTO greetings VALUES (1, 'hello world')"
-```
-
-`greetings` is a table here, and Colada reads it the same way as a view.
-
-To start Restate:
-
-```shell
-helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
-kubectl apply --filename https://raw.githubusercontent.com/tycoworks/colada/main/packages/colada/test/restate.yaml
-kubectl wait restatecluster/restate --for=condition=Ready --timeout=3m
-```
-
-## Build and install
-
-To build the app, and load its image into the cluster:
+To build the app and install it, with the chart that has the same version as your `@tycoworks/colada`:
 
 ```shell
 npx colada build app.ts
-docker build .colada --tag hello:1
-kind load docker-image hello:1
-```
-
-To install it, with the chart that has the same version as your `@tycoworks/colada`:
-
-```shell
 helm install hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
-  --values .colada/values.yaml \
-  --set worker.image=hello:1 \
-  --set worker.restate.cluster=restate
-kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
+  --values .colada/values.yaml
 ```
 
-## Query the greetings
+`npm ls @tycoworks/colada` shows the version.
 
-To reach the app from your machine, leave this running:
+This installs two of Colada's [services](/deployment/). The gateway answers clients, and the connector reads Materialize. They're the same for every app, so there's no image to build yet.
+
+### Query the greetings
+
+Clients [query the gateway with GraphQL](/api/#query-a-view). To reach it from your machine, leave this running:
 
 ```shell
 kubectl port-forward service/hello-gateway 4000
@@ -104,37 +134,161 @@ curl http://localhost:4000/graphql --json '{ "query": "{ greetings { id message 
 { "data": { "greetings": [{ "id": 1, "message": "hello world" }] } }
 ```
 
-## Call the mutation
+### Subscribe to the greetings
 
-To reach Restate from your machine, leave this running:
+To subscribe to the greetings, leave this running:
+
+```shell
+curl --no-buffer http://localhost:4000/graphql \
+  --header "Accept: text/event-stream" \
+  --json '{ "query": "subscription { greetings { operation key data { id message } } }" }'
+```
+
+The first message has every greeting. To add one, run this from another terminal:
+
+```shell
+kubectl exec deployment/materialize -- \
+  psql --host=localhost --port=6875 --username=materialize \
+  --command="INSERT INTO greetings VALUES (2, 'bonjour', 'fr')"
+```
+
+The subscription then gets the new greeting:
+
+```json
+{
+	"data": {
+		"greetings": [
+			{
+				"operation": "INSERT",
+				"key": 2,
+				"data": { "id": 2, "message": "bonjour" }
+			}
+		]
+	}
+}
+```
+
+## Run your code when a client asks
+
+A query only reads rows. When the page needs your own code to run, it calls a [function](/functions/).
+
+### Write the function
+
+To add a function that reads the greetings:
+
+<Code code={stage2} lang="ts" title="app.ts" ins={{ range: "1, 15-22, 28" }} />
+
+`readGreetings` reads the greetings with [`ctx.db`](/views/#read-a-view-in-a-handler), logs how many there are, and returns them to the client.
+
+### Deploy the function
+
+A third service, the worker, runs your own code, so this version of the app needs an image. To build the image, and load it into the cluster:
+
+```shell
+npx colada build app.ts
+docker build .colada --tag hello:1
+kind load docker-image hello:1
+```
+
+To install this version:
+
+```shell
+helm upgrade hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
+  --values .colada/values.yaml \
+  --set worker.image=hello:1 \
+  --set worker.restate.cluster=restate
+kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
+```
+
+`worker.restate.cluster` is the name of the `RestateCluster`. The last command waits until Restate can call the worker.
+
+### Call the function
+
+Clients [call functions through Restate](/api/#call-a-function). To reach it from your machine, leave this running:
 
 ```shell
 kubectl port-forward --namespace restate service/restate 8080
 ```
 
-Then, to call the mutation from another terminal:
+Then, to call the function from another terminal:
 
 ```shell
 curl --request POST http://localhost:8080/hello/readGreetings
 ```
 
 ```json
-[{ "id": 1, "message": "hello world" }]
+[
+	{ "id": 1, "message": "hello world", "language": "en" },
+	{ "id": 2, "message": "bonjour", "language": "fr" }
+]
 ```
 
-## Run the trigger
+To see what the function logged:
 
-To add a greeting, and see what the trigger logs:
+```shell
+kubectl logs --tail=-1 \
+  --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker \
+  | grep Read
+```
+
+```
+Read 2 greetings
+```
+
+## Run your code when a greeting changes
+
+The backend has to log each change to the English greetings, without a client asking. A [trigger](/triggers/) runs your code when a view changes.
+
+### Write the trigger
+
+To add a trigger on the greetings:
+
+<Code
+	code={stage3}
+	lang="ts"
+	title="app.ts"
+	ins={{ range: "2-3, 25-39, 47" }}
+/>
+
+`where` limits the trigger to the English greetings. `handler` runs when they change, and `onResync` runs if the trigger has [missed changes](/triggers/#restarts).
+
+### Deploy the trigger
+
+To build this version under a new tag, and install it:
+
+```shell
+npx colada build app.ts
+docker build .colada --tag hello:2
+kind load docker-image hello:2
+helm upgrade hello oci://ghcr.io/tycoworks/colada --version <version> --wait \
+  --values .colada/values.yaml \
+  --set worker.image=hello:2 \
+  --set worker.restate.cluster=restate
+kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
+```
+
+### Add an English greeting
+
+A new trigger starts from now, so it doesn't run on the greetings that Materialize already has. To add one in English:
 
 ```shell
 kubectl exec deployment/materialize -- \
   psql --host=localhost --port=6875 --username=materialize \
-  --command="INSERT INTO greetings VALUES (2, 'hi')"
-kubectl logs --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker
+  --command="INSERT INTO greetings VALUES (3, 'hi', 'en')"
+```
+
+To see what the trigger logged:
+
+```shell
+kubectl logs --tail=-1 \
+  --selector app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker \
+  | grep came
 ```
 
 ```
 1 greetings came, 0 changed, and 0 left
 ```
 
-To remove everything, run `kind delete cluster`.
+The next time you deploy the app, `onResync` runs, and logs that the trigger missed some changes. By default, Materialize only keeps the latest rows, so the trigger can't carry on from where it stopped. To avoid that, have Materialize [keep a history of the greetings](/configuration/#database).
+
+To delete the cluster on your own machine, run `kind delete cluster`.

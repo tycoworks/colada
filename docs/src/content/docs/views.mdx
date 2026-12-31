@@ -4,7 +4,6 @@ description: Describe the views in your streaming database, and let clients quer
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import app from "../../../examples/app.ts?raw";
 import views from "../../../examples/views.ts?raw";
 
 An app reads the views that are already in your streaming database. To describe two of them, use [Drizzle](https://orm.drizzle.team/docs/views):
@@ -13,87 +12,13 @@ An app reads the views that are already in your streaming database. To describe 
 
 A view needs a key if clients read it or a [trigger](/triggers/) subscribes to it, and the build stops without one. Mark each column of the key with `.primaryKey()`. Clients can't read a view yet if its key has more than one column.
 
-## Let clients read a view
+The build doesn't look at your database. If the database doesn't have a view or one of its columns, clients get an error, and a trigger tries again every second, with the reason in the worker's log. If two rows have the same key, a subscription fails, and so does a trigger once both rows change at the same time.
 
-To let clients query `positions` and subscribe to it, name it under `queries` and `subscriptions`:
-
-<Code
-	code={app}
-	lang="ts"
-	title="app.ts"
-	mark={["queries: { positions }", "subscriptions: { positions }"]}
-/>
-
-There's no plain HTTP API yet, so clients use GraphQL until there is. To get every position:
-
-```graphql
-{
-	positions {
-		symbol
-		quantity
-	}
-}
-```
-
-To get the ten largest positions over 100:
-
-```graphql
-{
-	positions(
-		where: { quantity: { _gt: 100 } }
-		order_by: [{ quantity: desc }]
-		limit: 10
-	) {
-		symbol
-		quantity
-	}
-}
-```
-
-To get every position, and then each change:
-
-```graphql
-subscription {
-	positions {
-		operation
-		key
-		data {
-			symbol
-			quantity
-		}
-	}
-}
-```
-
-The first message has every position, each as an `INSERT`. Each one after that has the changes made at the same time:
-
-```json
-{
-	"data": {
-		"positions": [
-			{
-				"operation": "UPDATE",
-				"key": "AAPL",
-				"data": { "symbol": "AAPL", "quantity": 150 }
-			}
-		]
-	}
-}
-```
-
-A `DELETE` has `null` for its `data`.
-
-A subscription can filter, sort, and limit in the same way. Its changes come as server-sent events, so clients have to ask for `text/event-stream`:
-
-```shell
-curl --no-buffer http://localhost:4000/graphql \
-  --header "Accept: text/event-stream" \
-  --json '{ "query": "subscription { positions { operation key data { symbol quantity } } }" }'
-```
+To let clients query `positions` and subscribe to it, name it in the app's [API](/api/).
 
 ## Read a view in a handler
 
-To read a view in a trigger or a [mutation](/mutations/), use Drizzle's queries on `ctx.db`:
+To read a view in a trigger or a [function](/functions/), use Drizzle's queries on `ctx.db`:
 
 ```ts
 const breaches = await ctx.db.select().from(limitBreaches);

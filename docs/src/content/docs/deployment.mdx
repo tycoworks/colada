@@ -3,10 +3,10 @@ title: Deployment
 description: Build an app, and install it on Kubernetes with Helm.
 ---
 
-Colada runs an app on Kubernetes, as up to three services:
+Colada runs an app on Kubernetes, as three services:
 
-- The **worker** runs the app's triggers and mutations.
-- The **gateway** answers clients' queries and subscriptions.
+- The **worker** runs the app's triggers and functions.
+- The **gateway** answers clients' [queries and subscriptions](/api/).
 - The **connector** reads the database for the other two.
 
 Each one runs as a single copy for now.
@@ -27,7 +27,7 @@ npx colada build app.ts
 
 It checks the app's types, and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again. The app's `tsconfig.json` has to turn on `skipLibCheck`, or the check stops on mistakes in Drizzle's own types.
 
-The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so it's yours to build and push:
+The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so you build and push that one:
 
 ```shell
 docker build .colada --tag registry.example.com/positions:1
@@ -47,10 +47,10 @@ helm install positions oci://ghcr.io/tycoworks/colada --version <version> \
 
 `worker.restate.cluster` is the name of your `RestateCluster`.
 
-To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The new worker gets the new work, and the old one finishes what it started.
+To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. Restate sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/).
 
 ## Access
 
 Clients reach the gateway inside the cluster, at `positions-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
 
-Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`, and anyone who can reach Restate can run its mutations and triggers.
+Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach Restate can run the app's functions and triggers, so keep both on a network you trust.

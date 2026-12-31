@@ -1,8 +1,19 @@
 ---
 title: Colada
 description: A backend framework that helps TypeScript developers build applications on top of streaming databases and durable execution platforms.
+template: splash
 hero:
   tagline: Build durable streaming backends in TypeScript.
+  image:
+    file: ../../../assets/logo.svg
+  actions:
+    - text: Read the docs
+      link: /overview/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/tycoworks/colada
+      icon: external
+      variant: minimal
 ---
 
 import Readme from "../../components/Readme.astro";
@@ -14,24 +25,3 @@ import Readme from "../../components/Readme.astro";
 ## Features
 
 <Readme part="features" />
-
-## What works today
-
-- [x] Databases
-  - [x] [Materialize](/configuration/#database)
-  - [ ] RisingWave
-  - [ ] Postgres
-- [x] Durable execution platforms
-  - [x] [Restate](/configuration/#engine)
-  - [ ] Temporal
-  - [ ] DBOS
-- [x] Gateway
-  - [x] GraphQL
-  - [ ] HTTP
-- [x] SDK
-  - [x] [Views](/views/)
-  - [x] [Triggers](/triggers/)
-  - [ ] [Mutations](/mutations/)
-  - [ ] Queues and timers
-
-The [to-do list](https://github.com/tycoworks/colada/blob/main/todo.md) has the rest.
