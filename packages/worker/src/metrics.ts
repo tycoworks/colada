@@ -24,8 +24,8 @@ export function countFunctions(
 			name,
 			{
 				...fn,
-				handler: (ctx) =>
-					countRun({ function: name }, async () => await fn.handler(ctx)),
+				handler: (ctx, args) =>
+					countRun({ function: name }, async () => await fn.handler(ctx, args)),
 			},
 		]),
 	);

@@ -15,8 +15,12 @@ const greetings = pgView("greetings", {
 }).existing();
 
 const readGreetings = fn({
-	handler: async (ctx) => {
-		const rows = await ctx.db.select().from(greetings);
+	args: { language: language().notNull() },
+	handler: async (ctx, args) => {
+		const rows = await ctx.db
+			.select()
+			.from(greetings)
+			.where(eq(greetings.language, args.language));
 		console.log(`Read ${rows.length} greetings`);
 		return rows;
 	},

@@ -12,7 +12,7 @@ export interface App {
 		queries?: Record<string, View>;
 		/** The views clients can subscribe to */
 		subscriptions?: Record<string, View>;
-		/** The functions clients can call */
+		/** The app's functions */
 		functions?: Record<string, Fn>;
 	};
 	/** What runs when a view changes, each under a name of its own. One that's renamed starts again from now. */

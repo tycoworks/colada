@@ -16,7 +16,8 @@ import { once } from "node:events";
 import { createServer } from "node:http2";
 import { format } from "node:util";
 import { deserialize, serialize } from "node:v8";
-import type { Engine, Job } from "../core/engine.ts";
+import { toSchema } from "../core/args.ts";
+import type { Engine, Job, RunnableFn } from "../core/engine.ts";
 
 // How what goes in and out of a job is written down, which keeps the dates and bigints that JSON can't
 const SERDE: restate.Serde<unknown> = {
@@ -28,13 +29,13 @@ const SERDE: restate.Serde<unknown> = {
 export async function connectToRestate(
 	{ url, port, retentionDays, handlerTimeoutMs }: EngineSettings,
 	app: string,
-	functions: Record<string, () => Promise<unknown>>,
+	functions: Record<string, RunnableFn>,
 	jobs: Record<string, Job>,
 ): Promise<Engine> {
 	const queues = `${app}-queues`;
 	const services = [
 		// Runs its calls side by side. A client calls each function at /<app>/<function>.
-		restate.service({ name: app, handlers: functions }),
+		restate.service({ name: app, handlers: toFnHandlers(functions) }),
 		// Runs one call at a time for each key, so each queue is a key. A finished job is forgotten straight away, since its
 		// input can be large.
 		restate.object({
@@ -86,6 +87,24 @@ function reasonOf(failure: RetryFailure) {
 	return failure.kind === "network"
 		? { err: failure.error }
 		: { status: failure.status, body: failure.body };
+}
+
+// Each function as Restate calls it. A call whose arguments don't fit gets a 400, and isn't tried again.
+function toFnHandlers(functions: Record<string, RunnableFn>) {
+	return Object.fromEntries(
+		Object.entries(functions).map(([name, fn]) => [
+			name,
+			restate.handlers.handler(
+				{
+					input: restate.serde.schema(toSchema(fn.args)),
+					// Without this, a function that can be called with an empty body can't be sent any arguments
+					accept: restate.serde.json.contentType,
+					ingressPrivate: fn.private,
+				},
+				(_ctx: restate.Context, args) => fn.run(args),
+			),
+		]),
+	);
 }
 
 // Each job as Restate calls it, with what the job can use made from Restate's own context

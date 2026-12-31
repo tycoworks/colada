@@ -51,6 +51,16 @@ async function ask(
 	});
 }
 
+// Calls the app's function with these arguments
+async function callFunction(t: TestContext, args: object): Promise<Response> {
+	const restate = await forward(t, "restate", "restate", 8080);
+	return fetch(`${restate}/hello/readGreetings`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(args),
+	});
+}
+
 // The first message of a subscription, which goes on until its client leaves
 async function firstMessage({ body }: Response): Promise<unknown> {
 	assert.ok(body);
@@ -135,11 +145,16 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 	});
 
 	await test("runs a function", async (t) => {
-		const restate = await forward(t, "restate", "restate", 8080);
-		const response = await fetch(`${restate}/hello/readGreetings`, {
-			method: "POST",
-		});
-		assert.deepEqual(await response.json(), [GREETING]);
+		const english = await callFunction(t, { language: "en" });
+		assert.deepEqual(await english.json(), [GREETING]);
+		const french = await callFunction(t, { language: "fr" });
+		assert.deepEqual(await french.json(), []);
+	});
+
+	await test("refuses a function's arguments that don't fit", async (t) => {
+		const response = await callFunction(t, { language: "de" });
+		assert.equal(response.status, 400);
+		assert.match(await response.text(), /language/);
 	});
 
 	await test("runs a trigger", async (t) => {
