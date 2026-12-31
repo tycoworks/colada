@@ -32,15 +32,11 @@ spec:
           value: {{ .Values.port | quote }}
         - name: METRICS_PORT
           value: {{ $metricsPort | quote }}
-        - name: ENGINE_URL
-          value: {{ .Values.url | quote }}
         - name: RETENTION_DAYS
           value: {{ .Values.retentionDays | quote }}
         # Helm reads a number as a float, and would write a large one as 1e+06
         - name: HANDLER_TIMEOUT_MS
           value: {{ .Values.handlerTimeoutMs | int64 | quote }}
-        - name: HEARTBEAT_MS
-          value: {{ .Values.heartbeatMs | int64 | quote }}
         - name: OTEL_SERVICE_NAME
           value: {{ .Release.Name }}-worker
         - name: OTEL_EXPORTER_OTLP_ENDPOINT

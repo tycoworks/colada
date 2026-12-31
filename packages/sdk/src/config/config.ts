@@ -1,7 +1,6 @@
 import type { Database } from "./database.ts";
 import type { Engine } from "./engine.ts";
 import type { Gateway } from "./gateway.ts";
-import type { Triggers } from "./triggers.ts";
 
 /** What an app runs on */
 export interface Config {
@@ -11,8 +10,6 @@ export interface Config {
 	engine?: Engine;
 	/** Serves the app's clients */
 	gateway?: Gateway;
-	/** How the app's triggers follow their views */
-	triggers?: Triggers;
 }
 
 /** Describes what an app runs on */

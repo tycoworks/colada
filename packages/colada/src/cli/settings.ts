@@ -7,8 +7,6 @@ import { z } from "zod";
 
 const PORT = z.int().min(1).max(65535);
 const LIMIT = z.int().positive();
-// Checked for its protocol, since localhost:8080 alone is a URL too
-const HTTP_URL = z.url({ protocol: /^https?$/ });
 
 const CONFIG: z.ZodType<Config> = z.strictObject({
 	database: z
@@ -25,14 +23,12 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 		.optional(),
 	engine: z
 		.strictObject({
-			url: HTTP_URL,
 			port: PORT,
 			retentionDays: LIMIT,
 			handlerTimeoutMs: LIMIT,
 		})
 		.optional(),
 	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
-	triggers: z.strictObject({ heartbeatMs: LIMIT }).optional(),
 });
 
 // The build has already checked the app's types, so nothing here does

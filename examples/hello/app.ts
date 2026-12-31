@@ -1,5 +1,5 @@
 // A small example app
-import { app, fn, trigger } from "@tycoworks/colada";
+import { app, fn } from "@tycoworks/colada";
 import { eq } from "drizzle-orm";
 import { integer, pgEnum, pgView, text } from "drizzle-orm/pg-core";
 
@@ -26,21 +26,6 @@ const readGreetings = fn({
 	},
 });
 
-const logGreetings = trigger({
-	view: greetings,
-	where: eq(greetings.language, Language.English),
-	handler: (ctx, { inserts, updates, deletes }) => {
-		console.log(
-			`${inserts.length} greetings came, ${updates.length} changed, and ${deletes.length} left`,
-		);
-	},
-	onResync: (ctx, rows) => {
-		console.log(
-			`Missed some changes, and there are ${rows.length} greetings now`,
-		);
-	},
-});
-
 export default app({
 	name: "hello",
 	api: {
@@ -48,5 +33,4 @@ export default app({
 		subscriptions: { greetings },
 		functions: { readGreetings },
 	},
-	triggers: { logGreetings },
 });

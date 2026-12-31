@@ -1,16 +1,12 @@
-// Reads the hello example's greetings each way it offers, as a client of an installed app does, and changes them to run
-// its trigger. It uses the cluster that kubectl does.
+// Reads the hello example's greetings each way it offers, as a client of an installed app does. It uses the cluster
+// that kubectl does.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { describe, test, type TestContext } from "node:test";
 
 const GREETING = { id: 1, message: "hello world", language: "en" };
-
-// Finds the worker's pods
-const WORKER =
-	"--selector=app.kubernetes.io/instance=hello,app.kubernetes.io/component=worker";
 
 // Forwards any free port of this machine to a service until the test ends, and gives its address, once kubectl has
 // said what it is, such as "Forwarding from 127.0.0.1:50123 -> 4000"
@@ -75,53 +71,6 @@ async function firstMessage({ body }: Response): Promise<unknown> {
 	assert.fail(`The subscription ended after ${text}`);
 }
 
-// Runs each statement on the app's database, in a transaction of its own
-function runSql(...statements: string[]): void {
-	execFileSync("kubectl", [
-		"exec",
-		"--namespace=default",
-		"deployment/materialize",
-		"--",
-		"psql",
-		"--host=localhost",
-		"--port=6875",
-		"--username=materialize",
-		...statements.map((statement) => `--command=${statement}`),
-	]);
-}
-
-// Runs kubectl, and gives what it says
-function runKubectl(...args: string[]): string {
-	return execFileSync("kubectl", args, { encoding: "utf8" });
-}
-
-// The name of the worker's pod, once there is one
-function waitForWorker(): string {
-	return runKubectl(
-		"wait",
-		"pod",
-		"--namespace=default",
-		WORKER,
-		"--for=create",
-		"--timeout=10s",
-		"--output=jsonpath={.metadata.name}",
-	);
-}
-
-// Checks that a worker's pod has finished a run of the trigger, and gives all its metrics
-function checkTriggerRan(pod: string): string {
-	const metrics = runKubectl(
-		"get",
-		"--raw",
-		`/api/v1/namespaces/default/pods/${pod}:9464/proxy/metrics`,
-	);
-	assert.match(
-		metrics,
-		/^colada_worker_trigger_duration_milliseconds_count\{trigger="logGreetings".*\} [1-9]/m,
-	);
-	return metrics;
-}
-
 await describe("the installed app", { timeout: 30_000 }, async () => {
 	await test("answers a query", async (t) => {
 		const answer = await ask(
@@ -155,71 +104,5 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 		const response = await callFunction(t, { language: "de" });
 		assert.equal(response.status, 400);
 		assert.match(await response.text(), /language/);
-	});
-
-	await test("runs a trigger", async (t) => {
-		const pod = waitForWorker();
-		// The worker may not have subscribed to the greetings yet, so this changes them until it has
-		await t.waitFor(
-			() => {
-				runSql(
-					"INSERT INTO greetings VALUES (2, 'hi', 'en')",
-					"DELETE FROM greetings WHERE id = 2",
-				);
-				checkTriggerRan(pod);
-			},
-			{ interval: 500, timeout: 10_000 },
-		);
-	});
-
-	await test("carries on with a trigger after its worker was down", async (t) => {
-		t.after(() => {
-			runSql("DELETE FROM greetings WHERE id = 2");
-		});
-		// The greeting comes once the old worker has gone, and before there's a new one. A trigger that lost its saved time
-		// would start from now, and never hear of it.
-		try {
-			runKubectl(
-				"scale",
-				"restatedeployment/hello",
-				"--namespace=default",
-				"--replicas=0",
-			);
-			runKubectl(
-				"wait",
-				"pod",
-				"--namespace=default",
-				WORKER,
-				"--for=delete",
-				"--timeout=10s",
-			);
-			runSql("INSERT INTO greetings VALUES (2, 'hi', 'en')");
-		} finally {
-			runKubectl(
-				"scale",
-				"restatedeployment/hello",
-				"--namespace=default",
-				"--replicas=1",
-			);
-		}
-		// Waiting for a pod to be ready fails if there isn't one yet
-		const pod = waitForWorker();
-		runKubectl(
-			"wait",
-			`pod/${pod}`,
-			"--namespace=default",
-			"--for=condition=Ready",
-			"--timeout=10s",
-		);
-		// The new pod counts from 0, so any run is one of its own
-		await t.waitFor(
-			() => {
-				assert.match(
-					checkTriggerRan(pod),
-					/^colada_worker_trigger_delay_milliseconds\{trigger="logGreetings".*\} 0$/m,
-				);
-			},
-			{ interval: 500, timeout: 10_000 },
-		);
 	});
 });

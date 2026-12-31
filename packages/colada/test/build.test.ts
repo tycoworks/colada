@@ -24,7 +24,7 @@ const HELLO = "build/hello";
 const TEXT = "build/text";
 const NO_DATABASE = "build/no-database";
 const NO_FUNCTIONS = "build/no-functions";
-const ONLY_TRIGGERS = "build/only-triggers";
+const ONLY_FUNCTIONS = "build/only-functions";
 const PORTS = "build/ports";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
@@ -86,14 +86,9 @@ function stopsOnTypes(
 	assert.deepEqual(tsconfigs, ["tsconfig.json"]);
 }
 
-// Writes the hello app with changes to its API, and with other triggers if they're given, and returns its file
-function changedApp(
-	dir: string,
-	changes: string,
-	triggers = "original.triggers",
-): string {
-	const api = `{ ...original.api, ${changes} }`;
-	return changed(dir, "app.ts", APP, `api: ${api}, triggers: ${triggers}`);
+// Writes the hello app with changes to its API, and returns its file
+function changedApp(dir: string, changes: string): string {
+	return changed(dir, "app.ts", APP, `api: { ...original.api, ${changes} }`);
 }
 
 // Writes the hello app's config with changes, and returns its file
@@ -235,8 +230,8 @@ function connector(settings: typeof SETTINGS) {
 	return deployment("hello-connector", { containers: [container] });
 }
 
-// The worker's, which Restate's operator makes into a Deployment, with how often its triggers get heartbeats
-const worker = (heartbeatMs: string) => ({
+// The worker's, which Restate's operator makes into a Deployment
+const WORKER_DEPLOYMENT = {
 	kind: "RestateDeployment",
 	metadata: { name: "hello" },
 	spec: {
@@ -253,10 +248,8 @@ const worker = (heartbeatMs: string) => ({
 						env: toEnv({
 							PORT: "9080",
 							METRICS_PORT: "9464",
-							ENGINE_URL: "http://restate.restate:8080",
 							RETENTION_DAYS: "30",
 							HANDLER_TIMEOUT_MS: "600000",
-							HEARTBEAT_MS: heartbeatMs,
 							OTEL_SERVICE_NAME: "hello-worker",
 							OTEL_EXPORTER_OTLP_ENDPOINT: "",
 							CONNECTOR_URL: "http://hello-connector:50051",
@@ -268,7 +261,7 @@ const worker = (heartbeatMs: string) => ({
 			},
 		},
 	},
-});
+};
 
 await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
@@ -295,39 +288,33 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 		},
 		connector(SETTINGS),
 		GATEWAY_DEPLOYMENT,
-		worker("60000"),
+		WORKER_DEPLOYMENT,
 	]);
 	assert.equal(installed.length, 6);
 });
 
 await test("the chart runs only what an app needs", () => {
 	const noViews = "queries: {}, subscriptions: {}";
-	build(ONLY_TRIGGERS, {
-		app: changedApp(ONLY_TRIGGERS, `${noViews}, functions: {}`),
-	});
-	assert.partialDeepStrictEqual(manifests(ONLY_TRIGGERS), [
+	build(ONLY_FUNCTIONS, { app: changedApp(ONLY_FUNCTIONS, noViews) });
+	assert.partialDeepStrictEqual(manifests(ONLY_FUNCTIONS), [
 		connector(SETTINGS),
-		worker("60000"),
+		WORKER_DEPLOYMENT,
 	]);
 	// Those two, and the connector's Service
-	assert.equal(manifests(ONLY_TRIGGERS).length, 3);
+	assert.equal(manifests(ONLY_FUNCTIONS).length, 3);
 
 	build(NO_DATABASE, {
-		app: changedApp(NO_DATABASE, noViews, "{}"),
+		app: changedApp(NO_DATABASE, noViews),
 		config: changedConfig(
 			NO_DATABASE,
-			"database: undefined, gateway: undefined, triggers: undefined",
+			"database: undefined, gateway: undefined",
 		),
 	});
-	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [worker("0")]);
+	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
 	assert.equal(manifests(NO_DATABASE).length, 1);
 
 	build(NO_FUNCTIONS, {
-		app: changedApp(
-			NO_FUNCTIONS,
-			"queries: undefined, functions: undefined",
-			"undefined",
-		),
+		app: changedApp(NO_FUNCTIONS, "queries: undefined, functions: undefined"),
 		config: changedConfig(NO_FUNCTIONS, "engine: undefined"),
 	});
 	// All but the worker's one
@@ -336,7 +323,7 @@ await test("the chart runs only what an app needs", () => {
 
 await test("an app that stops needing a worker loses its old one's files", () => {
 	build(DROPPED);
-	const app = changedApp(DROPPED, "functions: undefined", "undefined");
+	const app = changedApp(DROPPED, "functions: undefined");
 	build(DROPPED, { app });
 	assert.deepEqual(readdirSync(join(DROPPED, BUILT)), ["values.yaml"]);
 });
@@ -344,9 +331,8 @@ await test("an app that stops needing a worker loses its old one's files", () =>
 await test("the config has what the app needs", () => {
 	const missing = {
 		database: /Queries and subscriptions need a database/,
-		engine: /Functions and triggers need an engine/,
+		engine: /Functions need an engine/,
 		gateway: /Queries and subscriptions need a gateway/,
-		triggers: /Triggers need heartbeats/,
 	};
 	for (const [part, message] of Object.entries(missing)) {
 		const config = changedConfig(WRONG, `${part}: undefined`);
@@ -354,14 +340,6 @@ await test("the config has what the app needs", () => {
 			build(WRONG, { config });
 		}, message);
 	}
-});
-
-await test("triggers with no database stop the build", () => {
-	const app = changedApp(WRONG, "queries: {}, subscriptions: {}");
-	const config = changedConfig(WRONG, "database: undefined");
-	assert.throws(() => {
-		build(WRONG, { app, config });
-	}, /Triggers need a database/);
 });
 
 await test("each service listens on its own port, and finds the connector on its", () => {
@@ -433,8 +411,7 @@ await test("a setting that's wrong stops the build, and a password is one", () =
 	const config = changedConfig(
 		WRONG,
 		`database: { ...original.database, port: "6875", password: "secret" },
-engine: { ...original.engine, handlerTimeoutMs: 0 },
-triggers: { heartbeatMs: 0 }`,
+engine: { ...original.engine, handlerTimeoutMs: 0 }`,
 	);
 	assert.throws(
 		() => {
@@ -444,7 +421,6 @@ triggers: { heartbeatMs: 0 }`,
 			assert.match(error.message, /at default\.database\.port/);
 			assert.match(error.message, /Unrecognized key: "password"/);
 			assert.match(error.message, /at default\.engine\.handlerTimeoutMs/);
-			assert.match(error.message, /at default\.triggers\.heartbeatMs/);
 			return true;
 		},
 	);
@@ -627,18 +603,6 @@ for (const [mistake, changes, message] of MISTAKES) {
 		}, message);
 	});
 }
-
-await test("a trigger on a view with no key stops the build", () => {
-	const triggers = `{ logTrades: {
-		view: pg.pgView("trades", { id: pg.integer() }).existing(),
-		handler: () => undefined,
-		onResync: () => undefined,
-	} }`;
-	const app = changedApp(WRONG, "", triggers);
-	assert.throws(() => {
-		build(WRONG, { app });
-	}, /The trigger 'logTrades' needs 'trades' to have a key/);
-});
 
 await test("an app's name with a dash stops the build", () => {
 	const app = changed(WRONG, "app.ts", APP, `name: "my-app"`);

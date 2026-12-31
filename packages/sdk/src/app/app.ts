@@ -1,5 +1,4 @@
 import type { Fn } from "./fn.ts";
-import type { Trigger } from "./trigger.ts";
 import type { View } from "./view.ts";
 
 /** What an app is called, and what it does */
@@ -15,8 +14,6 @@ export interface App {
 		/** The app's functions */
 		functions?: Record<string, Fn>;
 	};
-	/** What runs when a view changes, each under a name of its own. One that's renamed starts again from now. */
-	triggers?: Record<string, Trigger>;
 }
 
 /** Describes an app */

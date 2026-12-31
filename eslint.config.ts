@@ -8,7 +8,6 @@ const RESTRICTED = ["**/../*", "@restatedev/**", "graphql", "@graphql-*/**"];
 // What each layer can import from the files and folders beside it, and from Restate and GraphQL
 const LAYERS = {
 	"packages/worker/src/core": [],
-	"packages/worker/src/app": ["../core", "../metrics.ts"],
 	"packages/worker/src/platforms": ["../core", "@restatedev/**"],
 	"packages/connector/src/database": [],
 	"packages/connector/src/api": ["../database"],

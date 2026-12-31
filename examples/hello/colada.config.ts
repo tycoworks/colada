@@ -13,11 +13,9 @@ export default config({
 		connectionTimeoutMs: 10_000,
 	}),
 	engine: restate({
-		url: "http://restate.restate:8080",
 		port: 9080,
 		retentionDays: 30,
 		handlerTimeoutMs: 600_000,
 	}),
 	gateway: { port: 4000, ui: true },
-	triggers: { heartbeatMs: 60_000 },
 });

@@ -10,8 +10,7 @@ import { bundleWorker } from "./worker.ts";
 
 // The folder a build writes to. It's colada's own, so a build can clear what's there.
 export const DIR = ".colada";
-// What an app or a function can be called, since an engine can refuse other names once the worker is running. A dash is
-// kept for the names that the worker makes from an app's.
+// What an app or a function can be called, since an engine can refuse other names once the worker is running
 const NAME = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 
 export async function build(
@@ -47,20 +46,14 @@ function checkNames({ name: app, api: { functions = {} } }: App): void {
 	}
 }
 
-// Throws if a view that clients read, or that a trigger follows, has no key to tell its rows apart. The types can't check
-// it, since Drizzle's type for a view doesn't say which columns are its key.
-function checkKeys({
-	api: { queries = {}, subscriptions = {} },
-	triggers = {},
-}: App): void {
+// Throws if a view that clients read has no key to tell its rows apart. The types can't check it, since Drizzle's type
+// for a view doesn't say which columns are its key.
+function checkKeys({ api: { queries = {}, subscriptions = {} } }: App): void {
 	for (const [name, view] of Object.entries(queries)) {
 		checkKey(view, `query '${name}'`);
 	}
 	for (const [name, view] of Object.entries(subscriptions)) {
 		checkKey(view, `subscription '${name}'`);
-	}
-	for (const [name, { view }] of Object.entries(triggers)) {
-		checkKey(view, `trigger '${name}'`);
 	}
 }
 
@@ -108,25 +101,14 @@ function gateway(
 	};
 }
 
-function worker({ api, triggers }: App, config: Config): Service | undefined {
-	if (isEmpty(api.functions) && isEmpty(triggers)) {
+function worker({ api }: App, config: Config): Service | undefined {
+	if (isEmpty(api.functions)) {
 		return undefined;
 	}
 	if (config.engine === undefined) {
-		throw new Error(
-			"Functions and triggers need an engine. Add 'engine' to the config.",
-		);
+		throw new Error("Functions need an engine. Add 'engine' to the config.");
 	}
-	if (config.database === undefined && !isEmpty(triggers)) {
-		throw new Error("Triggers need a database. Add 'database' to the config.");
-	}
-	if (config.triggers === undefined && !isEmpty(triggers)) {
-		throw new Error("Triggers need heartbeats. Add 'triggers' to the config.");
-	}
-	return {
-		name: ServiceName.Worker,
-		settings: { ...config.engine, ...config.triggers },
-	};
+	return { name: ServiceName.Worker, settings: config.engine };
 }
 
 function isEmpty(record: object = {}): boolean {
