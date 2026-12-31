@@ -1,18 +1,18 @@
 ---
 title: Apps
-description: Describe your whole backend, with its views, functions, and triggers.
+description: Describe your whole backend, with its views and functions.
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import app from "../../../examples/app.ts?raw";
 
-An app describes your whole backend. It lists the [views](/views/) that clients can read, the [functions](/functions/) they can call, and the [triggers](/triggers/) that run when a view changes:
+An app describes your whole backend. It lists the [views](/views/) that clients can read, and the [functions](/functions/) they can call:
 
 <Code code={app} lang="ts" title="app.ts" />
 
 The app's [configuration](/configuration/) is a separate file. It names the streaming database and the durable execution platform that the app uses, and says how to connect to them.
 
-[`api`](/api/) exposes each query, subscription, and function to clients under its own name. An app lists its triggers outside `api`, since clients can't call them.
+[`api`](/api/) exposes each query, subscription, and function to clients under its own name.
 
 The names of the app and its functions have to start with a letter, and have only letters, digits, and underscores, or the build stops.
 

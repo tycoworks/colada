@@ -20,7 +20,7 @@ export default defineConfig({
 				{ label: "Get started", items: ["overview", "example-app"] },
 				{
 					label: "SDK",
-					items: ["apps", "views", "triggers", "functions", "api"],
+					items: ["apps", "views", "functions", "api"],
 				},
 				{
 					label: "Operations",

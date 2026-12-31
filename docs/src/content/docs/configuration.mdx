@@ -12,12 +12,11 @@ import config from "../../../examples/colada.config.ts?raw";
 
 An app only needs the groups for the features it uses:
 
-| Group      | Needed for                                              |
-| ---------- | ------------------------------------------------------- |
-| `database` | Queries, subscriptions, triggers, and reads in handlers |
-| `engine`   | Triggers and functions                                  |
-| `gateway`  | Queries and subscriptions                               |
-| `triggers` | Triggers                                                |
+| Group      | Needed for                                    |
+| ---------- | --------------------------------------------- |
+| `database` | Queries, subscriptions, and reads in handlers |
+| `engine`   | Functions                                     |
+| `gateway`  | Queries and subscriptions                     |
 
 Nothing has a default, so a group needs all of its settings.
 
@@ -29,20 +28,16 @@ Nothing has a default, so a group needs all of its settings.
 | `user`, `name`        | The user to connect as, and the name of the database.                                                          |
 | `passwordSecret`      | The Kubernetes Secret with the user's password, under the key `password`. It has to be in the app's namespace. |
 | `maxQueries`          | The most queries running at once. Any more wait for a connection.                                              |
-| `maxSubscriptions`    | The most subscriptions open at once, with one for each trigger. Any more fail.                                 |
+| `maxSubscriptions`    | The most subscriptions open at once. Any more fail.                                                            |
 | `connectionTimeoutMs` | How long a call waits for a connection before it fails.                                                        |
 
-For `materialize`, Colada expects the database to be set up like this:
-
-- The user can read the app's views, with `SELECT` on each one, and `USAGE` on its schema and on the user's default cluster.
-- Transaction isolation is strict serializable, which is the default.
-- History is on for each view that a trigger subscribes to, so the trigger can [carry on after a restart](/triggers/#restarts). It's a [private preview](https://materialize.com/docs/serve-results/durable-subscriptions/).
+For `materialize`, the user needs `SELECT` on each of the app's views, and `USAGE` on its schema and on the user's default cluster.
 
 The connection to the database isn't encrypted yet, so keep the app and the database on a network you trust.
 
 ## Engine
 
-The engine is the durable execution platform that calls the app's triggers and functions.
+The engine is the durable execution platform that calls the app's functions.
 
 | Setting            | What it is                                                                   |
 | ------------------ | ---------------------------------------------------------------------------- |
@@ -59,11 +54,3 @@ The platform doesn't stop the first run when it starts another, so make `handler
 | ------- | ------------------------------------------------------------------ |
 | `port`  | The port clients reach the [gateway](/deployment/) on.             |
 | `ui`    | Whether to serve GraphiQL, a page for trying queries in a browser. |
-
-## Triggers
-
-| Setting       | What it is                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `heartbeatMs` | How long a view can go without changes before its trigger saves the time it will carry on from. |
-
-Make `heartbeatMs` much shorter than the history your database keeps, or a [restart](/triggers/#restarts) can look like missed changes.

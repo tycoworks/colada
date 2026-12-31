@@ -23,24 +23,20 @@ Each service serves its metrics on port 9464, at `/metrics`. Its pod has the `pr
 
 These show whether an app is keeping up:
 
-| Metric                                     | What it is                                                                                      |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `colada_worker_trigger_delay_milliseconds` | How old a trigger's last changes are. It's 0 when the trigger is up to date.                    |
-| `colada_connector_delay_milliseconds`      | How old the data is in the subscription that's furthest behind. A slow client can be the cause. |
-| `colada_gateway_subscription_open`         | Clients' open subscriptions.                                                                    |
+| Metric                                | What it is                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `colada_connector_delay_milliseconds` | How old the data is in the subscription that's furthest behind. A slow client can be the cause. |
+| `colada_gateway_subscription_open`    | Clients' open subscriptions.                                                                    |
 
 These show whether something went wrong:
 
-| Metric                                      | What it is                                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `colada_worker_trigger_failures_total`      | Runs of a trigger that failed.                                                         |
-| `colada_worker_trigger_interruptions_total` | Times a trigger lost its view or the durable execution platform, and subscribed again. |
-| `colada_worker_trigger_resyncs_total`       | Times a trigger missed changes, and ran `onResync`.                                    |
-| `colada_worker_function_failures_total`     | Runs of a function that failed.                                                        |
-| `colada_gateway_failures_total`             | Queries and subscriptions that failed, with the reason.                                |
-| `colada_connector_lost_connections_total`   | Times the connector lost a connection to the database.                                 |
+| Metric                                    | What it is                                              |
+| ----------------------------------------- | ------------------------------------------------------- |
+| `colada_worker_function_failures_total`   | Runs of a function that failed.                         |
+| `colada_gateway_failures_total`           | Queries and subscriptions that failed, with the reason. |
+| `colada_connector_lost_connections_total` | Times the connector lost a connection to the database.  |
 
-A failure or interruption count only appears after the first one, so an alert on a count going up misses that one.
+A failure count only appears after the first one, so an alert on a count going up misses that one.
 
 ## Traces
 

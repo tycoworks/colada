@@ -23,10 +23,10 @@ Colada is a backend framework for building durable streaming applications in Typ
 
 - **Durable functions.** Write code that runs again if it crashes halfway.
 - **GraphQL API.** Serve queries, subscriptions, and mutations, generated from your app.
-- **Triggers.** Run your code when a streaming view changes.
 - **TypeScript and Drizzle.** Write your whole backend in one language, with typed queries.
 - **Observability.** Monitor your app with Prometheus metrics and OpenTelemetry traces.
 - **Kubernetes deployment.** Install your app with a single Helm chart.
+- **Triggers and timers (on the roadmap).** Run your code when a view changes, or at a set time.
 
 <!-- home page: end -->
 

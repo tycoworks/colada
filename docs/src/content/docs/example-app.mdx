@@ -1,18 +1,16 @@
 ---
 title: Example app
-description: Build the backend for a ride share app, in three stages.
+description: Build the backend for a ride share app, in two stages.
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import stage1 from "../../../examples/stage-1.ts?raw";
 import stage2 from "../../../examples/stage-2.ts?raw";
-import stage3 from "../../../examples/stage-3.ts?raw";
 
 Say you want to build the backend for a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers, so the app has to:
 
 - show drivers a live map of where riders are waiting
 - let staff press a button that alerts the drivers near every busy area
-- alert the drivers itself, as soon as an area gets busy
 
 ## What you already have
 
@@ -81,16 +79,6 @@ A query only reads rows. The button has to run your own code, so it calls a [fun
 `alertAll` reads the busy areas with [`ctx.db`](/views/#read-a-view-in-a-handler), and returns how many there are. `alertDrivers` is your own code for messaging the drivers near an area.
 
 Camden and Soho are both busy now. When somebody presses the button, the page [calls the function](/api/#call-a-function), and gets back `2`.
-
-## Alert drivers when an area gets busy
-
-Nobody should have to watch the map for busy areas. A [trigger](/triggers/) runs your code when a view changes. To add one on the busy areas:
-
-<Code code={stage3} lang="ts" title="app.ts" ins={{ range: "1, 28-39, 47" }} />
-
-When Shoreditch gets more riders than drivers, your database adds it to `busy_areas`. The trigger then runs `handler`, which alerts the drivers nearby. `onResync` runs if the trigger has [missed changes](/triggers/#restarts), and gets every area that's busy now.
-
-A new trigger starts from now, so it sends no alerts for the areas that are already busy. The button does that.
 
 ## Build your own
 

@@ -4,7 +4,7 @@ description: What a Colada app is, what you can build with one, and what one loo
 ---
 
 import { Code, Steps } from "@astrojs/starlight/components";
-import example from "../../../examples/stage-3.ts?raw";
+import example from "../../../examples/stage-2.ts?raw";
 import AppPicture from "../../components/AppPicture.astro";
 import Introduction from "../../components/Introduction.astro";
 
@@ -16,21 +16,19 @@ import Introduction from "../../components/Introduction.astro";
 
 - A **[view](/views/)** is a query that your streaming database keeps up to date. An app lists the views it uses.
 - A **[query](/api/#query-a-view)** gets a client the rows of a view, and a **[subscription](/api/#subscribe-to-a-view)** gets it each change to them too.
-- A **[trigger](/triggers/)** runs your code when a view changes.
 - A **[function](/functions/)** runs your code when a UI, a service, or an agent calls it.
 
-Your durable execution platform runs the triggers and functions, so if your code crashes halfway, it runs again.
+Your durable execution platform runs the functions, so if your code crashes halfway, it runs again.
 
 ## What can you build?
 
 - **Live maps and dashboards.** A UI subscribes to a view, and shows each change as it happens.
-- **Alerts.** A trigger messages somebody when a row appears in a view, such as a payment that failed or a parcel that's late.
-- **Agents.** A trigger starts an agent when something needs its attention, and the agent queries your views for the latest data.
-- **Syncing other systems.** A trigger sends each change to a system that has to match, such as a search index.
+- **Agents.** An agent queries your views for the latest data, and calls functions to act on it.
+- **Internal tools.** A button beside live data calls a function, which runs your code.
 
 ## What does an app look like?
 
-Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want to show drivers a live map of where riders are waiting, and alert them as soon as an area gets busy.
+Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want a live map of where riders are waiting, and a button that lets your staff alert the drivers near every busy area.
 
 This is the whole backend, apart from `alertDrivers`, which is your own code for messaging the drivers near an area:
 
@@ -41,12 +39,10 @@ Soho has three riders waiting and three free drivers. When a fourth person asks 
 <Steps>
 
 1. Your database changes Soho to four riders in `areas`, and adds it to `busy_areas`.
-2. The subscription sends the change to the drivers' map.
-3. The trigger runs your code, which alerts the drivers near Soho.
+2. The subscription sends the change to the map.
+3. Your staff see that Soho is busy, and press the button. It calls `alertAll`, which alerts the drivers near every busy area.
 
 </Steps>
-
-If an area is still busy later, your staff can press a button in their UI. It calls `alertAll`, which alerts the drivers near every busy area.
 
 To see this app built in stages, read the [example app](/example-app/).
 
@@ -67,6 +63,6 @@ To see this app built in stages, read the [example app](/example-app/).
   - [ ] Auth, such as Auth0
 - [x] SDK
   - [x] [Views](/views/)
-  - [x] [Triggers](/triggers/)
   - [x] [Functions](/functions/)
-  - [ ] Queues and timers
+  - [ ] Triggers and timers
+  - [ ] Queues

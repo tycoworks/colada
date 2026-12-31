@@ -18,5 +18,4 @@ export default config({
 		handlerTimeoutMs: 600_000,
 	}),
 	gateway: { port: 4000, ui: true },
-	triggers: { heartbeatMs: 60_000 },
 });

@@ -1,5 +1,6 @@
 ---
-// The README's features, as cards. Each has an icon, and a link to its page.
+// The README's features, as cards. Each has an icon, and a link to its page. One on the roadmap has no page yet, so it's
+// greyed out.
 import { Icon } from "@astrojs/starlight/components";
 import { getEntry } from "astro:content";
 import type { ComponentProps, SvgComponent } from "astro/types";
@@ -8,27 +9,27 @@ import Kubernetes from "../assets/kubernetes.svg";
 
 interface Card {
 	icon: ComponentProps<typeof Icon>["name"] | SvgComponent;
-	link: string;
+	link?: string;
 }
 
 const CARDS: Record<string, Card | undefined> = {
 	"Durable functions": { icon: "seti:json", link: "/functions/" },
 	"GraphQL API": { icon: "seti:graphql", link: "/api/" },
-	Triggers: { icon: Bolt, link: "/triggers/" },
 	"TypeScript and Drizzle": { icon: "seti:typescript", link: "/apps/" },
 	Observability: { icon: "analytics", link: "/monitoring/" },
 	"Kubernetes deployment": { icon: Kubernetes, link: "/deployment/" },
+	"Triggers and timers": { icon: Bolt },
 };
 
 const readme = await getEntry("readme", "features");
 const features = Array.from(
-	readme?.body?.matchAll(/^- \*\*(.+)\.\*\* (.+)$/gm) ?? [],
-	([, title, text]) => {
+	readme?.body?.matchAll(/^- \*\*(.+?)( \(on the roadmap\))?\.\*\* (.+)$/gm) ?? [],
+	([, title, planned, text]) => {
 		const card = CARDS[title];
 		if (card === undefined) {
 			throw new Error(`The README's feature "${title}" has no card`);
 		}
-		return { title, text, ...card };
+		return { title, text, planned: planned !== undefined, ...card };
 	},
 );
 if (features.length !== Object.keys(CARDS).length) {
@@ -38,14 +39,15 @@ if (features.length !== Object.keys(CARDS).length) {
 
 <ul class="features not-content">
 	{
-		features.map(({ title, icon: Picture, text, link }) => (
-			<li>
+		features.map(({ title, icon: Picture, text, link, planned }) => (
+			<li class:list={{ planned }}>
 				{typeof Picture === "string" ? (
 					<Icon name={Picture} size="1.5rem" />
 				) : (
 					<Picture width="1.5rem" height="1.5rem" />
 				)}
-				<a href={link}>{title}</a>
+				{planned && <span class="badge">On the roadmap</span>}
+				{planned ? <strong>{title}</strong> : <a href={link}>{title}</a>}
 				<p>{text}</p>
 			</li>
 		))
@@ -69,8 +71,24 @@ if (features.length !== Object.keys(CARDS).length) {
 		position: relative;
 	}
 
-	li:hover {
+	li:not(.planned):hover {
 		border-color: var(--sl-color-accent);
+	}
+
+	.planned {
+		background: none;
+		border-style: dashed;
+	}
+
+	.badge {
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 1rem;
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-xs);
+		inset-inline-end: 1.5rem;
+		padding: 0.125rem 0.625rem;
+		position: absolute;
+		top: 1.5rem;
 	}
 
 	li :global(svg) {
@@ -82,7 +100,8 @@ if (features.length !== Object.keys(CARDS).length) {
 		padding: 0.5rem;
 	}
 
-	a {
+	a,
+	strong {
 		color: var(--sl-color-white);
 		display: block;
 		font-size: var(--sl-text-lg);
@@ -90,6 +109,16 @@ if (features.length !== Object.keys(CARDS).length) {
 		line-height: var(--sl-line-height-headings);
 		text-decoration: none;
 		text-wrap: balance;
+	}
+
+	.planned strong,
+	.planned p {
+		color: var(--sl-color-gray-3);
+	}
+
+	.planned :global(svg) {
+		background: var(--sl-color-gray-5);
+		color: var(--sl-color-gray-3);
 	}
 
 	/* The whole card is the link */

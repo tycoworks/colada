@@ -1,6 +1,6 @@
 # Writing rules
 
-How to write Colada's docs. The introduction and the features on the home page come from the [README](../README.md), and don't have to follow these. Each feature has a short name, and then a line that starts with a verb, such as "Run your code when a streaming view changes."
+How to write Colada's docs. The introduction and the features on the home page come from the [README](../README.md), and don't have to follow these. Each feature has a short name, and then a line that starts with a verb, such as "Install your app with a single Helm chart."
 
 1. **Open with the whole, then its parts.** A page's first sentence says what the thing is or does, or what a guide builds. Its parts come after, such as "Colada runs an app on Kubernetes, as three services". On an SDK page, code comes within two sentences. A page keeps to its subject, so one about writing an app links to Deployment, and doesn't deploy the app.
 

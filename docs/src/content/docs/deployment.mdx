@@ -5,7 +5,7 @@ description: Build an app, and install it on Kubernetes with Helm.
 
 Colada runs an app on Kubernetes, as three services:
 
-- The **worker** runs the app's triggers and functions.
+- The **worker** runs the app's functions.
 - The **gateway** answers clients' [queries and subscriptions](/api/).
 - The **connector** reads the database for the other two.
 
@@ -51,10 +51,10 @@ helm install rides oci://ghcr.io/tycoworks/colada --version <version> \
 
 `npm ls @tycoworks/colada` shows the version, and `worker.restate.cluster` is the name of your `RestateCluster`.
 
-To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The durable execution platform sends new function calls and changes to the new worker, and the old one finishes those it has started. If the new version changes a trigger, [the trigger can miss changes](/triggers/#new-and-changed-triggers).
+To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The durable execution platform sends new function calls to the new worker, and the old one finishes those it has started.
 
 ## Access
 
 Clients reach the gateway inside the cluster, at `rides-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
 
-Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach the durable execution platform can run the app's functions and triggers, so keep both on a network you trust.
+Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach the durable execution platform can run the app's functions, so keep both on a network you trust.

@@ -1,6 +1,5 @@
 import { app } from "@tycoworks/colada";
 import { alertAll } from "./functions.ts";
-import { alertWhenBusy } from "./triggers.ts";
 import { areas } from "./views.ts";
 
 export default app({
@@ -10,5 +9,4 @@ export default app({
 		subscriptions: { areas },
 		functions: { alertAll },
 	},
-	triggers: { alertWhenBusy },
 });
