@@ -4,7 +4,9 @@ description: Query an app's views, subscribe to them, and call its functions.
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import app from "../../../examples/app.ts?raw";
+import example from "../../../examples/app.ts?raw";
+
+export const [, , , app] = example.split("\n\n");
 
 An app's API exposes its views and functions to clients. It lists the [views](/views/) they can query, the views they can subscribe to, and the [functions](/functions/) they can call:
 
@@ -15,7 +17,7 @@ An app's API exposes its views and functions to clients. It lists the [views](/v
 	mark={[
 		"queries: { areas }",
 		"subscriptions: { areas }",
-		"functions: { alertAll }",
+		"functions: { alertArea }",
 	]}
 />
 
@@ -109,8 +111,14 @@ Each subscription keeps a connection open. Over HTTP/1, a browser opens only six
 
 ## Call a function
 
-The durable execution platform exposes each function under the app's name and then its own, and returns its result as JSON:
+The durable execution platform exposes each function under the app's name and then its own. It takes the [arguments](/functions/#arguments) as JSON:
 
 ```shell
-curl --request POST http://restate.restate:8080/rides/alertAll
+curl http://restate.restate:8080/rides/alertArea --json '{ "name": "Camden" }'
+```
+
+It returns the function's result as JSON too:
+
+```json
+{ "alerted": true }
 ```

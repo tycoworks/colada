@@ -4,22 +4,29 @@ description: Run your own code durably, when a UI, a service, or an agent calls 
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import app from "../../../examples/app.ts?raw";
-import functions from "../../../examples/functions.ts?raw";
+import example from "../../../examples/app.ts?raw";
 
-A function is durable code, so if it crashes halfway, it runs again. UIs, services, and agents call it through the app's [API](/api/). To alert the drivers near every busy area:
+export const [, , fn, app] = example.split("\n\n");
 
-<Code code={functions} lang="ts" title="functions.ts" />
+A function is durable code, so if it crashes halfway, it runs again. UIs, services, and agents call it through the app's [API](/api/). To alert the drivers near an area:
 
-`ctx.db` [reads the app's views](/views/#read-a-view-in-a-handler), and `alertDrivers` is your own code for messaging the drivers near an area.
+<Code code={fn} lang="ts" title="app.ts" />
 
-A function can't take arguments or write to a table yet. Both are [on the to-do list](https://github.com/tycoworks/colada/blob/main/todo.md).
+`args` lists the function's arguments, each written as one of [Drizzle's columns](https://orm.drizzle.team/docs/column-types/pg). `ctx.db` [reads the app's views](/views/#read-a-view-in-a-handler), and `alertDrivers` is your own code for messaging the drivers near an area.
+
+A function can't write to a table yet. That's [on the to-do list](https://github.com/tycoworks/colada/blob/main/todo.md).
 
 To let clients call the function, name it in the app:
 
-<Code code={app} lang="ts" title="app.ts" mark="functions: { alertAll }" />
+<Code code={app} lang="ts" title="app.ts" mark="functions: { alertArea }" />
 
 Clients [call it through the durable execution platform](/api/#call-a-function), which returns its result as JSON.
+
+## Arguments
+
+Clients send the arguments as JSON, with a date or a `bigint` as text. They can leave an argument out, or send `null`, unless its column has `.notNull()`.
+
+If the arguments don't fit, the client gets a 400 that says what's wrong, and the function doesn't run.
 
 ## Failures
 
@@ -27,4 +34,4 @@ If a function throws, or its [worker](/deployment/) stops halfway, it runs again
 
 If it keeps failing, the platform pauses it until you [resume it](https://docs.restate.dev/services/invocation/managing-invocations#resume), and the client waits until then. If you've deployed a fix, resume it with `--deployment latest`, or it runs on the version of the app it started on.
 
-A function can't turn a call down yet, since throwing an error makes it run again. Until it can, return the reason instead.
+A function can't turn a call down yet, since throwing an error makes it run again. Until it can, return the reason instead, as `alertArea` does with `alerted`.

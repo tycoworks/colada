@@ -4,11 +4,13 @@ description: Describe the views in your streaming database, and let clients quer
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import views from "../../../examples/views.ts?raw";
+import example from "../../../examples/app.ts?raw";
 
-An app reads the views that are already in your streaming database. To describe two of them, use [Drizzle](https://orm.drizzle.team/docs/views):
+export const [, view] = example.split("\n\n");
 
-<Code code={views} lang="ts" title="views.ts" />
+An app reads the views that are already in your streaming database. To describe one, use [Drizzle](https://orm.drizzle.team/docs/views):
+
+<Code code={view} lang="ts" title="app.ts" />
 
 A view needs a key if clients read it, and the build stops without one. Mark each column of the key with `.primaryKey()`. Clients can't read a view yet if its key has more than one column.
 
@@ -23,5 +25,8 @@ To let clients query `areas` and subscribe to it, name it in the app's [API](/ap
 To read a view in a [function](/functions/), use Drizzle's queries on `ctx.db`:
 
 ```ts
-const busy = await ctx.db.select().from(busyAreas);
+const busy = await ctx.db
+	.select()
+	.from(areas)
+	.where(gt(areas.riders, areas.drivers));
 ```

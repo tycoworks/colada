@@ -13,7 +13,7 @@ Each one runs as a single copy for now.
 
 ## Requirements
 
-- A durable execution platform in the same cluster. It has to accept calls from the app's namespace. Install `restate` with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes).
+- A durable execution platform in the same cluster. Install `restate` with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes).
 - A separate platform for each copy of the app, such as dev and prod, since the platform knows an app by its name.
 - The Secret with the database's password, which the [configuration](/configuration/#database) names.
 

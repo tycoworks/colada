@@ -4,7 +4,7 @@ description: What a Colada app is, what you can build with one, and what one loo
 ---
 
 import { Code, Steps } from "@astrojs/starlight/components";
-import example from "../../../examples/stage-2.ts?raw";
+import example from "../../../examples/app.ts?raw";
 import AppPicture from "../../components/AppPicture.astro";
 import Introduction from "../../components/Introduction.astro";
 
@@ -28,7 +28,7 @@ Your durable execution platform runs the functions, so if your code crashes half
 
 ## What does an app look like?
 
-Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want a live map of where riders are waiting, and a button that lets your staff alert the drivers near every busy area.
+Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want a live map of where riders are waiting, and a button on each area that lets your staff alert the drivers nearby.
 
 This is the whole backend, apart from `alertDrivers`, which is your own code for messaging the drivers near an area:
 
@@ -38,9 +38,9 @@ Soho has three riders waiting and three free drivers. When a fourth person asks 
 
 <Steps>
 
-1. Your database changes Soho to four riders in `areas`, and adds it to `busy_areas`.
+1. Your database changes Soho to four riders in `areas`.
 2. The subscription sends the change to the map.
-3. Your staff see that Soho is busy, and press the button. It calls `alertAll`, which alerts the drivers near every busy area.
+3. Your staff see that Soho needs more drivers, and press its button. It calls `alertArea`, which alerts the drivers nearby.
 
 </Steps>
 
