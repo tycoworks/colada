@@ -1,6 +1,9 @@
-# Roadmap
+---
+title: Roadmap
+description: What comes next in Colada, in five phases.
+---
 
-Colada's roadmap has five phases, and each one ends before the next begins. A phase ends when:
+Colada's roadmap has five phases. A phase is done when:
 
 - An app that uses the phase's features runs in the [test environment](https://github.com/tycoworks/test-environment), and Prometheus collects the app's metrics.
 - Tests stop services and cut connections, and the phase's rules still hold, such as "a client always ends up with the same rows as the view".
@@ -10,10 +13,9 @@ Colada's roadmap has five phases, and each one ends before the next begins. A ph
 
 Send clients the rows of the views you already have, and then each change as it happens. An app in this phase needs only a streaming database.
 
-- Take out functions, since the next phase rebuilds them on Postgres
 - [Replace GraphQL with a plain HTTP API](https://github.com/tycoworks/colada/issues/28)
 - Send every digit of a number, and errors that say what went wrong
-- Find an app's queries in its folder, so you don't have to list them in `app.ts`
+- Find an app's queries and subscriptions in its folder, so you don't have to list them in `app.ts`
 - Deploy an app with `colada deploy`, and run one on your own machine with `colada dev`
 - Finish clients' queries before Kubernetes stops a service, and limit the memory each service uses
 - Write the rules for live reads, and test them

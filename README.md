@@ -10,10 +10,8 @@
   <a href="#licence"><img src="https://img.shields.io/badge/licence-MIT%20or%20Apache%202.0-blue" alt="Licence: MIT or Apache 2.0"></a>
 </p>
 
-Build durable streaming backends in TypeScript.
-
 > [!NOTE]
-> Colada is in early development, so it's not yet recommended for production use.
+> Colada is in early development. See the [roadmap](https://colada.build/roadmap/).
 
 Colada is a backend framework for building durable streaming applications in TypeScript, over databases like [Materialize](https://materialize.com).
 
@@ -23,7 +21,7 @@ Colada is a backend framework for building durable streaming applications in Typ
 - **HTTP API (on the roadmap).** Serve queries and subscriptions, generated from your app.
 - **Durable functions (on the roadmap).** Write code that runs again if it crashes halfway.
 - **Triggers and timers (on the roadmap).** Run your code when a view changes, or at a set time.
-- **Observability.** Monitor your app with Prometheus metrics and OpenTelemetry traces.
+- **Observability.** Monitor your app with Prometheus and OpenTelemetry.
 - **Kubernetes deployment.** Install your app with a single Helm chart.
 
 ## Licence

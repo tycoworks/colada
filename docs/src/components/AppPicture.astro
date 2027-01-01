@@ -1,12 +1,12 @@
 ---
-// How an app fits between its clients and its streaming database
+// How an app fits between its clients and its databases
 ---
 
 <figure
 	class="not-content"
 	lang="en"
 	role="img"
-	aria-label="Clients send queries to a Colada app, which sends back rows and changes. The app has an API over its queries and subscriptions, and functions are on the roadmap. A streaming database sends the app rows and changes."
+	aria-label="Clients send queries to a Colada app, which sends back rows and changes. The app has an API over its queries and subscriptions, and a streaming database sends it rows and changes. On the roadmap, the app's durable functions write to Postgres, which sends each change to the streaming database."
 >
 	<div class="box all">
 		<strong>Clients</strong>
@@ -23,6 +23,10 @@
 			<span>What clients can query and subscribe to</span>
 		</div>
 
+		<div class="box third later">
+			<strong>Durable functions</strong>
+			<span>Your code</span>
+		</div>
 		<div class="box third">
 			<strong>Queries</strong>
 			<span>Your views</span>
@@ -31,18 +35,22 @@
 			<strong>Subscriptions</strong>
 			<span>Your views</span>
 		</div>
-		<div class="box third later">
-			<strong>Functions</strong>
-			<span>On the roadmap</span>
-		</div>
 	</div>
 
-	<span class="up all">rows and changes</span>
+	<span class="down left later">writes</span>
+	<span class="up right">rows and changes</span>
 
-	<div class="box all">
+	<div class="box left later">
+		<strong>Postgres</strong>
+		<span>Stores your app's data</span>
+	</div>
+	<span class="across later">changes</span>
+	<div class="box right">
 		<strong>Streaming database</strong>
 		<span>Keeps your views up to date</span>
 	</div>
+
+	<span class="key all">On the roadmap</span>
 </figure>
 
 <style>
@@ -76,6 +84,20 @@
 		grid-column: span 4;
 	}
 
+	/* The databases are the same size, with an arrow between them */
+	.left {
+		grid-column: 1 / span 5;
+	}
+
+	.across {
+		align-self: center;
+		grid-column: span 2;
+	}
+
+	.right {
+		grid-column: 8 / -1;
+	}
+
 	strong {
 		color: var(--sl-color-white);
 		display: block;
@@ -91,13 +113,29 @@
 	}
 
 	/* What Colada doesn't have yet */
-	.later {
+	.box.later {
 		border-style: dashed;
 	}
 
 	.later,
-	.later strong {
+	.later strong,
+	.key {
 		color: var(--sl-color-gray-3);
+	}
+
+	.key {
+		padding-top: 0.75rem;
+	}
+
+	/* A small box like the ones it explains */
+	.key::before {
+		border: 1px dashed var(--sl-color-gray-4);
+		border-radius: 0.125rem;
+		content: "";
+		display: inline-block;
+		height: 0.75em;
+		margin-inline-end: 0.5em;
+		width: 1.5em;
 	}
 
 	.app {
@@ -114,6 +152,7 @@
 	}
 
 	.up::before,
+	.across::before,
 	.down::after {
 		color: var(--sl-color-accent-high);
 		display: block;
@@ -125,7 +164,16 @@
 		content: "↑";
 	}
 
+	.across::before {
+		content: "→";
+	}
+
 	.down::after {
 		content: "↓";
+	}
+
+	.later::before,
+	.later::after {
+		color: inherit;
 	}
 </style>

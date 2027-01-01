@@ -10,7 +10,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: "Colada",
-			logo: { src: "./assets/logo.svg" },
+			logo: { src: "./assets/logo.png" },
 			favicon: "/logo.svg",
 			routeMiddleware: "./src/routeData.ts",
 			customCss: ["./src/styles/theme.css"],
@@ -23,6 +23,7 @@ export default defineConfig({
 					label: "Operations",
 					items: ["configuration", "deployment", "monitoring"],
 				},
+				"roadmap",
 			],
 		}),
 	],
