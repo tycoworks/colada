@@ -1,49 +1,71 @@
 ---
-// The README's features, as cards. Each has an icon, and a link to its page. One on the roadmap has no page yet, so it's
-// greyed out.
+// The home page's features, as cards. Each has an icon, and a link to its page. One on the roadmap has no page yet, so
+// it's greyed out.
 import { Badge, Icon } from "@astrojs/starlight/components";
-import { getEntry } from "astro:content";
 import type { ComponentProps, SvgComponent } from "astro/types";
 import Kubernetes from "../assets/kubernetes.svg";
 
-interface Card {
+interface Feature {
+	title: string;
+	text: string;
 	icon: ComponentProps<typeof Icon>["name"] | SvgComponent;
 	link?: string;
 }
 
-const CARDS: Record<string, Card | undefined> = {
-	"TypeScript and Drizzle": { icon: "seti:typescript", link: "/apps/" },
-	"HTTP API": { icon: "server" },
-	"Durable functions": { icon: "seti:json" },
-	"Triggers and timers": { icon: "clock" },
-	Observability: { icon: "analytics", link: "/monitoring/" },
-	"Kubernetes deployment": { icon: Kubernetes, link: "/deployment/" },
-};
-
-const readme = await getEntry("readme", "features");
-const features = Array.from(
-	readme?.body?.matchAll(/^- \*\*(.+?)( \(on the roadmap\))?\.\*\* (.+)$/gm) ?? [],
-	([, title, planned, text]) => {
-		const card = CARDS[title];
-		if (card === undefined) {
-			throw new Error(`The README's feature "${title}" has no card`);
-		}
-		return { title, text, planned: planned !== undefined, ...card };
+const FEATURES: Feature[] = [
+	{
+		title: "TypeScript and Drizzle",
+		text: "Write your whole backend in one language, with typed queries.",
+		icon: "seti:typescript",
+		link: "/apps/",
 	},
-);
+	{
+		title: "HTTP API",
+		text: "Serve queries and subscriptions, generated from your app.",
+		icon: "server",
+	},
+	{
+		title: "Durable functions",
+		text: "Write code that runs again if it crashes halfway.",
+		icon: "seti:json",
+	},
+	{
+		title: "Triggers and timers",
+		text: "Run your code when a view changes, or at a set time.",
+		icon: "clock",
+	},
+	{
+		title: "Observability",
+		text: "Monitor your app with Prometheus metrics and OpenTelemetry traces.",
+		icon: "analytics",
+		link: "/monitoring/",
+	},
+	{
+		title: "Kubernetes deployment",
+		text: "Install your app with a single Helm chart.",
+		icon: Kubernetes,
+		link: "/deployment/",
+	},
+];
 ---
 
 <ul class="features not-content">
 	{
-		features.map(({ title, icon: Picture, text, link, planned }) => (
-			<li class:list={{ planned }}>
+		FEATURES.map(({ title, text, icon: Picture, link }) => (
+			<li class:list={{ planned: link === undefined }}>
 				{typeof Picture === "string" ? (
 					<Icon name={Picture} size="1.5rem" />
 				) : (
 					<Picture width="1.5rem" height="1.5rem" />
 				)}
-				{planned && <Badge class="badge" text="On the roadmap" />}
-				{planned ? <strong>{title}</strong> : <a href={link}>{title}</a>}
+				{link === undefined ? (
+					<>
+						<Badge class="badge" text="On the roadmap" />
+						<strong>{title}</strong>
+					</>
+				) : (
+					<a href={link}>{title}</a>
+				)}
 				<p>{text}</p>
 			</li>
 		))

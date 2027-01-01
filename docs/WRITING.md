@@ -1,6 +1,6 @@
 # Writing rules
 
-How to write Colada's docs. The introduction and the features on the home page come from the [README](../README.md), and don't have to follow these. Each feature has a short name, and then a line that starts with a verb, such as "Install your app with a single Helm chart."
+How to write Colada's docs. Each feature has a short name, and then a line that starts with a verb, such as "Install your app with a single Helm chart."
 
 1. **Open with the whole, then its parts.** A page's first sentence says what the thing is or does, or what a guide builds. Its parts come after, such as "Colada runs an app on Kubernetes, as three services". On an SDK page, code comes within two sentences. A page keeps to its subject, so one about writing an app links to Deployment, and doesn't deploy the app.
 
@@ -28,7 +28,7 @@ How to write Colada's docs. The introduction and the features on the home page c
 
 13. **Leave another product's setup to its own docs.** Say what Colada expects of it, in a line or a short list, such as "Transaction isolation is strict serializable, which is the default."
 
-14. **Write a product's name only in code.** Colada will support more than one streaming database, so prose says "the streaming database". Where a fact is only true of one product, use its name from `colada.config.ts`, such as "For `materialize`, the user needs `SELECT` on each of the app's views." Only the Overview's list of what is supported today names them all.
+14. **Call a product by what it does.** Write "the streaming database", not "Materialize", so the page is still right for a reader who uses another one. Where a fact is only true of one product, use its name from `colada.config.ts`, such as "For `materialize`, the user needs `SELECT` on each of the app's views." Only the Overview's list of what is supported today names them all.
 
 15. **Use one example, that anybody would understand.** Every page uses the ride share app. Where a page starts from it, say what happens in it before what the app does, such as "People ask for a ride, and a driver nearby picks them up."
 
