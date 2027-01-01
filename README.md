@@ -15,6 +15,8 @@
 
 Colada is a backend framework for building durable streaming applications in TypeScript, over databases like [Materialize](https://materialize.com).
 
+Read the docs at [colada.build](https://colada.build).
+
 ## Features
 
 - **TypeScript and Drizzle.** Write your whole backend in one language, with typed queries.
