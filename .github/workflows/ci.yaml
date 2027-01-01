@@ -59,35 +59,24 @@ jobs:
             run: docker build packages/connector --tag connector:test
           - name: Gateway Image
             run: docker build packages/gateway --tag gateway:test
-          - name: Worker Image
-            run: |
-              pnpm --filter hello exec colada build app.ts
-              docker build examples/hello/.colada --tag worker:test
+          - name: Build The App
+            run: pnpm --filter hello exec colada build app.ts
       - name: Load Images
-        run: kind load docker-image connector:test gateway:test worker:test
-      - parallel:
-          - name: Start Materialize
-            run: |
-              kubectl apply --filename packages/colada/test/materialize.yaml
-              kubectl rollout status deployment/materialize
-              kubectl exec deployment/materialize -- \
-                psql --host=localhost --port=6875 --username=materialize \
-                --command="CREATE TABLE greetings (id int, message text, language text)" \
-                --command="INSERT INTO greetings VALUES (1, 'hello world', 'en')"
-          - name: Start Restate
-            run: |
-              helm install restate-operator oci://ghcr.io/restatedev/restate-operator-helm --version 3.4.1 --wait
-              kubectl apply --filename packages/colada/test/restate.yaml
-              kubectl wait restatecluster/restate --for=condition=Ready --timeout=3m
+        run: kind load docker-image connector:test gateway:test
+      - name: Start Materialize
+        run: |
+          kubectl apply --filename packages/colada/test/materialize.yaml
+          kubectl rollout status deployment/materialize
+          kubectl exec deployment/materialize -- \
+            psql --host=localhost --port=6875 --username=materialize \
+            --command="CREATE TABLE greetings (id int, message text, language text)" \
+            --command="INSERT INTO greetings VALUES (1, 'hello world', 'en')"
       - name: Install The App
         run: |
           helm install hello packages/colada/chart --dependency-update --wait \
             --values examples/hello/.colada/values.yaml \
             --set connector.image=connector:test \
-            --set gateway.image=gateway:test \
-            --set worker.image=worker:test \
-            --set worker.restate.cluster=restate
-          kubectl wait restatedeployment/hello --for=condition=Ready --timeout=1m
+            --set gateway.image=gateway:test
       - name: Test
         run: pnpm --filter @tycoworks/colada test:deploy
       - name: Show The Pods

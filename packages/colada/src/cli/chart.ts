@@ -15,7 +15,6 @@ const QUOTED = {
 
 // The services that have a chart, each named after it
 export const ServiceName = {
-	Worker: "worker",
 	Connector: "connector",
 	Gateway: "gateway",
 } as const;
@@ -26,7 +25,7 @@ export interface Service {
 	settings: object;
 }
 
-// The image of a service that's the same for every app. It has colada's own version, since they're released together.
+// The image of a service. It has colada's own version, since they're released together.
 export function imageOf(name: ServiceName): string {
 	return `${REGISTRY}/colada-${name}:${colada.version}`;
 }

@@ -1,7 +1,6 @@
-// The hello app with trades, which have an enum and reference their positions by key, and limits, which reference
-// them by symbol. The positions are in a schema.
+// An app with trades, which have an enum and reference their positions by key, and limits, which reference them by
+// symbol. The positions are in a schema.
 import { integer, pgEnum, pgSchema, pgView, text } from "drizzle-orm/pg-core";
-import app from "../../../examples/hello/app.ts";
 
 const tradeStatus = pgEnum("trade_status", ["Submitted", "Booked"]);
 
@@ -25,9 +24,5 @@ const limits = pgView("limits", {
 
 export default {
 	name: "trades",
-	api: {
-		...app.api,
-		queries: { positions, trades, limits },
-		subscriptions: {},
-	},
+	api: { queries: { positions, trades, limits } },
 };

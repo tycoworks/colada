@@ -1,7 +1,7 @@
 # Constitution
 
 - **Invent as little as possible.** Use a battle-tested part before building a mechanism of our own, even when it runs slower, because it gets us to market sooner. Logic runs on a stock platform as a function or config, never in a service of our own.
-- **Work over the user's own infrastructure.** colada works over an existing Postgres, streaming database, and durable execution platform.
+- **Work over the user's own infrastructure.** colada works over an existing Postgres and streaming database.
 - **Explicit first.** Code starts explicit, and conventions and defaults come later, as a layer on top.
 - **Name each type.** No `Partial` or `Omit`. A type that drops parts of another is a sign the types are wrong, so that shape gets a type of its own.
 - **Let the compiler catch it.** A mistake that TypeScript can rule out doesn't compile. A check at build or run time is only for what the types can't know, such as what's in a database or a config file.

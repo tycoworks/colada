@@ -37,7 +37,6 @@ updates:
     directories:
       - /packages/connector
       - /packages/gateway
-      - /packages/worker
     groups:
       # One pull request for each base image, wherever it's used
       images:

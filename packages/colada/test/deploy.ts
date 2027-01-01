@@ -12,18 +12,12 @@ const GREETING = { id: 1, message: "hello world", language: "en" };
 // said what it is, such as "Forwarding from 127.0.0.1:50123 -> 4000"
 async function forward(
 	t: TestContext,
-	namespace: string,
 	service: string,
 	port: number,
 ): Promise<string> {
 	const kubectl = spawn(
 		"kubectl",
-		[
-			"port-forward",
-			`--namespace=${namespace}`,
-			`service/${service}`,
-			`:${port}`,
-		],
+		["port-forward", "--namespace=default", `service/${service}`, `:${port}`],
 		{ stdio: ["ignore", "pipe", "inherit"] },
 	);
 	t.after(() => kubectl.kill());
@@ -39,21 +33,11 @@ async function ask(
 	query: string,
 	accept: string,
 ): Promise<Response> {
-	const gateway = await forward(t, "default", "hello-gateway", 4000);
+	const gateway = await forward(t, "hello-gateway", 4000);
 	return fetch(`${gateway}/graphql`, {
 		method: "POST",
 		headers: { accept, "content-type": "application/json" },
 		body: JSON.stringify({ query }),
-	});
-}
-
-// Calls the app's function with these arguments
-async function callFunction(t: TestContext, args: object): Promise<Response> {
-	const restate = await forward(t, "restate", "restate", 8080);
-	return fetch(`${restate}/hello/readGreetings`, {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify(args),
 	});
 }
 
@@ -91,18 +75,5 @@ await describe("the installed app", { timeout: 30_000 }, async () => {
 			greetings: [{ operation: "INSERT", key: 1, data: GREETING }],
 		};
 		assert.deepEqual(await firstMessage(answer), { data });
-	});
-
-	await test("runs a function", async (t) => {
-		const english = await callFunction(t, { language: "en" });
-		assert.deepEqual(await english.json(), [GREETING]);
-		const french = await callFunction(t, { language: "fr" });
-		assert.deepEqual(await french.json(), []);
-	});
-
-	await test("refuses a function's arguments that don't fit", async (t) => {
-		const response = await callFunction(t, { language: "de" });
-		assert.equal(response.status, 400);
-		assert.match(await response.text(), /language/);
 	});
 });

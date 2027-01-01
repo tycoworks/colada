@@ -3,12 +3,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 // What a layer can't import, unless its row below lists it
-const RESTRICTED = ["**/../*", "@restatedev/**", "graphql", "@graphql-*/**"];
+const RESTRICTED = ["**/../*", "graphql", "@graphql-*/**"];
 
-// What each layer can import from the files and folders beside it, and from Restate and GraphQL
+// What each layer can import from the files and folders beside it, and from GraphQL
 const LAYERS = {
-	"packages/worker/src/core": [],
-	"packages/worker/src/platforms": ["../core", "@restatedev/**"],
 	"packages/connector/src/database": [],
 	"packages/connector/src/api": ["../database"],
 	"packages/connector/src/platforms": ["../database"],
@@ -67,17 +65,10 @@ export default defineConfig(
 			],
 		},
 	},
-	// Only the worker's platforms use Restate. A later block replaces this one's patterns.
+	// Only the connector's main chooses a platform
 	{
-		files: ["packages/worker/**"],
-		rules: {
-			"no-restricted-imports": ["error", { patterns: ["@restatedev/**"] }],
-		},
-	},
-	// Only the connector's main and the worker's index choose a platform
-	{
-		files: ["packages/{connector,gateway,worker}/src/*.ts"],
-		ignores: ["packages/connector/src/main.ts", "packages/worker/src/index.ts"],
+		files: ["packages/{connector,gateway}/src/*.ts"],
+		ignores: ["packages/connector/src/main.ts"],
 		rules: {
 			"no-restricted-imports": [
 				"error",

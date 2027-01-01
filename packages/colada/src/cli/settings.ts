@@ -21,13 +21,6 @@ const CONFIG: z.ZodType<Config> = z.strictObject({
 			connectionTimeoutMs: LIMIT,
 		})
 		.optional(),
-	engine: z
-		.strictObject({
-			port: PORT,
-			retentionDays: LIMIT,
-			handlerTimeoutMs: LIMIT,
-		})
-		.optional(),
 	gateway: z.strictObject({ port: PORT, ui: z.boolean() }).optional(),
 });
 

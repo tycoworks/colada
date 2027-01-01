@@ -254,15 +254,9 @@ importers:
       '@tycoworks/colada-sdk':
         specifier: workspace:*
         version: link:../sdk
-      '@tycoworks/colada-worker':
-        specifier: workspace:*
-        version: link:../worker
       commander:
         specifier: ^15.1.0
         version: 15.1.0
-      rolldown:
-        specifier: ^1.6.0
-        version: 1.6.0
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -373,13 +367,13 @@ importers:
         version: 2.4.2(@bufbuild/protobuf@2.17.0)
       '@graphql-hive/gateway-runtime':
         specifier: ^3.3.0
-        version: 3.3.0(graphql@17.1.0)(pino@10.4.0)
+        version: 3.3.0(crossws@0.3.5)(graphql@17.1.0)(pino@10.4.0)
       '@graphql-hive/logger':
         specifier: ^2.0.0
         version: 2.0.0(pino@10.4.0)
       '@graphql-hive/plugin-opentelemetry':
         specifier: ^2.0.7
-        version: 2.0.7(graphql@17.1.0)(pino@10.4.0)
+        version: 2.0.7(crossws@0.3.5)(graphql@17.1.0)(pino@10.4.0)
       '@graphql-mesh/transport-common':
         specifier: ^2.0.9
         version: 2.0.9(graphql@17.1.0)(pino@10.4.0)
@@ -438,31 +432,6 @@ importers:
         version: 2.17.0(@bufbuild/protobuf@2.17.0)
 
   packages/sdk:
-    devDependencies:
-      drizzle-orm:
-        specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
-
-  packages/worker:
-    dependencies:
-      '@opentelemetry/api':
-        specifier: ^1.10.0
-        version: 1.10.0
-      '@restatedev/restate-sdk':
-        specifier: ^1.19.1
-        version: 1.19.1
-      '@restatedev/restate-sdk-opentelemetry':
-        specifier: ^1.19.1
-        version: 1.19.1(@opentelemetry/api@1.10.0)(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@restatedev/restate-sdk@1.19.1)
-      '@tycoworks/colada-common':
-        specifier: workspace:*
-        version: link:../common
-      '@tycoworks/colada-sdk':
-        specifier: workspace:*
-        version: link:../sdk
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       drizzle-orm:
         specifier: 1.0.0-rc.6
@@ -2300,19 +2269,6 @@ packages:
 
   '@repeaterjs/repeater@3.1.0':
     resolution: {integrity: sha512-TaoVksZRSx2KWYYpyLQtMQXXeS98VsgZImzW65xmiVgbYhXLk+aEsmzPLirqVuE4/XuUapH2iMtxUzaBNDzdSQ==}
-
-  '@restatedev/restate-sdk-core@1.19.1':
-    resolution: {integrity: sha512-MRp4v0cCNusk0q/m68ww7tzvu6v+/m1iItk5l0ECUfE6ng0CRaDK3aE0p6gz34OWZZffBzTHIPmr5QO1wLus7Q==}
-
-  '@restatedev/restate-sdk-opentelemetry@1.19.1':
-    resolution: {integrity: sha512-nJCfyiSS0AgsBzqSvS5K6bIkXxgOLIKUxDqO2F7aSt0L4TmGD1Fuj1dzFNIIutFqIk2bFLne/FODHZqIp6rStA==}
-    peerDependencies:
-      '@opentelemetry/api': '>=1.9.0'
-      '@opentelemetry/core': '>=2.6.0'
-      '@restatedev/restate-sdk': ^1.15.0
-
-  '@restatedev/restate-sdk@1.19.1':
-    resolution: {integrity: sha512-8DGmJ2MjtrcGXUpkVM725ra0bbpMSkoXwVbnvIHXzhZO/OyQDkcCxijgM2nZQGMPdpJvHG7jhxB+Jk/YXJx9tQ==}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     resolution: {integrity: sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==}
@@ -5389,7 +5345,7 @@ snapshots:
       - pino
       - winston
 
-  '@graphql-hive/gateway-runtime@3.3.0(graphql@17.1.0)(pino@10.4.0)':
+  '@graphql-hive/gateway-runtime@3.3.0(crossws@0.3.5)(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@envelop/core': 6.0.2
       '@envelop/disable-introspection': 10.0.2(@envelop/core@6.0.2)(graphql@17.1.0)
@@ -5429,7 +5385,7 @@ snapshots:
       '@whatwg-node/server': 0.13.4
       '@whatwg-node/server-plugin-cookies': 2.0.1(@whatwg-node/server@0.13.4)
       graphql: 17.1.0
-      graphql-ws: 6.5.0(graphql@17.1.0)
+      graphql-ws: 6.5.0(crossws@0.3.5)(graphql@17.1.0)
       graphql-yoga: 6.2.1(graphql@17.1.0)(pino@10.4.0)
       tslib: 2.9.1
     transitivePeerDependencies:
@@ -5452,10 +5408,10 @@ snapshots:
     optionalDependencies:
       pino: 10.4.0
 
-  '@graphql-hive/plugin-opentelemetry@2.0.7(graphql@17.1.0)(pino@10.4.0)':
+  '@graphql-hive/plugin-opentelemetry@2.0.7(crossws@0.3.5)(graphql@17.1.0)(pino@10.4.0)':
     dependencies:
       '@graphql-hive/core': 0.26.1(graphql@17.1.0)(pino@10.4.0)
-      '@graphql-hive/gateway-runtime': 3.3.0(graphql@17.1.0)(pino@10.4.0)
+      '@graphql-hive/gateway-runtime': 3.3.0(crossws@0.3.5)(graphql@17.1.0)(pino@10.4.0)
       '@graphql-hive/logger': 2.0.0(pino@10.4.0)
       '@graphql-mesh/cross-helpers': 0.4.20(graphql@17.1.0)
       '@graphql-mesh/transport-common': 2.0.9(graphql@17.1.0)(pino@10.4.0)
@@ -6965,18 +6921,6 @@ snapshots:
 
   '@repeaterjs/repeater@3.1.0': {}
 
-  '@restatedev/restate-sdk-core@1.19.1': {}
-
-  '@restatedev/restate-sdk-opentelemetry@1.19.1(@opentelemetry/api@1.10.0)(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@restatedev/restate-sdk@1.19.1)':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-      '@opentelemetry/core': 3.2.0(@opentelemetry/api@1.10.0)
-      '@restatedev/restate-sdk': 1.19.1
-
-  '@restatedev/restate-sdk@1.19.1':
-    dependencies:
-      '@restatedev/restate-sdk-core': 1.19.1
-
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true
 
@@ -8022,9 +7966,11 @@ snapshots:
     dependencies:
       graphql: 17.1.0
 
-  graphql-ws@6.5.0(graphql@17.1.0):
+  graphql-ws@6.5.0(crossws@0.3.5)(graphql@17.1.0):
     dependencies:
       graphql: 17.1.0
+    optionalDependencies:
+      crossws: 0.3.5
 
   graphql-yoga@6.2.1(graphql@17.1.0)(pino@10.4.0):
     dependencies:

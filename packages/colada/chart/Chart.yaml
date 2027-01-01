@@ -4,10 +4,6 @@ description: Runs the services an app needs, with the settings that colada build
 # A release gives it colada's own version
 version: 0.0.0
 dependencies:
-  - name: worker
-    version: "*"
-    repository: file://../../worker/chart
-    condition: worker.enabled
   - name: connector
     version: "*"
     repository: file://../../connector/chart

@@ -19,23 +19,18 @@ const CONFIG = "../../examples/hello/colada.config.ts";
 const APP_WITH_TRADES = "test/trades.ts";
 // The folder in each of these that the build writes to
 const BUILT = ".colada";
-const DROPPED = "build/dropped";
 const HELLO = "build/hello";
+const LEFTOVER = "build/leftover";
 const TEXT = "build/text";
-const NO_DATABASE = "build/no-database";
-const NO_FUNCTIONS = "build/no-functions";
-const ONLY_FUNCTIONS = "build/only-functions";
+const NO_QUERIES = "build/no-queries";
+const NO_VIEWS = "build/no-views";
 const PORTS = "build/ports";
 const VIEWS = "build/views";
 const TRADES = "build/trades";
 const WRONG = "build/wrong";
 const WRONG_TYPES = "build/wrong-types";
 
-const SERVICE_CHARTS = [
-	"../worker/chart",
-	"../connector/chart",
-	"../gateway/chart",
-];
+const SERVICE_CHARTS = ["../connector/chart", "../gateway/chart"];
 const CHARTS = "build/charts";
 const CHART = join(CHARTS, `colada-${colada.version}.tgz`);
 
@@ -114,19 +109,9 @@ export default { ...original, ${changes} };
 	return file;
 }
 
-// What each install says about the worker, which isn't in the app
-const WORKER_SETTINGS = [
-	"--set=worker.image=worker:1",
-	"--set=worker.restate.cluster=restate",
-];
-
 // What Helm would install
 function manifests(dir: string, ...options: string[]): unknown[] {
-	const values = [
-		`--values=${join(dir, BUILT, "values.yaml")}`,
-		...WORKER_SETTINGS,
-		...options,
-	];
+	const values = [`--values=${join(dir, BUILT, "values.yaml")}`, ...options];
 	execFileSync("helm", ["lint", CHART, ...values]);
 	const yaml = execFileSync("helm", ["template", "hello", CHART, ...values]);
 	return parseAllDocuments(yaml.toString()).map((document) => {
@@ -230,44 +215,11 @@ function connector(settings: typeof SETTINGS) {
 	return deployment("hello-connector", { containers: [container] });
 }
 
-// The worker's, which Restate's operator makes into a Deployment
-const WORKER_DEPLOYMENT = {
-	kind: "RestateDeployment",
-	metadata: { name: "hello" },
-	spec: {
-		restate: { register: { cluster: "restate" } },
-		template: {
-			metadata: { annotations: SCRAPED },
-			spec: {
-				containers: [
-					{
-						image: "worker:1",
-						ports: [{ name: "engine", containerPort: 9080 }, METRICS],
-						readinessProbe: { tcpSocket: { port: "engine" } },
-						livenessProbe: { httpGet: { path: "/metrics", port: "metrics" } },
-						env: toEnv({
-							PORT: "9080",
-							METRICS_PORT: "9464",
-							RETENTION_DAYS: "30",
-							HANDLER_TIMEOUT_MS: "600000",
-							OTEL_SERVICE_NAME: "hello-worker",
-							OTEL_EXPORTER_OTLP_ENDPOINT: "",
-							CONNECTOR_URL: "http://hello-connector:50051",
-							LOG_LEVEL: "info",
-							RESTATE_LOGGING: "info",
-						}),
-					},
-				],
-			},
-		},
-	},
-};
-
 await test("each service's chart stands on its own", () => {
 	execFileSync("helm", ["lint", "--strict", ...SERVICE_CHARTS]);
 });
 
-await test("the chart runs a connector on the app's database, a gateway that serves its views, and a worker", () => {
+await test("the chart runs a connector on the app's database, and a gateway that serves its views", () => {
 	build(HELLO);
 	const installed = manifests(HELLO);
 	assert.partialDeepStrictEqual(installed, [
@@ -288,50 +240,33 @@ await test("the chart runs a connector on the app's database, a gateway that ser
 		},
 		connector(SETTINGS),
 		GATEWAY_DEPLOYMENT,
-		WORKER_DEPLOYMENT,
 	]);
-	assert.equal(installed.length, 6);
+	assert.equal(installed.length, 5);
 });
 
 await test("the chart runs only what an app needs", () => {
 	const noViews = "queries: {}, subscriptions: {}";
-	build(ONLY_FUNCTIONS, { app: changedApp(ONLY_FUNCTIONS, noViews) });
-	assert.partialDeepStrictEqual(manifests(ONLY_FUNCTIONS), [
-		connector(SETTINGS),
-		WORKER_DEPLOYMENT,
-	]);
-	// Those two, and the connector's Service
-	assert.equal(manifests(ONLY_FUNCTIONS).length, 3);
+	build(NO_VIEWS, { app: changedApp(NO_VIEWS, noViews) });
+	assert.partialDeepStrictEqual(manifests(NO_VIEWS), [connector(SETTINGS)]);
+	// That one, and the connector's Service
+	assert.equal(manifests(NO_VIEWS).length, 2);
 
-	build(NO_DATABASE, {
-		app: changedApp(NO_DATABASE, noViews),
-		config: changedConfig(
-			NO_DATABASE,
-			"database: undefined, gateway: undefined",
-		),
-	});
-	assert.partialDeepStrictEqual(manifests(NO_DATABASE), [WORKER_DEPLOYMENT]);
-	assert.equal(manifests(NO_DATABASE).length, 1);
-
-	build(NO_FUNCTIONS, {
-		app: changedApp(NO_FUNCTIONS, "queries: undefined, functions: undefined"),
-		config: changedConfig(NO_FUNCTIONS, "engine: undefined"),
-	});
-	// All but the worker's one
-	assert.equal(manifests(NO_FUNCTIONS).length, 5);
+	build(NO_QUERIES, { app: changedApp(NO_QUERIES, "queries: undefined") });
+	// All of them, since the app has a subscription
+	assert.equal(manifests(NO_QUERIES).length, 5);
 });
 
-await test("an app that stops needing a worker loses its old one's files", () => {
-	build(DROPPED);
-	const app = changedApp(DROPPED, "functions: undefined");
-	build(DROPPED, { app });
-	assert.deepEqual(readdirSync(join(DROPPED, BUILT)), ["values.yaml"]);
+await test("a build clears what an earlier one left", () => {
+	const dir = join(LEFTOVER, BUILT);
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, "leftover.txt"), "");
+	build(LEFTOVER);
+	assert.deepEqual(readdirSync(dir), ["values.yaml"]);
 });
 
 await test("the config has what the app needs", () => {
 	const missing = {
 		database: /Queries and subscriptions need a database/,
-		engine: /Functions need an engine/,
 		gateway: /Queries and subscriptions need a gateway/,
 	};
 	for (const [part, message] of Object.entries(missing)) {
@@ -343,8 +278,7 @@ await test("the config has what the app needs", () => {
 });
 
 await test("each service listens on its own port, and finds the connector on its", () => {
-	const ports =
-		"engine: { ...original.engine, port: 1111 }, gateway: { ...original.gateway, port: 2222 }";
+	const ports = "gateway: { ...original.gateway, port: 2222 }";
 	build(PORTS, { config: changedConfig(PORTS, ports) });
 	const url = "http://hello-connector:3333";
 	const service = (name: string, port: number) => ({
@@ -376,7 +310,6 @@ await test("each service listens on its own port, and finds the connector on its
 				PORT: "2222",
 				CONNECTOR_URL: url,
 			}),
-			workload("hello", 1111, { PORT: "1111", CONNECTOR_URL: url }),
 		],
 	);
 });
@@ -410,8 +343,7 @@ await test("a setting that looks like a number stays text", () => {
 await test("a setting that's wrong stops the build, and a password is one", () => {
 	const config = changedConfig(
 		WRONG,
-		`database: { ...original.database, port: "6875", password: "secret" },
-engine: { ...original.engine, handlerTimeoutMs: 0 }`,
+		`database: { ...original.database, port: "6875", maxQueries: 0, password: "secret" }`,
 	);
 	assert.throws(
 		() => {
@@ -420,7 +352,7 @@ engine: { ...original.engine, handlerTimeoutMs: 0 }`,
 		(error: Error) => {
 			assert.match(error.message, /at default\.database\.port/);
 			assert.match(error.message, /Unrecognized key: "password"/);
-			assert.match(error.message, /at default\.engine\.handlerTimeoutMs/);
+			assert.match(error.message, /at default\.database\.maxQueries/);
 			return true;
 		},
 	);
@@ -587,11 +519,6 @@ const MISTAKES: [string, string, RegExp][] = [
 		`queries: { items: pg.pgView("positions", { ${ID} }).existing() },
 		subscriptions: { items: pg.pgView("trades", { ${ID} }).existing() }`,
 		/'items' is one view in queries and another in subscriptions/,
-	],
-	[
-		"a function's name with a dash",
-		`functions: { "book-trade": { handler: () => undefined } }`,
-		/The name 'book-trade' can't be used/,
 	],
 ];
 

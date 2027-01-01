@@ -1,4 +1,4 @@
-// Checks the types of an app and its config, which Node and the bundler both ignore
+// Checks the types of an app and its config, which Node ignores
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, rmSync, writeFileSync } from "node:fs";

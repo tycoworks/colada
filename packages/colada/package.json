@@ -1,7 +1,7 @@
 {
 	"name": "@tycoworks/colada",
 	"version": "0.1.0-alpha.2",
-	"description": "A framework for building durable streaming apps in TypeScript, over Materialize and Restate.",
+	"description": "A backend framework for building durable streaming applications in TypeScript, over databases like Materialize.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/tycoworks/colada.git"
@@ -31,9 +31,7 @@
 	"dependencies": {
 		"@tycoworks/colada-common": "workspace:*",
 		"@tycoworks/colada-sdk": "workspace:*",
-		"@tycoworks/colada-worker": "workspace:*",
 		"commander": "^15.1.0",
-		"rolldown": "^1.6.0",
 		"yaml": "^2.9.1",
 		"zod": "^4.6.7"
 	},
