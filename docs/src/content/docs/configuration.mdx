@@ -1,24 +1,16 @@
 ---
 title: Configuration
-description: Say which streaming database and durable execution platform an app uses, and how to connect to them.
+description: Say which streaming database an app uses, and how to connect to it.
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import config from "../../../examples/colada.config.ts?raw";
 
-`colada.config.ts` names the streaming database and the durable execution platform that an app uses, and says how to connect to them:
+`colada.config.ts` names the streaming database that an app uses, and says how to connect to it:
 
 <Code code={config} lang="ts" title="colada.config.ts" />
 
-An app only needs the groups for the features it uses:
-
-| Group      | Needed for                                    |
-| ---------- | --------------------------------------------- |
-| `database` | Queries, subscriptions, and reads in handlers |
-| `engine`   | Functions                                     |
-| `gateway`  | Queries and subscriptions                     |
-
-Nothing has a default, so a group needs all of its settings.
+An app needs both groups, `database` and `gateway`. Nothing has a default, so each group needs all of its settings.
 
 ## Database
 
@@ -34,18 +26,6 @@ Nothing has a default, so a group needs all of its settings.
 For `materialize`, the user needs `SELECT` on each of the app's views, and `USAGE` on its schema and on the user's default cluster.
 
 The connection to the database isn't encrypted yet, so keep the app and the database on a network you trust.
-
-## Engine
-
-The engine is the durable execution platform that calls the app's functions.
-
-| Setting            | What it is                                                                   |
-| ------------------ | ---------------------------------------------------------------------------- |
-| `port`             | The port the platform calls the app on.                                      |
-| `retentionDays`    | How many days the platform remembers a call to a function after it finishes. |
-| `handlerTimeoutMs` | How long a handler can run before the platform starts it again.              |
-
-The platform doesn't stop the first run when it starts another, so make `handlerTimeoutMs` longer than any handler takes.
 
 ## Gateway
 

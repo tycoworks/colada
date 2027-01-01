@@ -7,15 +7,15 @@ Each of an app's [services](/deployment/) writes logs, serves metrics to Prometh
 
 ## Logs
 
-Each entry is a line of JSON on standard output. One that's part of a trace has its `trace_id` and `span_id`. Anything your own code writes with `console.log` goes to the worker's log as it is.
+Each entry is a line of JSON on standard output. One that's part of a trace has its `trace_id` and `span_id`.
 
-To log more from the worker, add this to `helm install`:
+To log more from the gateway, add this to `helm install`:
 
 ```shell
---set worker.logLevel=debug
+--set gateway.logLevel=debug
 ```
 
-The level can be `debug`, `info`, `warn`, or `error`, and is `info` if you don't set it. The gateway and the connector have a `logLevel` too.
+The level can be `debug`, `info`, `warn`, or `error`, and is `info` if you don't set it. The connector has a `logLevel` too.
 
 ## Metrics
 
@@ -32,7 +32,6 @@ These show whether something went wrong:
 
 | Metric                                    | What it is                                              |
 | ----------------------------------------- | ------------------------------------------------------- |
-| `colada_worker_function_failures_total`   | Runs of a function that failed.                         |
 | `colada_gateway_failures_total`           | Queries and subscriptions that failed, with the reason. |
 | `colada_connector_lost_connections_total` | Times the connector lost a connection to the database.  |
 
@@ -45,5 +44,3 @@ To send traces to an OpenTelemetry collector, add this to `helm install`:
 ```shell
 --set global.tracesUrl=http://collector:4318
 ```
-
-Turn on tracing in your durable execution platform too, or each run of a function gets a trace of its own.

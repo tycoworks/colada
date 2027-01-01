@@ -17,16 +17,16 @@ Build durable streaming backends in TypeScript.
 
 <!-- home page: start -->
 
-Colada is a backend framework for building durable streaming applications in TypeScript. It uses the data and platforms you already have, such as [Materialize](https://materialize.com) for streaming and [Restate](https://restate.dev) for durable execution.
+Colada is a backend framework for building durable streaming applications in TypeScript, over databases like [Materialize](https://materialize.com).
 
 ## Features
 
-- **Durable functions.** Write code that runs again if it crashes halfway.
-- **GraphQL API.** Serve queries, subscriptions, and mutations, generated from your app.
 - **TypeScript and Drizzle.** Write your whole backend in one language, with typed queries.
+- **HTTP API (on the roadmap).** Serve queries and subscriptions, generated from your app.
+- **Durable functions (on the roadmap).** Write code that runs again if it crashes halfway.
+- **Triggers and timers (on the roadmap).** Run your code when a view changes, or at a set time.
 - **Observability.** Monitor your app with Prometheus metrics and OpenTelemetry traces.
 - **Kubernetes deployment.** Install your app with a single Helm chart.
-- **Triggers and timers (on the roadmap).** Run your code when a view changes, or at a set time.
 
 <!-- home page: end -->
 

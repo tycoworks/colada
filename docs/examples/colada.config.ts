@@ -1,4 +1,4 @@
-import { config, materialize, restate } from "@tycoworks/colada";
+import { config, materialize } from "@tycoworks/colada";
 
 export default config({
 	database: materialize({
@@ -10,11 +10,6 @@ export default config({
 		maxQueries: 10,
 		maxSubscriptions: 1000,
 		connectionTimeoutMs: 10_000,
-	}),
-	engine: restate({
-		port: 9080,
-		retentionDays: 30,
-		handlerTimeoutMs: 600_000,
 	}),
 	gateway: { port: 4000, ui: true },
 });

@@ -16,17 +16,6 @@ A view needs a key if clients read it, and the build stops without one. Mark eac
 
 The build doesn't look at your database. If the database doesn't have a view or one of its columns, clients get an error. If two rows have the same key, a subscription fails.
 
-If you give a column the wrong type, the build still passes, and your code can get text where TypeScript says there's a number. A sum of `integer` values is a `bigint`, for example, so describe it with `bigint({ mode: "number" })`.
+If you give a column the wrong type, the build still passes, and a query fails when a value doesn't fit. A sum of `integer` values is a `bigint`, for example, so describe it with `bigint({ mode: "number" })`.
 
 To let clients query `areas` and subscribe to it, name it in the app's [API](/api/). Clients use each column's name in the database, not its name in your code. If you write `updatedAt: timestamp("updated_at")`, clients ask for `updated_at`.
-
-## Read a view in a handler
-
-To read a view in a [function](/functions/), use Drizzle's queries on `ctx.db`:
-
-```ts
-const busy = await ctx.db
-	.select()
-	.from(areas)
-	.where(gt(areas.riders, areas.drivers));
-```

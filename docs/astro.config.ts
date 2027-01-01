@@ -18,10 +18,7 @@ export default defineConfig({
 			social: [{ icon: "github", label: "GitHub", href: REPO }],
 			sidebar: [
 				{ label: "Get started", items: ["overview", "example-app"] },
-				{
-					label: "SDK",
-					items: ["apps", "views", "functions", "api"],
-				},
+				{ label: "SDK", items: ["apps", "views", "api"] },
 				{
 					label: "Operations",
 					items: ["configuration", "deployment", "monitoring"],

@@ -1,16 +1,12 @@
 ---
 title: Example app
-description: Build the backend for a ride share app, in two stages.
+description: Build the backend for a ride share app.
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import stage1 from "../../../examples/stage-1.ts?raw";
-import stage2 from "../../../examples/app.ts?raw";
+import example from "../../../examples/app.ts?raw";
 
-Say you want to build the backend for a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers, so the app has to:
-
-- show drivers a live map of where riders are waiting
-- let staff press an area's button, to alert the drivers nearby
+Say you want to build the backend for a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers, so drivers need a live map of where riders are waiting.
 
 ## What you already have
 
@@ -26,7 +22,7 @@ Your streaming database already counts the riders waiting and the free drivers i
 
 The map needs every area when it opens, and then each change. To let clients query the areas and subscribe to them:
 
-<Code code={stage1} lang="ts" title="app.ts" />
+<Code code={example} lang="ts" title="app.ts" />
 
 `areas` describes the [view](/views/) that your database already has. To get each change to it, the map [subscribes](/api/#subscribe-to-a-view):
 
@@ -59,33 +55,8 @@ The first message has every area. When another person in Soho asks for a ride, t
 }
 ```
 
-## Alert drivers when staff ask
-
-A query only reads rows. The button has to run your own code, so it calls a [function](/functions/). To add one that alerts the drivers near an area:
-
-<Code
-	code={stage2}
-	lang="ts"
-	title="app.ts"
-	ins={{ range: "1-2, 4, 13-25, 31" }}
-/>
-
-`alertArea` takes the name of an area, and reads that area with [`ctx.db`](/views/#read-a-view-in-a-handler). `alertDrivers` is your own code for messaging the drivers near an area.
-
-When somebody presses Camden's button, the page [calls the function](/api/#call-a-function) with the area's name:
-
-```json
-{ "name": "Camden" }
-```
-
-The drivers get an alert that five riders are waiting, and the page gets this back:
-
-```json
-{ "alerted": true }
-```
-
 ## Build your own
 
 1. [Set up a project](/apps/#set-up-a-project), and write its `app.ts`.
-2. [Configure](/configuration/) how it connects to your streaming database and your durable execution platform.
+2. [Configure](/configuration/) how it connects to your streaming database.
 3. [Deploy](/deployment/) it to Kubernetes.

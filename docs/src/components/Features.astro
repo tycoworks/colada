@@ -12,12 +12,12 @@ interface Card {
 }
 
 const CARDS: Record<string, Card | undefined> = {
-	"Durable functions": { icon: "seti:json", link: "/functions/" },
-	"GraphQL API": { icon: "seti:graphql", link: "/api/" },
 	"TypeScript and Drizzle": { icon: "seti:typescript", link: "/apps/" },
+	"HTTP API": { icon: "server" },
+	"Durable functions": { icon: "seti:json" },
+	"Triggers and timers": { icon: "clock" },
 	Observability: { icon: "analytics", link: "/monitoring/" },
 	"Kubernetes deployment": { icon: Kubernetes, link: "/deployment/" },
-	"Triggers and timers": { icon: "clock" },
 };
 
 const readme = await getEntry("readme", "features");

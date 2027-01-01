@@ -3,19 +3,16 @@ title: Deployment
 description: Build an app, and install it on Kubernetes with Helm.
 ---
 
-Colada runs an app on Kubernetes, as three services:
+Colada runs an app on Kubernetes, as two services:
 
-- The **worker** runs the app's functions.
 - The **gateway** answers clients' [queries and subscriptions](/api/).
-- The **connector** reads the database for the other two.
+- The **connector** reads the streaming database for the gateway.
 
 Each one runs as a single copy for now.
 
 ## Requirements
 
-- A durable execution platform in the same cluster. Install `restate` with [its Kubernetes operator](https://docs.restate.dev/server/deploy/kubernetes).
-- A separate platform for each copy of the app, such as dev and prod, since the platform knows an app by its name.
-- The Secret with the database's password, which the [configuration](/configuration/#database) names.
+To install an app, you need the Secret with the database's password, which the [configuration](/configuration/#database) names.
 
 ## Build
 
@@ -25,18 +22,11 @@ To build an app:
 npx colada build app.ts
 ```
 
-It checks the app's types with the project's [`tsconfig.json`](/apps/#set-up-a-project), and writes a folder called `.colada`, which has a Dockerfile for the worker and the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again.
+It checks the app's types with the project's [`tsconfig.json`](/apps/#set-up-a-project), and writes a folder called `.colada`, which has the values for Colada's Helm chart. Keep the folder out of git, since each build writes it again.
 
-The build also runs `app.ts` and `colada.config.ts`. Open connections and start timers inside a handler, or the build can't finish.
+The build also runs `app.ts` and `colada.config.ts`. Don't open a connection or start a timer in either, or the build can't finish.
 
-The gateway and the connector are the same for every app, so Colada publishes their images. The worker's image has your app's code in it, so you build and push that one:
-
-```shell
-docker build .colada --tag registry.example.com/rides:1
-docker push registry.example.com/rides:1
-```
-
-The image has only your code and the packages it imports, so a handler can't read your project's other files.
+The gateway and the connector are the same for every app, so Colada publishes their images, and you don't need to build any.
 
 ## Install
 
@@ -44,17 +34,15 @@ To install the app, with the chart that has the same version as your `@tycoworks
 
 ```shell
 helm install rides oci://ghcr.io/tycoworks/colada --version <version> \
-  --values .colada/values.yaml \
-  --set worker.image=registry.example.com/rides:1 \
-  --set worker.restate.cluster=restate
+  --values .colada/values.yaml
 ```
 
-`npm ls @tycoworks/colada` shows the version, and `worker.restate.cluster` is the name of your `RestateCluster`.
+`npm ls @tycoworks/colada` shows the version.
 
-To install a new version of the app, push its image under a new tag, and run `helm upgrade` with that tag. The other options stay the same. The durable execution platform sends new function calls to the new worker, and the old one finishes those it has started.
+To install a new version of the app, build it again, and run `helm upgrade` with the same options. If its views have changed, the gateway restarts, and clients have to [subscribe again](/api/#subscribe-to-a-view).
 
 ## Access
 
 Clients reach the gateway inside the cluster, at `rides-gateway`, on the port in the [configuration](/configuration/#gateway). To let them in from outside, add your own ingress.
 
-Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can, and anyone who can reach the durable execution platform can run the app's functions, so keep both on a network you trust.
+Colada has no logins yet. Anyone who can reach the gateway can read every view in the app's `api`. Anyone who can reach the connector can read everything that the database's user can. Keep both on a network you trust.

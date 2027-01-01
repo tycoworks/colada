@@ -16,21 +16,17 @@ import Introduction from "../../components/Introduction.astro";
 
 - A **[view](/views/)** is a query that your streaming database keeps up to date. An app lists the views it uses.
 - A **[query](/api/#query-a-view)** gets a client the rows of a view, and a **[subscription](/api/#subscribe-to-a-view)** gets it each change to them too.
-- A **[function](/functions/)** runs your code when a UI, a service, or an agent calls it.
-
-Your durable execution platform runs the functions, so if your code crashes halfway, it runs again.
 
 ## What can you build?
 
 - **Live maps and dashboards.** A UI subscribes to a view, and shows each change as it happens.
-- **Agents.** An agent queries your views for the latest data, and calls functions to act on it.
-- **Internal tools.** A button beside live data calls a function, which runs your code.
+- **Agents.** An agent queries your views for the latest data.
 
 ## What does an app look like?
 
-Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want a live map of where riders are waiting, and a button on each area that lets your staff alert the drivers nearby.
+Say you run a ride share app. People ask for a ride, and a driver nearby picks them up. On a busy night, an area can have more riders than drivers. You want a live map of where riders are waiting.
 
-This is the whole backend, apart from `alertDrivers`, which is your own code for messaging the drivers near an area:
+This is the whole backend:
 
 <Code code={example} lang="ts" title="app.ts" />
 
@@ -40,11 +36,10 @@ Soho has three riders waiting and three free drivers. When a fourth person asks 
 
 1. Your database changes Soho to four riders in `areas`.
 2. The subscription sends the change to the map.
-3. Your staff see that Soho needs more drivers, and press its button. It calls `alertArea`, which alerts the drivers nearby.
 
 </Steps>
 
-To see this app built in stages, read the [example app](/example-app/).
+To build this app yourself, read the [example app](/example-app/).
 
 ## What is supported today?
 
@@ -52,17 +47,12 @@ To see this app built in stages, read the [example app](/example-app/).
   - [x] [Materialize](/configuration/#database)
   - [ ] RisingWave
   - [ ] Postgres
-- [x] Durable execution platforms
-  - [x] [Restate](/configuration/#engine)
-  - [ ] Temporal
-  - [ ] DBOS
 - [x] Gateway
   - [x] GraphQL queries and subscriptions
-  - [ ] GraphQL mutations
   - [ ] HTTP
   - [ ] Auth, such as Auth0
 - [x] SDK
   - [x] [Views](/views/)
-  - [x] [Functions](/functions/)
+  - [ ] Functions
   - [ ] Triggers and timers
   - [ ] Queues

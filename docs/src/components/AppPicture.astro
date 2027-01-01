@@ -1,26 +1,26 @@
 ---
-// How an app fits between its clients and the platforms it uses
+// How an app fits between its clients and its streaming database
 ---
 
 <figure
 	class="not-content"
 	lang="en"
 	role="img"
-	aria-label="Clients send queries and calls to a Colada app, which sends back rows and changes. The app has an API over its queries, subscriptions, and functions. A streaming database sends the app rows and changes, and a durable execution platform runs your code in its functions. Functions can't write to a database yet."
+	aria-label="Clients send queries to a Colada app, which sends back rows and changes. The app has an API over its queries and subscriptions, and functions are on the roadmap. A streaming database sends the app rows and changes."
 >
 	<div class="box all">
 		<strong>Clients</strong>
 		<span>UIs, services, and agents</span>
 	</div>
 
-	<span class="down half">queries and calls</span>
+	<span class="down half">queries</span>
 	<span class="up half">rows and changes</span>
 
 	<div class="app all">
 		<strong class="all">Colada app</strong>
 		<div class="box all">
 			<strong>API</strong>
-			<span>What clients can query, subscribe to, and call</span>
+			<span>What clients can query and subscribe to</span>
 		</div>
 
 		<div class="box third">
@@ -31,26 +31,17 @@
 			<strong>Subscriptions</strong>
 			<span>Your views</span>
 		</div>
-		<div class="box third">
+		<div class="box third later">
 			<strong>Functions</strong>
-			<span>Your code</span>
+			<span>On the roadmap</span>
 		</div>
 	</div>
 
-	<span class="up third second">rows and changes</span>
-	<span class="up third">runs your code</span>
+	<span class="up all">rows and changes</span>
 
-	<div class="box third later">
-		<strong>Database</strong>
-		<span>Functions can't write to it yet</span>
-	</div>
-	<div class="box third">
+	<div class="box all">
 		<strong>Streaming database</strong>
 		<span>Keeps your views up to date</span>
-	</div>
-	<div class="box third">
-		<strong>Durable execution platform</strong>
-		<span>Reruns your code if it crashes</span>
 	</div>
 </figure>
 
@@ -85,11 +76,6 @@
 		grid-column: span 4;
 	}
 
-	/* Skips the first box, which has no arrow */
-	.second {
-		grid-column: 5 / span 4;
-	}
-
 	strong {
 		color: var(--sl-color-white);
 		display: block;
@@ -104,9 +90,14 @@
 		padding: 0.75rem 0.25rem;
 	}
 
-	/* What Colada doesn't use yet */
+	/* What Colada doesn't have yet */
 	.later {
 		border-style: dashed;
+	}
+
+	.later,
+	.later strong {
+		color: var(--sl-color-gray-3);
 	}
 
 	.app {
