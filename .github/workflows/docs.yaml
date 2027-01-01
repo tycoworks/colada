@@ -1,0 +1,37 @@
+jobs:
+  docs:
+    name: Docs
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: read
+      # GitHub Pages checks that the site comes from this workflow
+      id-token: write
+      pages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - run: pnpm --filter docs build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+# One at a time, so the newest pages are the ones that stay up
+concurrency:
+  group: docs
+
+name: Docs
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
